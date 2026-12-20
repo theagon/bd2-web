@@ -16,3 +16,4 @@ BD2.dat
 *.key
 .venv/
 bd2-web*.tar
+.tmp-*.tar*
