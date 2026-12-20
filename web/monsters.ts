@@ -113,16 +113,21 @@ export class Monster implements Shooter {
       : undefined
     return this.shots.fire(this, s, s.weapon, s.level, a)
   }
+  private clearLine(x: number, y: number, dx: number, dy: number) {
+    const len = Math.trunc(Math.hypot(dx, dy))
+    for (let i = 0; i < len; i += 4) {
+      const row = y + Math.trunc((i * dy) / len)
+      if (row < 0 || this.wall(x + Math.trunc((i * dx) / len), row)) return false
+    }
+    return true
+  }
   private visible() {
     const { x, y, height } = this.body,
       t = this.goal
     const dx = t.x - x,
       dy = t.y - t.height / 2 - (y - height / 2)
     if (!this.aim && (dx * this.dir < -t.width / 2 || Math.abs(dy) > (height + t.height) / 2)) return false
-    const len = Math.hypot(dx, dy)
-    for (let i = 0; i < len; i += 4)
-      if (this.wall(x + (i * dx) / len, y - height / 2 + (i * dy) / len)) return false
-    return true
+    return this.clearLine(x, y - height / 2, dx, dy)
   }
   private startFlight(speed: number, target?: Body) {
     const s = this.body
@@ -408,7 +413,12 @@ export class Monster implements Shooter {
         }
         break
       case 'Spider':
-        if (!this.phase && target.y > s.y && Math.abs(target.x - s.x) < s.width + target.width / 2) {
+        if (
+          !this.phase &&
+          target.y >= s.y &&
+          Math.abs(target.x - s.x) <= s.width + target.width / 2 &&
+          this.clearLine(s.x, s.y, target.x - s.x, target.y - target.height / 2 - s.y)
+        ) {
           this.phase = 1
           this.playSound('spider')
         }
@@ -432,8 +442,10 @@ export class Monster implements Shooter {
       case 'Lepr':
         if (!this.attack) {
           this.dir = sign(target.x - s.x)
-          this.phase = (this.phase + 1) % 80
-          s.y = this.data.y + Math.floor(Math.min(this.phase, 80 - this.phase) / 2)
+          // CTLepr starts halfway between the two turn points, moving down.
+          this.phase = (this.phase + 1) % 160
+          const offset = (this.phase + 40) % 160
+          s.y = this.data.y - 20 + Math.floor(Math.min(offset, 160 - offset) / 2)
         }
         break
       case 'Frog':

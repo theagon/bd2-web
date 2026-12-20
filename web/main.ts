@@ -1,3 +1,6 @@
+import { loading } from './screen'
+import { ResourcePlan } from './plan'
+import { Resources } from './resources'
 import Phaser from 'phaser'
 import { Hero } from './movement'
 import { Combat } from './combat'
@@ -9,19 +12,6 @@ import { Episode, Item, Lift, World, paint } from './world'
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
-const sounds = [
-  'GoldenCoins',
-  'BlueGem',
-  'GreenGem',
-  'PurpleGem',
-  'RedGem',
-  'WhiteGem',
-  'KeyPickup',
-  'Bottle',
-  'Charge',
-  'Sabre',
-  'Teleport',
-]
 
 class Game extends Phaser.Scene {
   private hero!: Hero
@@ -45,7 +35,9 @@ class Game extends Phaser.Scene {
   private dwarf = character
   private inv!: Inventory
   private music!: Music
-  private shop!: Shop
+  private shop?: Shop
+  private assets!: Resources
+  private started = false
   private victory = 0
   private completed = false
   private found = 0
@@ -56,62 +48,27 @@ class Game extends Phaser.Scene {
 
   preload() {
     this.load.setPath('game/')
-    const bar = this.add.graphics()
-    this.load.on('progress', (p: number) =>
-      bar
-        .clear()
-        .fillStyle(0xb78a52)
-        .fillRect(240, 299, 320 * p, 2),
-    )
-    this.load.image('menu', 'menu1.jpg')
-    this.load.spritesheet('particles', 'particles.png', { frameWidth: 5, frameHeight: 5 })
-    for (const size of [16, 32, 64])
-      this.load.spritesheet('explode' + size, 'explode' + size + '.png', {
-        frameWidth: size,
-        frameHeight: size,
-      })
-    for (const id of ['panel', 'heart', 'select', 'board', 'Shelf', 'bt_chargeIcon', 'bt_axeIcon'])
-      this.load.image(id, id + '.png')
-    for (const id of ['boss_hp', 'boss_hpmax', 'Shop1', 'Shop2']) this.load.image(id, id + '.jpg')
-    this.load.spritesheet('smallDigits', 'smallDigits.png', { frameWidth: 8, frameHeight: 11 })
-    this.load.spritesheet('digits', 'digits.png', { frameWidth: 10, frameHeight: 20 })
-    this.load.once('filecomplete-json-episode', (_: string, __: string, episode: Episode) => {
-      this.episode = episode
-      const tiles = new Set([episode.opened, episode.lift])
-      for (const room of Object.values(episode.rooms)) {
-        tiles.add(room.background)
-        for (const [id] of room.layers) tiles.add(id)
-      }
-      for (const id of tiles) this.load.image(id, id + '.png')
-    })
-    this.load.once('filecomplete-json-world', (_: string, __: string, world: World) => {
-      for (const product of world.goods) {
-        this.load.image(product.name, product.name + '.png')
-        const icon = (product.weapon || product.name) + 'Icon'
-        if (product.time || product.weapon) this.load.image(icon, icon + '.png')
-      }
-      for (const [id, file] of Object.entries(world.samples)) this.load.audio(id, file)
-      for (const [name, clip] of Object.entries(world.clips)) {
-        this.load.spritesheet(name, name + '.png', { frameWidth: clip.width, frameHeight: clip.height })
-      }
-    })
     this.load.json('episode', 'episode' + index + '.json')
     this.load.json('world', 'world.json')
-    for (const id of sounds) this.load.audio(id, id + '.ogg')
   }
 
   create() {
     const world: World = this.cache.json.get('world')
-    for (const [key, clip] of Object.entries(world.clips)) {
-      for (const [action, seq] of Object.entries(clip.timeline)) {
-        this.anims.create({
-          key: key + action,
-          repeat: -1,
-          frameRate: 1000,
-          frames: seq.map(([frame, ms]) => ({ key, frame, duration: Math.max(0, ms - 1) })),
-        })
-      }
+    this.episode = this.cache.json.get('episode')
+    if (!world || !this.episode) {
+      loading.error(() => location.reload())
+      return
     }
+    const plan = new ResourcePlan(world, this.episode)
+    this.assets = new Resources(this, plan)
+    queueMicrotask(() =>
+      this.assets.require(plan.initial(character), 'Loading ' + this.episode.name, () =>
+        this.startGame(world),
+      ),
+    )
+  }
+
+  private startGame(world: World) {
     const e = this.episode
     this.hero = new Hero(e)
     this.inv = new Inventory(character === 'Dwarf1' ? 1 : 2, world.goods)
@@ -158,24 +115,11 @@ class Game extends Phaser.Scene {
       })
       .setOrigin(0.5, 0)
       .setVisible(false)
-    this.shop = new Shop(
-      this,
-      this.inv,
-      () => {
-        this.dwarf = this.inv.name
-        this.player.stop().setTexture(this.inv.name)
-        this.showHud()
-      },
-      () => {
-        this.portalTime = this.time.now + 5000
-        this.music.resume()
-      },
-    )
     this.menu = this.add.container().setVisible(false)
     const handleMenu = (event: KeyboardEvent) => {
       if (this.sound.locked) this.sound.unlock()
-      if (event.repeat) return
-      if (this.shop.active) {
+      if (event.repeat || this.assets.waiting || event.target instanceof HTMLButtonElement) return
+      if (this.shop?.active) {
         this.shop.key(event.code)
         return
       }
@@ -201,7 +145,28 @@ class Game extends Phaser.Scene {
     window.addEventListener('keydown', handleMenu)
     this.events.once('shutdown', () => window.removeEventListener('keydown', handleMenu))
     this.showRoom()
+    this.started = true
     this.game.canvas.dataset.episode = e.name
+  }
+
+  private openShop() {
+    const world: World = this.cache.json.get('world')
+    this.shop ??= new Shop(
+      this,
+      this.inv,
+      () => {
+        this.dwarf = this.inv.name
+        this.player.stop().setTexture(this.inv.name)
+        this.showHud()
+      },
+      () => {
+        this.portalTime = this.time.now + 5000
+        this.music.resume()
+      },
+    )
+
+    this.music.interrupt('shop')
+    this.shop.open()
   }
 
   private drawMenu() {
@@ -297,6 +262,7 @@ class Game extends Phaser.Scene {
     this.combat.enter(room.enemies, this.objects)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
+    this.assets.warm(id)
   }
 
   private collect() {
@@ -361,13 +327,12 @@ class Game extends Phaser.Scene {
     if (!p || (p.kind !== 1 && !this.keys.down.isDown)) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
-      this.music.interrupt('shop')
-      this.shop.open()
+      this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
       return
     }
     const dest = portals.find((t) => t.id === p.dest)
     if (!dest || !this.episode.rooms[dest.room]) return
-    this.sound.play('Teleport')
+    this.sound.play('TeleportSound')
     this.portalTime = this.time.now + 5000
     Object.assign(h, {
       x: dest.x + 32,
@@ -399,7 +364,10 @@ class Game extends Phaser.Scene {
       this.combat.strike,
     )
     this.teleport()
-    if (before !== h.room) this.showRoom()
+    if (before !== h.room) {
+      this.assets.require(this.assets.plan.room(h.room), 'Loading room', () => this.showRoom())
+    }
+    if (this.assets.waiting || this.shop?.active) return
     const room = this.episode.rooms[h.room]
     const block = reveal(room, h)
     if (block) {
@@ -448,18 +416,20 @@ class Game extends Phaser.Scene {
   }
 
   update(_: number, delta: number) {
-    if (this.shop.active) {
+    if (!this.started || this.assets.waiting) return
+    if (this.shop?.active) {
       this.shop.update(delta)
       return
     }
     if (this.menu.visible) return
     this.elapsed += Math.min(delta, 100)
-    while (this.elapsed >= 16 && !this.over && !this.shop.active) {
+    while (this.elapsed >= 16 && !this.over && !this.shop?.active && !this.assets.waiting) {
       this.elapsed -= 16
       this.music.tick()
       this.tick()
     }
     const h = this.hero
+    if (this.assets.waiting) return
     const action = this.inv.name + this.combat.motion + h.direction
     this.player
       .setPosition(h.x, h.y)

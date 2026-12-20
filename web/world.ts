@@ -48,6 +48,7 @@ export type Weapon = {
   light: { color: number[]; radius: number; delay: number }
 }
 export type World = {
+  assets: Record<string, [string, number]>
   episodes: { name: string; count: number }[]
   clips: Record<string, Clip>
   goods: import('./shop').Product[]

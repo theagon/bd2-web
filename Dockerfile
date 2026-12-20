@@ -13,17 +13,20 @@ COPY bd2-web-original/Data/ bd2-web-original/Data/
 COPY tools/export.py tools/
 RUN python -B tools/export.py
 
-FROM node:22-alpine AS build
+FROM node:22-alpine AS dependencies
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
+
+FROM dependencies AS build
 COPY tsconfig.json .
 COPY web/ web/
 RUN npx tsc && npx vite build web
 
-FROM build AS tests
+FROM dependencies AS tests
 RUN apk add --no-cache chromium font-dejavu
 ENV CHROMIUM_PATH=/usr/bin/chromium
+COPY --from=build /app/web/ web/
 COPY playwright.config.ts .
 COPY tests/ tests/
 CMD ["npm","test"]

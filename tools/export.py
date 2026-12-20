@@ -1,5 +1,6 @@
 """Convert all Deluxe episodes and their sprites to browser assets."""
 import json
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -250,5 +251,14 @@ for sound in ('GoldenCoins','BlueGem','GreenGem','PurpleGem','RedGem','WhiteGem'
     filename = sound + '.ogg'
     (OUT / filename).write_bytes(resolve('Sound/Items/' + filename).read_bytes())
 
-for path in ('Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf'):
+for path in ('Pics/title1.jpg','Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf'):
     (OUT / Path(path).name).write_bytes(resolve(path).read_bytes())
+
+# Per-file versions keep unchanged art reusable across deployments.
+manifest = OUT / 'world.json'
+world = json.loads(manifest.read_text('utf8'))
+world['assets'] = {
+    p.name: [hashlib.sha256(p.read_bytes()).hexdigest()[:16], p.stat().st_size]
+    for p in sorted(OUT.iterdir()) if p.suffix in ('.png','.jpg','.ogg')
+}
+manifest.write_text(json.dumps(world, separators=(',',':')), 'utf8')

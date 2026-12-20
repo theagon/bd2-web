@@ -5,15 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brave Dwarves 2 Deluxe</title>
 <link rel="icon" href="game/Dwarf1Icon.png">
+<link rel="preload" href="game/title1.jpg" as="image">
 <style>
 html,body,main {height:100%;margin:0;background:#000;overflow:hidden}
-canvas {
+body{--w:min(800px,100vw,133.33333vh);--h:min(600px,75vw,100vh)}
+canvas,#loading {
   display:block;
   box-shadow:0 0 0 1px #20130a,0 0 0 2px #cba565,0 0 0 4px #624126,
              0 0 0 5px #926c3d,0 0 0 6px #302013,0 0 32px #b2773226;
 }
+#loading {position:fixed;inset:0;margin:auto;width:var(--w);height:var(--h);z-index:1;
+  background:#000 url('game/title1.jpg') center/contain no-repeat;color:#fff0c1;font: bold clamp(12px,2.4vmin,18px) Georgia,serif}
+[hidden]{display:none!important}
+#panel {position:absolute;bottom:7%;left:18%;right:18%;padding:2% 5%;text-align:center;
+  background:linear-gradient(90deg,transparent,#201009ed 12% 88%,transparent);text-shadow:1px 2px 2px #000}
+#track {margin:10px auto 0;height:8px;width:90%;background:#130b04;border:1px solid #bf904d;box-shadow:0 0 0 2px #362315}
+#fill {width:0;height:100%;background:linear-gradient(#fff0ac,#cb812c 60%,#efb551)}
+button{cursor:pointer;border:1px solid #906637;color:#ebca8b;background:#130e09ee;
+  border-radius:4px;padding:8px 14px;font:inherit}
+button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
+#retry {margin-top:8px}
+#fullscreen {z-index:2;position:fixed;right:max(10px, (100vw - var(--w))/2 - 54px);
+  top:max(10px,(100vh - var(--h))/2 - 5px);padding:8px;line-height:0}
+#fullscreen svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+:fullscreen body {--w:min(100vw,133.33333vh);--h:min(75vw,100vh)}
+:fullscreen canvas {position:absolute;inset:0;margin:auto!important;width:var(--w)!important;height:var(--h)!important;box-shadow:none}
+:fullscreen #fullscreen {top:12px;right:12px}
+#fullscreen.quiet:not(:focus-visible):not(:hover){opacity:0}
+#fullscreen {transition:opacity .2s}
 </style>
 </head>
-<body><main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
-<script type="module" src="/main.ts"></script></body>
+<body>
+<main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
+<section id="loading" role="status" aria-live="polite">
+  <div id="panel"><div id="status">Loading Brave Dwarves 2…</div>
+    <div id="track"><div id="fill"></div></div>
+    <button id="retry" hidden>Retry</button>
+  </div>
+</section>
+<button id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg>
+</button>
+<script type="module" src="/main.ts"></script>
+</body>
 </html>

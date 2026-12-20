@@ -34,12 +34,37 @@ export class Hero {
     return false
   }
 
-  private blocked(x: number) {
-    if (!this.level.head) return false
-    for (let cy = this.y - 60; cy < this.y - 15; cy += 15) {
-      if (solid(this.cell(x, cy))) return true
-    }
+  private blocked(dir: number) {
+    const col = Math.max(0, Math.min(49, Math.trunc((this.x + dir * 10) / 16) + dir))
+    const walking = !this.ascent && !this.riding && this.floor(this.y)
+    const last = Math.trunc(this.y / 16) - (walking ? 1 : 0)
+    const first = this.level.head ? Math.max(0, Math.trunc((this.y - 60) / 16)) : last
+    for (let row = first; row <= last; row++) if (solid(this.cell(col * 16, row * 16))) return true
     return false
+  }
+
+  private slope = 0
+  private anchorX = 0
+  private anchorY = 0
+  private rung(x: number, y: number) {
+    return 'HL%h'.includes(this.cell(x, y) || '.')
+  }
+
+  private enterLadder(vertical: number) {
+    const x = Math.floor(this.x / 16) * 16,
+      y = Math.floor(this.y / 16) * 16
+    if (this.rung(x, y) ? vertical !== -1 : vertical !== 1 || !this.rung(x, this.y + 1)) return
+    let up = 0
+    if (this.rung(x + 16, y - 16)) up = 1
+    if (this.rung(x - 16, y - 16)) up = -1
+    if (this.rung(x - 16, y + 32)) up = 1
+    if (this.rung(x + 16, y + 32)) up = -1
+    if (!up) return
+    this.slope = up
+    this.anchorY = y + (vertical > 0 ? 16 : 0)
+    this.anchorX = x + 8 + (this.rung(x + 16, this.anchorY) ? 16 : 0) + (up < 0 ? -16 : 0)
+    this.ladder = true
+    this.riding = undefined
   }
 
   private edges() {
@@ -69,41 +94,43 @@ export class Hero {
       axis = vertical = 0
       jump = false
     }
-    const isLadder = (x: number, y: number) => 'HL%'.includes(this.cell(x, y) || '.')
-    if (jump && (this.riding || this.ladder || this.floor(this.y)) && !this.ascent) {
-      this.ascent = 288
-      this.ladder = false
+    const grounded = this.riding || this.floor(this.y)
+    const climbing = this.ladder
+    if (!climbing && grounded && !this.ascent) {
+      if (vertical) this.enterLadder(vertical)
+      if (jump && !this.ladder) {
+        this.ascent = 288
+        this.riding = undefined
+      }
     }
-    this.riding = undefined
-    if (!this.ascent && vertical && isLadder(this.x, this.y + (vertical > 0 ? 1 : 0))) this.ladder = true
     if (this.ladder) {
-      const row = Math.floor((this.y + (vertical > 0 ? 1 : 0)) / 16)
-      const cx = Math.floor(this.x / 16) * 16 + 8
-      const next = (row + vertical) * 16
-      const dx = isLadder(cx + 16, next) ? 1 : isLadder(cx - 16, next) ? -1 : 0
-      this.y += vertical * (slowed ? 1 : 2)
-      this.x += (vertical ? dx : axis) * (slowed ? 1 : 2)
-      this.action = vertical || axis ? 'go1' : 'stay1'
+      const dx = climbing ? axis || -vertical * this.slope : 0
+      if (dx) this.direction = dx > 0 ? 'right' : 'left'
+      this.x += dx * (slowed ? 1 : 2)
+      const dy = axis && climbing ? -axis * this.slope : vertical
+      const next = this.anchorY - this.slope * (this.x - this.anchorX)
+      if ((next - this.y) * dy > 0) this.y = next
+      this.action = dx ? 'go1' : 'stay1'
       this.edges()
-      this.ladder = [-12, 0, 12].some((d) => isLadder(this.x + d, this.y + 1))
+      this.ladder = [-12, 0, 12].some((d) => this.rung(this.x + d, this.y + 1))
       return
     }
 
     if (axis) this.direction = axis > 0 ? 'right' : 'left'
-    if (axis && !this.blocked(this.x + axis * 13)) this.x += axis * (slowed ? 1 : 3)
+    if (axis && !this.blocked(axis)) this.x += axis * (slowed ? 1 : 3)
+    this.riding = undefined
     this.edges()
     if (this.ascent) {
       const step = slowed ? 4 : 8
-      const next = this.y - Math.ceil((step * this.ascent) / 288)
+      this.y = Math.trunc(this.y - (step * this.ascent) / 288)
       this.ascent = Math.max(0, this.ascent - step)
+      const row = Math.trunc((this.y - 60) / 16)
       if (
-        (this.level.head || (next >= 60 && next < 76)) &&
-        [-10, 0, 10].some((d) => solid(this.cell(this.x + d, next - 60)))
-      ) {
+        row >= 0 &&
+        (this.level.head || row === 0) &&
+        [-10, 0, 10].some((d) => solid(this.cell(this.x + d, row * 16)))
+      )
         this.ascent = 0
-      } else {
-        this.y = next
-      }
       this.action = 'jump'
     } else {
       this.action = 'fall'
@@ -115,7 +142,7 @@ export class Hero {
           return
         }
       }
-      for (let dy = -15; dy <= (slowed ? 2 : 5); dy++) {
+      for (let dy = -10; dy <= (slowed ? 2 : 5); dy++) {
         const y = this.y + dy
         if ((y + 1) % 16 === 0 && this.floor(y)) {
           this.y = y

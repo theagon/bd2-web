@@ -1,0 +1,137 @@
+import type { Episode, World } from './world'
+
+const common = [
+  'panel',
+  'heart',
+  'select',
+  'digits',
+  'smallDigits',
+  'particles',
+  'explode16',
+  'explode32',
+  'explode64',
+  'menu',
+  'boss_hp',
+  'boss_hpmax',
+  'GoldenCoins',
+  'BlueGem',
+  'GreenGem',
+  'PurpleGem',
+  'RedGem',
+  'WhiteGem',
+  'KeyPickup',
+  'Bottle',
+  'TeleportSound',
+  'level.blockshow',
+  'level.emptyblockhit',
+  'level.emptyblockblow',
+]
+
+export class ResourcePlan {
+  constructor(
+    public world: World,
+    private episode: Episode,
+  ) {}
+
+  private addActor(ids: Set<string>, name: string) {
+    if (ids.has(name)) return
+    ids.add(name)
+    for (const slot of this.world.defaults[name.toLowerCase()].slots) this.addWeapon(ids, slot.weapon)
+    const voice: Record<string, string> = {
+      Bat: 'bat',
+      Frog: 'frog',
+      Spider: 'spider',
+      Archer: 'skel_archer',
+    }
+    if (voice[name]) ids.add('creatures.' + voice[name])
+  }
+
+  private addWeapon(ids: Set<string>, name: string) {
+    if (ids.has(name)) return
+    if (this.world.clips[name]) ids.add(name)
+    const rule = this.world.arsenal[name].levels[0]
+    if (rule.sound) ids.add(rule.sound.toLowerCase())
+    if (rule.hit.name === 'explode' || name === 'bt_stone_rain') ids.add('weapon.explosion')
+    if (rule.start.name === 'summon')
+      this.addActor(
+        ids,
+        ({ 6: 'Bat', 16: 'Bee', 20: 'Helicopter' } as Record<number, string>)[rule.start.params[0]],
+      )
+    if (name === 'bt_gribarus') {
+      this.addActor(ids, 'Bee')
+      this.addActor(ids, 'Bat')
+    }
+    if (name === 'bt_mrv_b_main') this.addWeapon(ids, 'bt_mrv_b_child')
+    if (name === 'bt_storm' || name === 'bt_storm99')
+      for (const n of [1, 2, 3]) this.addWeapon(ids, 'bt_storm' + n)
+  }
+
+  room(id: number) {
+    const room = this.episode.rooms[id]
+    const ids = new Set([room.background])
+    for (const [tile] of room.layers) ids.add(tile)
+    for (const item of room.items) {
+      ids.add(item.name)
+      if (item.name === 'BagSurprise') this.addActor(ids, 'Bat')
+    }
+    for (const enemy of room.enemies) this.addActor(ids, enemy.type_name)
+    return ids
+  }
+
+  initial(character: string) {
+    const ids = this.room(this.episode.start)
+    for (const id of common) ids.add(id)
+    ids.add(this.episode.opened)
+    ids.add(this.episode.lift)
+    this.addActor(ids, character)
+    ids.add(character === 'Dwarf1' ? 'bt_chargeIcon' : 'bt_axeIcon')
+    return ids
+  }
+
+  shop() {
+    const ids = new Set([
+      'Shop1',
+      'Shop2',
+      'board',
+      'Shelf',
+      'Trader',
+      'Dwarf1Shop',
+      'Dwarf2Shop',
+      'bt_chargeIcon',
+      'bt_axeIcon',
+    ])
+    for (const actor of ['Dwarf1', 'Dwarf2']) this.addActor(ids, actor)
+    for (const p of this.world.goods) {
+      ids.add(p.name)
+      if (p.weapon) this.addWeapon(ids, p.weapon)
+      if (p.weapon || p.time) ids.add((p.weapon || p.name) + 'Icon')
+    }
+    this.addWeapon(ids, 'bt_stardance')
+    for (const s in this.world.samples) if (s.startsWith('shop.')) ids.add(s)
+    return ids
+  }
+
+  nearby(id: number) {
+    const groups: Set<string>[] = []
+    for (const n of [id - 1, id + 1, id - 80, id + 80]) {
+      if (this.episode.rooms[n] && Math.abs((n % 80) - (id % 80)) <= 1) groups.push(this.room(n))
+    }
+    for (const p of this.episode.portals) {
+      if (p.room !== id) continue
+      if (p.kind === 2) groups.unshift(this.shop())
+      else if (p.kind !== 3) {
+        const dest = this.episode.portals.find((t) => t.id === p.dest)
+        if (dest && this.episode.rooms[dest.room]) groups.push(this.room(dest.room))
+      }
+    }
+    return groups
+  }
+
+  file(id: string) {
+    if (id === 'menu') return 'menu1.jpg'
+    if (id === 'TeleportSound') return 'Teleport.ogg'
+    return (
+      this.world.samples[id] || [id + '.png', id + '.jpg', id + '.ogg'].find((f) => this.world.assets[f])!
+    )
+  }
+}
