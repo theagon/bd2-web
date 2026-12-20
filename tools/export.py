@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'bd2-web-original'
 sys.path.insert(0, str(SOURCE / 'tools'))
-from bd2 import anim, elements, level
+from bd2 import anim, elements, level, weapons
 
 DATA = SOURCE / 'Data'
 OUT = ROOT / 'web/public/game'
@@ -88,7 +88,10 @@ def export_episode(index, name):
                 kind = 'faith'
             elif obj['breakable']:
                 kind = 'break'
-            layers.append([tile, obj['x'], obj['y'], obj['flip_x'], kind])
+            layer = [tile, obj['x'], obj['y'], obj['flip_x'], kind]
+            if kind in ('faith','break'):
+                layer.extend([obj['sx'],obj['sy'],5])
+            layers.append(layer)
         for enemy in room['creatures']:
             enemy['type_name'] = enemy['type_name'].replace('\\', '_')
             enemies.add(enemy['type_name'])
@@ -96,9 +99,11 @@ def export_episode(index, name):
         head = room['header']
         rooms[str(x + y*80)] = dict(
             grid=rows, items=room['items'], enemies=room['creatures'],
+            hazards={j*50+i:c['hostile'] for j,row in enumerate(grid['cells'])
+                     for i,c in enumerate(row) if c['hostile']},
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
-            mode=head['light_mode'], lights=[[i['x'],i['y'],i['radius'],rgb(i['color'])]
+            clear=head['on_clear_event'],mode=head['light_mode'], lights=[[i['x'],i['y'],i['radius'],rgb(i['color'])]
                                              for i in room['lights']])
     x,y = pair('World start')
     assert str(x+y*80) in rooms
@@ -119,7 +124,11 @@ def export_episode(index, name):
     routes = [[points[i] for i in route if i in points] for route in routes]
     lift = setting('Lift name')
     bitmap('Lifts/'+lift+'.bmp').save(OUT / (lift+'.png'))
-    payload = dict(name=name, rooms=rooms, start=x+y*80, player=pair('Player start'),
+    playlist = [(n.lower(),int(d)) for n,d in re.findall(r'\*TRACK\s+([\w]+)[, ]+(\d+)',
+                resolve(folder+'music_list.ini').read_text('cp1251'), re.I)]
+    hp = {k.strip().replace('\\','_'):int(v) for k,v in re.findall(r'(?m)^([^=\n]+)=\s*(\d+)',
+          resolve(folder+'CreaturesHP.ini').read_text('cp1251'))}
+    payload = dict(name=name, playlist=playlist,hp=hp,rooms=rooms, start=x+y*80, player=pair('Player start'),
                    routes=[r for r in routes if r],lift=lift,portals=portals,
                    head=bool(int(setting('Check head'))), keys=int(setting('Main keys')),
                    opened=texture(lib, opened))
@@ -135,10 +144,11 @@ def export_clips(name, source, actions=None):
     folder = source.rsplit('/', 1)[0]
     width, height = data['params']['bitmap_size']
     frames = []
+    seen = {}
     timeline = {}
     for action in data['animations']:
         key = action['name'].lower()
-        if actions and key not in actions:
+        if actions and not any(key.startswith(prefix) for prefix in actions):
             continue
         for direction in ('left', 'right'):
             seq = []
@@ -146,11 +156,16 @@ def export_clips(name, source, actions=None):
                 entry = frame['by_direction'].get(direction)
                 if not entry:
                     continue
-                img = bitmap(folder + '/' + entry['file'])
-                if entry['flip'] == 'x':
-                    img = ImageOps.mirror(img)
-                seq.append([len(frames), frame['delay_ms']])
-                frames.append(img)
+                ident = (entry['file'],entry['flip'])
+                if ident not in seen:
+                    img = bitmap(folder + '/' + entry['file'])
+                    if 'x' in entry['flip']:
+                        img = ImageOps.mirror(img)
+                    if 'y' in entry['flip']:
+                        img = ImageOps.flip(img)
+                    seen[ident] = len(frames)
+                    frames.append(img)
+                seq.append([seen[ident], frame['delay_ms'], frame['event'].lower()])
             if seq:
                 timeline[key + direction] = seq
         if not actions and timeline:
@@ -171,20 +186,62 @@ assert len(episodes) == 26 and sum(e['count'] for e in episodes) == 2738
 
 ini = resolve('Items/items.ini').read_text('cp1251')
 files = dict(re.findall(r'\*ITEM\s+(\w+)\s*\{\s*\*ANIMATION_FILE\s+(\w+)', ini))
-export_clips('charge','Weapon/Images/bt_charge.anm')
+arsenal = {}
+for name, data in weapons.load_weapons(str(DATA)).items():
+    path = f'Weapon/Images/{name}.anm'
+    script = anim.parse_file(str(resolve(path)))
+    if script['animations']:
+        export_clips(name,path,{'go'})
+    arsenal[name] = dict(size=script['params']['bitmap_size'], levels=data['levels'])
+    if f'weapon/icons/{name}.bmp' in paths:
+        bitmap(f'Weapon/Icons/{name}.bmp').save(OUT / (name+'Icon.png'))
+defaults = {k.replace('/','_'):v for k,v in weapons.load_default_weapons(str(DATA)).items()
+            if 'dupes' not in k}
+goods = []
+strings = dict(re.findall(r':>(\w+)\s*=([^\n]*)',resolve('Texts/eng/str_eng.txt').read_text('utf-16')))
+for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Shop.ini').read_text('cp1251')):
+    fields = dict(re.findall(r'\*(\w+)\s+([\w,]+)',block))
+    icon = fields['IMAGE']+'.bmp'
+    bitmap('Shop/'+icon).save(OUT/(name+'.png'))
+    if 'TIME' in fields:
+        bitmap('Shop/Icons/'+icon).save(OUT/(name+'Icon.png'))
+    goods.append(dict(name=name,title=strings.get(name,name).strip(),price=int(fields['PRICE']),
+                      quantity=int(fields.get('QUANTITY',0)),time=int(fields.get('TIME',0)),
+                      hero=int(fields.get('WHO_CAN_BUY',0)),weapon=fields['BUY_EVENT'].partition(',')[2]))
+for source in ('Shop/board.bmp','Shop/Shelf.bmp'):
+    bitmap(source).save(OUT/(Path(source).stem+'.png'))
+for name in ('Shop1','Shop2','boss_hp','boss_hpmax'):
+    (OUT/(name+'.jpg')).write_bytes(resolve('Pics/'+name+'.jpg').read_bytes())
+samples = {}
+for group in ('Weapon','Shop','Creatures','Level'):
+    for name,file in re.findall(r'\*SOUND\s+(\w+)\s*\{\s*\*FILE\s+([^\s]+)',resolve('Sound/'+group+'.ini').read_text('cp1251')):
+        key = (group+'.'+name).lower()
+        if group=='Level' and key not in ('level.blockshow','level.emptyblockhit','level.emptyblockblow'):
+            continue
+        if group=='Creatures' and key not in ('creatures.frog','creatures.bat','creatures.spider','creatures.skel_archer'):
+            continue
+        samples[key] = key+'.ogg'
+        (OUT/samples[key]).write_bytes(resolve('Sound/'+file).read_bytes())
 for name in sorted(items):
     export_clips(name, 'Items/' + files[name] + '.anm')
-for name in sorted(enemies):
+for name in sorted(enemies | {'Helicopter'}):
     path = name.replace('-bb-_','-bb-/')
-    export_clips(name, f'Creatures/{path}/Creature.ini', {'stay1','stay0','go1','go0','strike1'})
+    export_clips(name, f'Creatures/{path}/Creature.ini', {'stay','go','strike','jump','fall','block','bonus','wait','rise','attack','explode','eye','empty','hang','down','hide'})
 for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
-    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','go1','jump','fall','strike1'})
+    export_clips(hero+'Shop',f'Creatures/{hero}/InShop.ini',{'stay','go'})
+    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','go','jump','fall','strike'})
     bitmap(f'Weapon/Icons/{icon}.bmp').save(OUT / (hero+'Icon.png'))
+export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
+bitmap('particles.pcx').save(OUT/'particles.png')
+for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
+    bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')
 bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')
 bitmap('Fonts/Digits.pcx').crop((0, 0, 100, 20)).save(OUT / 'digits.png')
-(OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes, clips=clips)), 'utf8')
+bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
+(OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes,clips=clips,goods=goods,
+                                    arsenal=arsenal,defaults=defaults,samples=samples)), 'utf8')
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'

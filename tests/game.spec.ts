@@ -1,54 +1,64 @@
-import {test, expect} from '@playwright/test'
-import {Hero,Level} from '../web/movement'
+import { test, expect } from '@playwright/test'
+import { Hero, Level } from '../web/movement'
 
-const url=process.env.GAME_URL || 'http://127.0.0.1:8082/'
-let level:Level
-test.beforeAll(async({request})=>{
-  level=await (await request.get(url+'game/episode0.json')).json()
+const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+let level: Level
+test.beforeAll(async ({ request }) => {
+  level = await (await request.get(url + 'game/episode0.json')).json()
 })
 
 test('Forest2 spawn, jump and landing', () => {
-  const h=new Hero(level)
-  h.tick(0,false)
+  const h = new Hero(level)
+  h.tick(0, false)
   expect(h.y).toBe(399)
-  for(let i=0;i<36;i++) h.tick(0,i===0)
+  for (let i = 0; i < 36; i++) h.tick(0, i === 0)
   expect(h.y).toBe(235)
-  for(let i=0;i<33;i++) h.tick(0,false)
+  for (let i = 0; i < 33; i++) h.tick(0, false)
   expect(h.y).toBe(399)
 })
 
 test('cross both room boundaries and return', () => {
-  for(const axis of [-1,1]) {
-    const h=new Hero(level)
-    for(let i=0;i<140;i++) h.tick(axis,false)
-    expect(h.room).toBe(level.start+axis)
-    for(let i=0;i<140;i++) h.tick(-axis,false)
-    expect([h.room,h.x,h.y]).toEqual([level.start,395,399])
+  for (const axis of [-1, 1]) {
+    const h = new Hero(level)
+    for (let i = 0; i < 140; i++) h.tick(axis, false)
+    expect(h.room).toBe(level.start + axis)
+    for (let i = 0; i < 140; i++) h.tick(-axis, false)
+    expect([h.room, h.x, h.y]).toEqual([level.start, 395, 399])
   }
 })
 
-test('framing, pickup, combat and episode menu', async ({page},info) => {
-  const errors:string[] = []
-  page.on('pageerror', e=>errors.push(e.message))
-  page.on('response', r=>{if(r.status()>=400) errors.push(r.url())})
-  await page.goto(url)
-  const canvas=page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-episode','Forest2')
-  const score = () => canvas.evaluate(canvas=>{
-    const ctx = (canvas as HTMLCanvasElement).getContext('2d')!
-    return Array.from(ctx.getImageData(612,556,40,20).data).reduce((a,b)=>a+b,0)
+test('framing, pickup, combat and episode menu', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
   })
-  for (const [width, height, w, h] of [
-    [2560, 1440, 800, 600], [1920, 1080, 800, 600],
-    [640, 540, 640, 480], [840, 640, 800, 600]
-  ]) {
-    await page.setViewportSize({width, height})
-    await expect.poll(() => canvas.boundingBox()).toEqual({
-      x: (width-w)/2, y: (height-h)/2, width: w, height: h
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
+  const score = () =>
+    canvas.evaluate((canvas) => {
+      const ctx = (canvas as HTMLCanvasElement).getContext('2d')!
+      return Array.from(ctx.getImageData(612, 556, 40, 20).data).reduce((a, b) => a + b, 0)
     })
+  for (const [width, height, w, h] of [
+    [2560, 1440, 800, 600],
+    [1920, 1080, 800, 600],
+    [640, 540, 640, 480],
+    [840, 640, 800, 600],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await expect
+      .poll(() => canvas.boundingBox())
+      .toEqual({
+        x: (width - w) / 2,
+        y: (height - h) / 2,
+        width: w,
+        height: h,
+      })
   }
-  await page.screenshot({path:info.outputPath('start.png')})
-  const initial=await score()
+  await page.screenshot({ path: info.outputPath('start.png') })
+  const initial = await score()
   await page.keyboard.down('Control')
   await page.keyboard.down('ArrowRight')
   await page.keyboard.down('Space')
@@ -59,30 +69,32 @@ test('framing, pickup, combat and episode menu', async ({page},info) => {
   await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight')
-  await page.screenshot({path:info.outputPath('menu.png')})
+  await page.screenshot({ path: info.outputPath('menu.png') })
   await page.keyboard.press('Enter')
-  await expect(canvas).toHaveAttribute('data-episode','Forest')
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
   expect(page.url()).toContain('hero=2')
   expect(errors).toEqual([])
 })
 
-test('all episodes load from the release image', async({page,request})=>{
+test('all episodes load from the release image', async ({ page, request }) => {
   test.setTimeout(180000)
-  const errors:string[]=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
-  const {episodes}=await (await request.get(url+'game/world.json')).json()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url())
+  })
+  const { episodes } = await (await request.get(url + 'game/world.json')).json()
   expect(episodes).toHaveLength(26)
-  let count=0
-  for(const [i,ep] of episodes.entries()) {
-    await page.goto(url+'?episode='+(i+1)+'&hero='+(1+i%2))
-    await expect(page.locator('canvas')).toHaveAttribute('data-episode',ep.name,{timeout:10000})
-    await page.waitForFunction(()=>document.querySelector('canvas')?.dataset.room)
-    count+=ep.count
+  let count = 0
+  for (const [i, ep] of episodes.entries()) {
+    await page.goto(url + '?episode=' + (i + 1) + '&hero=' + (1 + (i % 2)))
+    await expect(page.locator('canvas')).toHaveAttribute('data-episode', ep.name, { timeout: 10000 })
+    await page.waitForFunction(() => document.querySelector('canvas')?.dataset.room)
+    count += ep.count
     expect(errors).toEqual([])
   }
   expect(count).toBe(2738)
-  for (const path of ['bd2-web-original/archive/BD2.dat','tools/export.py','package.json']) {
-    expect((await request.get(url+path)).status()).toBe(404)
+  for (const path of ['bd2-web-original/archive/BD2.dat', 'tools/export.py', 'package.json']) {
+    expect((await request.get(url + path)).status()).toBe(404)
   }
 })

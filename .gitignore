@@ -4,5 +4,15 @@ web/dist/
 test-results/
 playwright-report/
 bd2-web-original/
+BD2.dat
+*.mo3
+*.MO3
+*.IT
+*.ogg
+*.tar.gz
+*.env
+.env.*
+*.pem
+*.key
 .venv/
 bd2-web*.tar
