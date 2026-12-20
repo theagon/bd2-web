@@ -1,0 +1,18 @@
+services:
+  game:
+    image: bd2-web:local
+    build: .
+    ports:
+      - "127.0.0.1:${BD2_PORT:-8082}:8080"
+    restart: unless-stopped
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      target: tests
+    environment:
+      GAME_URL: http://game:8080/
+    depends_on:
+      game:
+        condition: service_healthy
+    shm_size: 1gb

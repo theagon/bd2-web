@@ -1,0 +1,19 @@
+{
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "name": "bd2-web",
+  "type": "module",
+  "scripts": {
+    "assets": "python -B tools/export.py",
+    "dev": "npm run assets && vite web",
+    "build": "npm run assets && tsc && vite build web",
+    "test": "playwright test"
+  },
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.56",
+    "typescript": "5.9",
+    "vite": "6.4"
+  }
+}

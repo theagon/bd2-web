@@ -1,0 +1,8 @@
+node_modules/
+web/public/
+web/dist/
+test-results/
+playwright-report/
+bd2-web-original/
+.venv/
+bd2-web*.tar
