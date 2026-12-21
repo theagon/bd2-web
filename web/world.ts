@@ -124,6 +124,9 @@ export class Lift {
       this.x += (2 * (tx - this.x)) / distance
       this.y += (2 * (ty - this.y)) / distance
     }
+    this.project(room)
+  }
+  project(room: number) {
     this.sprite.setPosition(
       Math.round(this.x) - (room % 80) * 800,
       Math.round(this.y) - Math.floor(room / 80) * 544,

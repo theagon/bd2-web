@@ -1,4 +1,5 @@
 node_modules/
+compose.override.yaml
 web/public/
 web/dist/
 test-results/
@@ -12,8 +13,26 @@ BD2.dat
 *.tar.gz
 *.env
 .env.*
+!.env.example
+.ssh/
+id_ed25519
+id_rsa
+*.ppk
 *.pem
 *.key
 .venv/
 bd2-web*.tar
 .tmp-*.tar*
+*.dump
+*.bundle
+restic-password.txt
+umami-host.txt
+
+# Local operations and release staging
+/BACKUP.md
+/DEPLOY.md
+/deploy/
+/backup.bat
+/tools/backup.ps1
+/tools/backup-excludes.txt
+/.local-dist/

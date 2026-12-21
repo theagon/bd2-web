@@ -66,3 +66,32 @@ if (document.fullscreenEnabled) {
   for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
   showControl()
 }
+
+const labels: Record<string, string> = {
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  Space: 'Space',
+  ControlLeft: 'Ctrl',
+  ControlRight: 'Ctrl',
+  Escape: 'Esc',
+  Enter: 'Enter',
+  KeyZ: 'Z',
+  KeyX: 'X',
+}
+const keys = document.querySelectorAll<HTMLElement>('.keys kbd')
+for (const key of keys) {
+  if ('←→↑↓'.includes(key.innerText)) key.dataset.arrow = ''
+}
+function highlight(event: KeyboardEvent) {
+  if (event.repeat) return
+  const label = labels[event.code]
+  if (!label) return
+  for (const key of keys) {
+    if (key.textContent === label) key.classList.toggle('pressed', event.type === 'keydown')
+  }
+}
+window.addEventListener('keydown', highlight)
+window.addEventListener('keyup', highlight)
+window.addEventListener('blur', () => keys.forEach((key) => key.classList.remove('pressed')))

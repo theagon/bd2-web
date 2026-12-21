@@ -2,21 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>Brave Dwarves 2 Deluxe</title>
 <link rel="icon" href="game/Dwarf1Icon.png">
 <link rel="preload" href="game/title1.jpg" as="image">
+<link rel="stylesheet" href="./guide.css">
 <style>
-html,body,main {height:100%;margin:0;background:#000;overflow:hidden}
+html,body,main {height:100%;margin:0}
+html{background:#050403}
+main{overflow:hidden}
 body{--w:min(800px,100vw,133.33333vh);--h:min(600px,75vw,100vh)}
 canvas,#loading {
   display:block;
   box-shadow:0 0 0 1px #20130a,0 0 0 2px #cba565,0 0 0 4px #624126,
              0 0 0 5px #926c3d,0 0 0 6px #302013,0 0 32px #b2773226;
 }
-#loading {position:fixed;inset:0;margin:auto;width:var(--w);height:var(--h);z-index:1;
+#loading {position:absolute;inset:0;margin:auto;width:var(--w);height:var(--h);z-index:1;
   background:#000 url('game/title1.jpg') center/contain no-repeat;color:#fff0c1;font: bold clamp(12px,2.4vmin,18px) Georgia,serif}
 [hidden]{display:none!important}
+#copyright {position:absolute;bottom:0;left:18%;width:64%;height:3%;
+  display:grid;place-items:center;white-space:nowrap;background:#000;color:white;
+  font:bold calc(var(--w) * 0.015)/1 Arial,sans-serif}
 #panel {position:absolute;bottom:7%;left:18%;right:18%;padding:2% 5%;text-align:center;
   background:linear-gradient(90deg,transparent,#201009ed 12% 88%,transparent);text-shadow:1px 2px 2px #000}
 #track {margin:10px auto 0;height:8px;width:90%;background:#130b04;border:1px solid #bf904d;box-shadow:0 0 0 2px #362315}
@@ -25,7 +31,7 @@ button{cursor:pointer;border:1px solid #906637;color:#ebca8b;background:#130e09e
   border-radius:4px;padding:8px 14px;font:inherit}
 button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 #retry {margin-top:8px}
-#fullscreen {z-index:2;position:fixed;right:max(10px, (100vw - var(--w))/2 - 54px);
+#fullscreen {z-index:2;position:fixed;right:max(10px, (100vw - var(--w))/2 - 68px);
   top:max(10px,(100vh - var(--h))/2 - 5px);padding:8px;line-height:0}
 #fullscreen svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 :fullscreen body {--w:min(100vw,133.33333vh);--h:min(75vw,100vh)}
@@ -34,18 +40,88 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 #fullscreen.quiet:not(:focus-visible):not(:hover){opacity:0}
 #fullscreen {transition:opacity .2s}
 </style>
+<link rel="stylesheet" href="./touch.css">
 </head>
 <body>
 <main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
+<div id="location" hidden aria-label="Current room">
+  <strong id="room-name"></strong>
+  <span>Room <b id="room-id"></b></span>
+  <span id="room-xy"></span>
+</div>
+<aside class="guide" aria-label="Controls" id="controls">
+  <section class="keys">
+    <img src="game/guide-stayright.png" width="96" height="80" alt="">
+    <h2>Movement</h2>
+    <dl>
+      <dt>Walk</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+      <dt>Jump</dt><dd><kbd>Space</kbd></dd>
+      <dt>Climb</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd>
+      <dt>Enter portal</dt><dd><kbd>↓</kbd></dd>
+    </dl>
+    <h2>Weapons</h2>
+    <dl>
+      <dt>Attack</dt><dd><kbd>Ctrl</kbd></dd>
+      <dt>Previous weapon</dt><dd><kbd>Z</kbd></dd>
+      <dt>Next weapon</dt><dd><kbd>X</kbd></dd>
+    </dl>
+  </section>
+  <section class="keys">
+    <img src="game/guide-stayleft.png" width="96" height="96" alt="">
+    <h2>Menu</h2>
+    <dl>
+      <dt>Pause / resume</dt><dd><kbd>Esc</kbd></dd>
+      <dt>Select episode</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+      <dt>Select dwarf</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd>
+      <dt>New game</dt><dd><kbd>Enter</kbd></dd>
+    </dl>
+    <h2>Shop</h2>
+    <dl>
+      <dt>Browse</dt><dd><kbd>←</kbd><kbd>→</kbd></dd>
+      <dt>Confirm</dt><dd><kbd>Enter</kbd></dd>
+      <dt>Leave shop</dt><dd><kbd>Esc</kbd></dd>
+    </dl>
+    <a class="credit" href="https://bravedwarves.com/" target="_blank" rel="noopener noreferrer">GameOver-Games, Ltd.<br>bravedwarves.com</a>
+  </section>
+  <a class="to-game" href="#main">↑ Back to game</a>
+</aside>
+<a class="to-guide" href="#controls">Controls <span>↓</span></a>
 <section id="loading" role="status" aria-live="polite">
+  <a id="copyright" href="https://bravedwarves.com/" target="_blank" rel="noopener noreferrer">© 2002–2004 GameOver-Games, Ltd. · bravedwarves.com</a>
   <div id="panel"><div id="status">Loading Brave Dwarves 2…</div>
     <div id="track"><div id="fill"></div></div>
     <button id="retry" hidden>Retry</button>
   </div>
 </section>
 <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)" hidden>
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg><kbd>F</kbd>
 </button>
+<nav id="pad" aria-label="Touch controls">
+  <button id="pause" data-code="Escape" aria-label="Pause">
+    <svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+  </button>
+  <div id="switcher">
+    <button data-code="KeyZ" aria-label="Previous weapon">‹</button>
+    <span>Weapon</span>
+    <button data-code="KeyX" aria-label="Next weapon">›</button>
+  </div>
+  <div id="dpad" role="group" aria-label="Movement">
+    <button data-code="ArrowUp" aria-label="Climb up"></button>
+    <button data-code="ArrowLeft" aria-label="Walk left"></button>
+    <button data-code="ArrowRight" aria-label="Walk right"></button>
+    <button data-code="ArrowDown" aria-label="Climb down or enter portal"></button>
+  </div>
+  <div id="actions">
+    <button id="jump" data-code="Space">
+      <svg viewBox="0 0 32 32"><path d="M3 16 16 2l13 14h-8v8H11v-8zM11 27h10v3H11z"/></svg>
+      <span>Jump</span>
+    </button>
+    <button id="attack" data-code="ControlLeft">
+      <svg viewBox="0 0 32 32"><path d="m29 3-2 8-13 12-5-5L21 5zM4 16l2-2 12 12-2 2-5-4-5 6-4-4 6-5z"/></svg>
+      <span>Attack</span>
+    </button>
+  </div>
+</nav>
 <script type="module" src="/main.ts"></script>
 </body>
 </html>

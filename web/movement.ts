@@ -119,6 +119,19 @@ export class Hero {
     if (axis) this.direction = axis > 0 ? 'right' : 'left'
     if (axis && !this.blocked(axis)) this.x += axis * (slowed ? 1 : 3)
     this.riding = undefined
+    // Both positions still belong to the outgoing room. Resolve contact before
+    // wrapping the rider, including when the lift crosses the upper edge.
+    if (!this.ascent) {
+      for (const p of this.platforms) {
+        if (Math.abs(this.x - p.x) <= p.width / 2 + 8 && this.y >= p.y - 6 && this.y <= p.y + 1) {
+          this.y = p.y - 1
+          this.riding = p
+          this.action = axis ? 'go1' : 'stay1'
+          this.edges()
+          return
+        }
+      }
+    }
     this.edges()
     if (this.ascent) {
       const step = slowed ? 4 : 8
@@ -134,14 +147,6 @@ export class Hero {
       this.action = 'jump'
     } else {
       this.action = 'fall'
-      for (const p of this.platforms) {
-        if (Math.abs(this.x - p.x) <= p.width / 2 + 8 && this.y >= p.y - 6 && this.y <= p.y + 1) {
-          this.y = p.y - 1
-          this.riding = p
-          this.action = axis ? 'go1' : 'stay1'
-          return
-        }
-      }
       for (let dy = -10; dy <= (slowed ? 2 : 5); dy++) {
         const y = this.y + dy
         if ((y + 1) % 16 === 0 && this.floor(y)) {

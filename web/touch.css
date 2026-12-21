@@ -1,0 +1,286 @@
+#pad {
+  display: none;
+}
+html.touch {
+  overflow: hidden;
+  background: #050403;
+}
+html.touch body {
+  --vw: 100vw;
+  --vh: 100vh;
+  --vh: 100dvh;
+  --edge: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --pad: clamp(112px, 16vw, 144px);
+  --w: min(800px, calc((var(--vh) - 24px) * 4 / 3), calc(var(--vw) - 2 * (var(--edge) + var(--pad) + 16px)));
+  --h: calc(var(--w) * 0.75);
+  --rail: calc((var(--vw) - var(--w)) / 4 + var(--edge) / 2 - 3px);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--vw);
+  height: var(--vh);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: radial-gradient(ellipse at center, #3c2919, #1c130c 65%, #0a0806);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 800px) and (max-width: 900px) and (orientation: landscape) {
+  html.touch body {
+    --pad: 135px;
+    --edge: max(47px, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+}
+@media (min-width: 844px) and (min-height: 390px) and (pointer: fine) {
+  html.touch:not(:fullscreen) body {
+    --vw: 844px;
+    --vh: 390px;
+    --edge: 47px;
+    --pad: 135px;
+    border-radius: 38px;
+  }
+}
+.touch .guide,
+.touch .to-guide,
+.touch #fullscreen kbd {
+  display: none;
+}
+html.touch canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto !important;
+  width: var(--w) !important;
+  height: var(--h) !important;
+}
+.touch #pad {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.touch #location {
+  left: var(--rail);
+  top: 30%;
+  transform: translate(-50%, -50%);
+  width: var(--pad);
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 16px;
+  pointer-events: none;
+}
+.touch #location span { padding: 0; border: 0 }
+.touch #room-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.touch #pad button,
+.touch #fullscreen {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0;
+  color: #ffe0a2;
+  border: 1px solid #c3995a;
+  background: linear-gradient(#533922, #27190e);
+  box-shadow:
+    inset 0 0 0 2px #24170d,
+    inset 0 0 0 3px #896038,
+    0 3px 0 #120a04,
+    0 4px 8px #0009;
+  text-shadow: 0 1px 2px #160e04;
+  touch-action: none;
+}
+.touch #pad svg {
+  width: 24px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 1px #0009);
+}
+.touch #pad button.pressed,
+.touch #pad button:active {
+  filter: brightness(1.6);
+  translate: 0 2px;
+}
+.touch #pause,
+.touch #fullscreen {
+  top: calc(10% - 22px);
+  width: 46px;
+  height: 44px;
+  border-radius: 12px;
+}
+.touch #pause {
+  left: calc(var(--rail) - 23px);
+}
+.touch:has(#fullscreen:not([hidden])) #pause {
+  left: calc(var(--rail) - 50px);
+}
+html.touch #fullscreen {
+  position: absolute;
+  left: calc(var(--rail) + 4px);
+  right: auto;
+  opacity: 1;
+}
+#switcher,
+#dpad,
+#actions {
+  position: absolute;
+  width: var(--pad);
+  transform: translateX(-50%);
+}
+#switcher {
+  left: calc(100% - var(--rail));
+  top: calc(10% - 22px);
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font:
+    bold 12px Georgia,
+    serif;
+  color: #f6cb83;
+}
+#switcher button {
+  width: 46%;
+  height: 44px;
+  font:
+    30px/1 Georgia,
+    serif;
+  border-radius: 12px;
+}
+#switcher button:first-child {
+  left: 0;
+}
+#switcher button:last-child {
+  right: 0;
+}
+#dpad,
+#actions {
+  top: calc(65% - var(--pad) / 2);
+  height: var(--pad);
+}
+#dpad {
+  left: var(--rail);
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, #382618, #0c0805 68%, #5f4329 69%, #21130b 71%);
+  box-shadow:
+    0 0 0 1px #765231,
+    0 5px 16px #000c;
+}
+#dpad button {
+  width: 34%;
+  height: 34%;
+  border-radius: 11px;
+}
+#dpad button:before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 80%, 0 80%);
+}
+#dpad button:nth-child(1) {
+  top: 0;
+  left: 33%;
+}
+#dpad button:nth-child(2) {
+  left: 0;
+  top: 33%;
+  rotate: -90deg;
+}
+#dpad button:nth-child(3) {
+  right: 0;
+  top: 33%;
+  rotate: 90deg;
+}
+#dpad button:nth-child(4) {
+  bottom: 0;
+  left: 33%;
+  rotate: 180deg;
+}
+#dpad:after {
+  content: '';
+  position: absolute;
+  inset: 40%;
+  rotate: 45deg;
+  border: 2px solid #bf8a44;
+  border-radius: 6px;
+  background: radial-gradient(circle at 30% 30%, #fdcf78, #99501b 35%, #34160a 80%);
+  box-shadow: 0 0 0 2px #190e05;
+}
+#actions {
+  left: calc(100% - var(--rail));
+}
+#actions button {
+  width: 54%;
+  height: 54%;
+  border-radius: 50%;
+  align-content: center;
+  gap: 3px;
+  font:
+    bold 12px Georgia,
+    serif;
+}
+#actions svg {
+  width: 26px;
+}
+#actions #jump {
+  top: -3%;
+  right: 0;
+  background: radial-gradient(ellipse at 50% 0, #427878, #17323d 70%);
+}
+#actions #attack {
+  bottom: -3%;
+  left: 0;
+  background: radial-gradient(ellipse at 50% 0, #bc5f37, #681f15 70%);
+}
+#pad.selecting #switcher,
+#pad.selecting #pause,
+#pad.selecting #actions svg {
+  display: none;
+}
+#pad.selecting #actions button {
+  font-size: 15px;
+}
+#switcher span {
+  position: absolute;
+  top: calc(100% + 6px);
+  letter-spacing: 1px;
+}
+@media (orientation: portrait), (max-aspect-ratio: 13/10) {
+  .touch #location {
+    top: calc((var(--vh) - var(--pad) - 36px + var(--h)) / 2 + 20px);
+    left: 50%;
+    width: auto;
+    flex-direction: row;
+    gap: 10px;
+  }
+  html.touch body {
+    --pad: clamp(126px, 38vw, 164px);
+    --edge: 12px;
+    --w: min(800px, calc(100vw - 24px), calc((var(--vh) - var(--pad) - 118px) * 4 / 3));
+    --rail: calc(var(--pad) / 2 + 5vw);
+  }
+  .touch #loading,
+  html.touch canvas {
+    bottom: calc(var(--pad) + 36px);
+  }
+  #dpad,
+  #actions {
+    top: auto;
+    bottom: max(7%, env(safe-area-inset-bottom));
+  }
+  #switcher,
+  .touch #pause,
+  html.touch #fullscreen {
+    top: max(10px, env(safe-area-inset-top));
+  }
+  #switcher span {
+    top: auto;
+    letter-spacing: 0;
+  }
+  #switcher button {
+    width: 44px;
+  }
+}

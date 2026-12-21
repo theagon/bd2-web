@@ -176,6 +176,10 @@ def export_clips(name, source, actions=None):
     for i, img in enumerate(frames):
         sheet.paste(img, (i % 10 * width, i // 10 * height))
     sheet.save(OUT / (name + '.png'))
+    # One idle frame per guide, without fetching either shop animation sheet.
+    if name in ('Dwarf1Shop', 'Dwarf2Shop'):
+        pose = 'stayright' if name == 'Dwarf1Shop' else 'stayleft'
+        frames[timeline[pose][0][0]].save(OUT / ('guide-' + pose + '.png'))
     clips[name] = dict(width=width, height=height, timeline=timeline)
 
 

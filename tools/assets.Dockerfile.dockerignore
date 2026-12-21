@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!ASSETS-LICENSE.md
+!tools/export.py
+!tools/music.py
+!tools/pack.py
+!bd2-web-original/Data/**
+!bd2-web-original/tools/bd2/*.py

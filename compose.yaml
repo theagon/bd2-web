@@ -1,7 +1,9 @@
 services:
   game:
-    image: bd2-web:local
-    build: .
+    build:
+      context: .
+      args:
+        BD2_ASSET_BASE_URL: ${BD2_ASSET_BASE_URL:-}
     ports:
       - "127.0.0.1:${BD2_PORT:-8082}:8080"
     restart: unless-stopped

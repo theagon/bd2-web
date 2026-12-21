@@ -116,6 +116,8 @@ export class Shop {
     private inv: Inventory,
     private refresh: () => void,
     private leave: () => void,
+    private purchased: (product: Product) => void,
+    private swapped: () => void,
   ) {
     this.layer = scene.add.container().setVisible(false)
     this.cast = scene.add.container().setVisible(false)
@@ -168,7 +170,13 @@ export class Shop {
         s.play(s.texture.key + (this.inv.dwarf === i + 1 ? 'go1left' : 'go1right')),
       )
       this.scene.sound.play('shop.chain')
-    } else if (this.inv.buy(this.cursor - 1)) this.scene.sound.play('shop.cash')
+    } else {
+      const item = this.inv.stock[this.cursor - 1]
+      if (item && this.inv.buy(this.cursor - 1)) {
+        this.purchased(item)
+        this.scene.sound.play('shop.cash')
+      }
+    }
     this.refresh()
     this.draw()
   }
@@ -207,6 +215,7 @@ export class Shop {
         other.x += 2
         if (active.x > 300) continue
         this.inv.dwarf = 3 - this.inv.dwarf
+        this.swapped()
         this.inv.stockShelves()
         this.refresh()
         this.draw()

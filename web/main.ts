@@ -1,4 +1,6 @@
+import { touchEnabled, bindTouch, held, touchMode, finishInputTick } from './touch'
 import { loading } from './screen'
+import { GameStats } from './analytics'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
 import Phaser from 'phaser'
@@ -45,6 +47,7 @@ class Game extends Phaser.Scene {
   private portalTime = 0
   private message!: Phaser.GameObjects.Text
   private over = false
+  private stats!: GameStats
 
   preload() {
     this.load.setPath('game/')
@@ -72,6 +75,7 @@ class Game extends Phaser.Scene {
     const e = this.episode
     this.hero = new Hero(e)
     this.inv = new Inventory(character === 'Dwarf1' ? 1 : 2, world.goods)
+    this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     this.music = new Music(e.playlist)
     const candidates = Object.values(e.rooms).flatMap((room) =>
       room.items.filter((i) => i.name === 'KeyMain'),
@@ -116,32 +120,41 @@ class Game extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setVisible(false)
     this.menu = this.add.container().setVisible(false)
-    const handleMenu = (event: KeyboardEvent) => {
+    const action = (code: string) => {
+      if (this.assets.waiting) return
       if (this.sound.locked) this.sound.unlock()
-      if (event.repeat || this.assets.waiting || event.target instanceof HTMLButtonElement) return
       if (this.shop?.active) {
-        this.shop.key(event.code)
+        this.shop.key(code)
         return
       }
-      if (!this.menu.visible && ['KeyX', 'KeyZ'].includes(event.code)) {
-        if (!this.combat.strike) this.inv.change(event.code === 'KeyX' ? 1 : -1)
+      if (!this.menu.visible && ['KeyX', 'KeyZ'].includes(code)) {
+        if (!this.combat.strike) this.inv.change(code === 'KeyX' ? 1 : -1)
         this.showHud()
         return
       }
-      if (event.code === 'Escape' && !this.over) {
+      if (code === 'Escape' && !this.over) {
         this.menu.setVisible(!this.menu.visible)
         if (this.menu.visible) this.drawMenu()
+        else touchMode(false)
         return
       }
       if (!this.menu.visible) return
-      if (event.code === 'ArrowLeft') this.choice = (this.choice + 25) % 26
-      if (event.code === 'ArrowRight') this.choice = (this.choice + 1) % 26
-      if (['ArrowUp', 'ArrowDown'].includes(event.code))
-        this.dwarf = this.dwarf === 'Dwarf1' ? 'Dwarf2' : 'Dwarf1'
-      if (event.code === 'Enter')
-        location.search = '?episode=' + (this.choice + 1) + '&hero=' + this.dwarf.slice(-1)
+      if (code === 'ArrowLeft') this.choice = (this.choice + 25) % 26
+      if (code === 'ArrowRight') this.choice = (this.choice + 1) % 26
+      if (['ArrowUp', 'ArrowDown'].includes(code)) this.dwarf = this.dwarf === 'Dwarf1' ? 'Dwarf2' : 'Dwarf1'
+      if (code === 'Enter')
+        location.search =
+          '?episode=' +
+          (this.choice + 1) +
+          '&hero=' +
+          this.dwarf.slice(-1) +
+          (params.get('touch') === '1' ? '&touch=1' : '')
       this.drawMenu()
     }
+    const handleMenu = (event: KeyboardEvent) => {
+      if (!event.repeat && !(event.target instanceof HTMLButtonElement)) action(event.code)
+    }
+    bindTouch(action)
     window.addEventListener('keydown', handleMenu)
     this.events.once('shutdown', () => window.removeEventListener('keydown', handleMenu))
     this.showRoom()
@@ -161,18 +174,37 @@ class Game extends Phaser.Scene {
       },
       () => {
         this.portalTime = this.time.now + 5000
+        touchMode(false)
         this.music.resume()
       },
+      (product) => this.stats.purchased(product),
+      () => this.stats.selected('shop'),
     )
 
     this.music.interrupt('shop')
+    touchMode(true)
     this.shop.open()
   }
 
   private drawMenu() {
     const world: World = this.cache.json.get('world')
+    touchMode(true)
     this.menu.removeAll(true)
     this.menu.add(this.add.image(0, 0, 'menu').setOrigin(0))
+    const credit = document.querySelector<HTMLAnchorElement>('#copyright')!
+    // Both original backgrounds have the former site printed in their footer.
+    this.menu.add(this.add.rectangle(400, 591, 512, 18, 0x000000))
+    this.menu.add(
+      this.add
+        .text(400, 591, credit.textContent!, {
+          fontFamily: 'Arial, sans-serif',
+          fontStyle: 'bold',
+          fontSize: '12px',
+        })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerup', () => credit.click()),
+    )
     const line = (y: number, text: string, size: number) =>
       this.menu.add(
         this.add
@@ -190,8 +222,8 @@ class Game extends Phaser.Scene {
     line(244, '◀   Episode ' + (this.choice + 1) + '   ▶', 22)
     line(278, world.episodes[this.choice].name, 18)
     line(350, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
-    line(436, 'Enter   ·   Start', 19)
-    if (!this.over) line(473, 'Esc   ·   Resume', 17)
+    line(436, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
+    if (!this.over) line(473, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
   }
 
   private showHud() {
@@ -246,6 +278,8 @@ class Game extends Phaser.Scene {
     this.portalItems.clear()
     const id = this.hero.room
     this.visited.add(id)
+    // Changing the room origin must not count as lift motion on the next tick.
+    for (const lift of this.lifts) lift.project(id)
     const room = this.episode.rooms[id]
     paint(this, this.surface, room, this.found >= this.episode.keys ? this.episode.opened : undefined)
     for (const item of room.items) {
@@ -262,6 +296,10 @@ class Game extends Phaser.Scene {
     this.combat.enter(room.enemies, this.objects)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
+    document.getElementById('room-name')!.textContent = this.episode.name
+    document.getElementById('room-id')!.textContent = String(id)
+    document.getElementById('room-xy')!.textContent = `X ${id % 80} · Y ${Math.floor(id / 80)}`
+    document.getElementById('location')!.hidden = false
     this.assets.warm(id)
   }
 
@@ -324,7 +362,7 @@ class Game extends Phaser.Scene {
     const p = portals.find(
       (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
     )
-    if (!p || (p.kind !== 1 && !this.keys.down.isDown)) return
+    if (!p || (p.kind !== 1 && !this.keys.down.isDown && !held('ArrowDown'))) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
@@ -358,9 +396,9 @@ class Game extends Phaser.Scene {
     h.platforms = this.lifts.map((l) => l.sprite)
     const k = this.keys
     h.tick(
-      +k.right.isDown - +k.left.isDown,
-      k.space.isDown,
-      +k.down.isDown - +k.up.isDown,
+      +(k.right.isDown || held('ArrowRight')) - +(k.left.isDown || held('ArrowLeft')),
+      k.space.isDown || held('Space'),
+      +(k.down.isDown || held('ArrowDown')) - +(k.up.isDown || held('ArrowUp')),
       this.combat.strike,
     )
     this.teleport()
@@ -395,11 +433,14 @@ class Game extends Phaser.Scene {
         ...this.inv.belt.slots.map((s) => (s?.item ? Math.trunc(s.remaining / 60) : s?.remaining)),
       ].join()
     const old = state()
-    this.combat.tick(this.fire.isDown)
+    const lives = this.inv.lives
+    this.combat.tick(this.fire.isDown || held('ControlLeft'))
+    if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completed = true
+      this.stats.complete()
       this.choice = (index + 1) % 26
       this.music.interrupt(index === 25 ? 'bonus' : 'shop')
     }
@@ -422,11 +463,20 @@ class Game extends Phaser.Scene {
       return
     }
     if (this.menu.visible) return
+    if (!this.over && !document.hidden && document.hasFocus()) {
+      const k = this.keys
+      const input =
+        k.left.isDown || k.right.isDown || k.up.isDown || k.down.isDown || k.space.isDown ||
+        this.fire.isDown || held('ArrowLeft') || held('ArrowRight') || held('ArrowUp') ||
+        held('ArrowDown') || held('Space') || held('ControlLeft')
+      this.stats.clock.tick(Math.min(delta, 250), input)
+    }
     this.elapsed += Math.min(delta, 100)
     while (this.elapsed >= 16 && !this.over && !this.shop?.active && !this.assets.waiting) {
       this.elapsed -= 16
       this.music.tick()
       this.tick()
+      finishInputTick()
     }
     const h = this.hero
     if (this.assets.waiting) return
