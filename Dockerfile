@@ -19,10 +19,17 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 
+FROM dependencies AS dev
+COPY --from=resources /out/ /app/public/
+COPY tsconfig.json .
+EXPOSE 5173
+HEALTHCHECK --interval=10s --timeout=3s --start-period=4s CMD wget -q -O /dev/null http://127.0.0.1:5173/game/world.json || exit 1
+CMD ["npm","run","dev","--","--host","0.0.0.0","--strictPort"]
+
 FROM dependencies AS build
 COPY tsconfig.json .
 COPY web/ web/
-RUN npx tsc && npx vite build web
+RUN npm run build
 
 FROM dependencies AS tests
 RUN apk add --no-cache chromium font-dejavu

@@ -2,11 +2,21 @@ services:
   game:
     build:
       context: .
-      args:
+      args: &asset-args
         BD2_ASSET_BASE_URL: ${BD2_ASSET_BASE_URL:-}
     ports:
       - "127.0.0.1:${BD2_PORT:-8082}:8080"
     restart: unless-stopped
+  dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      target: dev
+      args: *asset-args
+    volumes:
+      - ./web:/app/web:ro
+    ports:
+      - "127.0.0.1:${BD2_DEV_PORT:-5182}:5173"
   tests:
     profiles: ["test"]
     build:

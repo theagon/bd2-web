@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "assets": "python -B tools/export.py",
-    "dev": "npm run assets && vite web",
-    "build": "npm run assets && tsc && vite build web",
+    "dev": "vite web",
+    "build": "tsc && vite build web",
     "test": "playwright test"
   },
   "private": true,
