@@ -1,7 +1,7 @@
 FROM nginx:alpine AS resources
 WORKDIR /assets
 COPY assets/ ./
-ARG BD2_ASSET_BASE_URL
+ARG BD2_ASSET_BASE_URL=""
 RUN set -eu; \
     file=$(awk 'NR == 1 {print $2}' SHA256SUMS); \
     if [ ! -f "$file" ]; then \
