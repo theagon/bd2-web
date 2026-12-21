@@ -4,6 +4,7 @@
 
 <p align="center">
   <strong><a href="https://bravedwarves.com/">▶ Play in your browser</a></strong> ·
+  <a href="https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip">Download ZIP</a> ·
   <a href="#run-locally">Run locally</a> ·
   <a href="docs/DEVELOPMENT.md">Develop</a> ·
   <a href="https://github.com/theagon/bd2-web/issues/new/choose">Report a bug</a> ·
@@ -30,8 +31,8 @@ More than twenty years after GameOver-Games released Brave Dwarves 2, its origin
 
 Install Docker with Compose v2 or newer and use Linux containers. The first build needs internet access for base images and dependencies.
 
-- **Complete ZIP** — extract it and open the directory containing `compose.yaml`. The assets are included.
-- **Git clone or GitHub source ZIP** — copy the matching `bd2-assets-v1.tar.gz` into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. You can also [start directly from a clone](docs/ASSETS.md#run-without-an-archive) using verified files from the official site.
+- **[Complete ZIP](https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip)** — extract it and open the directory containing `compose.yaml`. The assets are included.
+- **Git clone or GitHub source ZIP** — download [bd2-assets-v1.tar.gz](https://github.com/theagon/bd2-web/releases/download/web-v0.1.0/bd2-assets-v1.tar.gz) into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. You can also [start directly from a clone](docs/ASSETS.md#run-without-an-archive) using verified files from the official site.
 
 On Windows, double-click **start.bat**. On any platform, run
 

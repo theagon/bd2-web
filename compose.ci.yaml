@@ -1,4 +1,4 @@
-# Use verified public resources without the private distribution archive.
+# Use verified public resources without downloading the distribution archive.
 services:
   game:
     build:

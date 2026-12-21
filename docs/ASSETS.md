@@ -4,7 +4,7 @@
 
 ## Play or develop
 
-The complete ZIP includes the pack. With Git or a standard GitHub source ZIP, use the matching pack or [run without an archive](#run-without-an-archive). Place both files in the same folder when using a pack.
+The [complete ZIP](https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip) includes the pack. With Git or a standard GitHub source ZIP, download the [matching pack](https://github.com/theagon/bd2-web/releases/download/web-v0.1.0/bd2-assets-v1.tar.gz) or [run without an archive](#run-without-an-archive). Place both files in the same folder when using a pack.
 
 ```text
 assets/
