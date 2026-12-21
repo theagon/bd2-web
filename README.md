@@ -1,116 +1,76 @@
-# Brave Dwarves 2 Deluxe Web
+<p align="center">
+  <a href="https://bravedwarves.com/"><img src="docs/screenshots/banner.jpg" width="100%" alt="Brave Dwarves 2 Deluxe — Web Edition"></a>
+</p>
 
-Браузерный порт английского релиза 1.32 на Phaser 3 и TypeScript. Эталон — данные 1.32. Исходники 1.40 используются для сверки механик. Ремастер и 3D-версия развиваются отдельно.
+<p align="center">
+  <strong><a href="https://bravedwarves.com/">▶ Play in your browser</a></strong> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="docs/DEVELOPMENT.md">Develop</a> ·
+  <a href="README.ru.md">Русский</a>
+</p>
 
-Физика, ИИ и звук работают в браузере. Контейнер с Nginx раздаёт статические файлы.
+# Brave Dwarves 2 Deluxe
 
-## Запуск в Docker
+Pick **Fafnir** or **Thorvald**, hunt for keys and gems, and spend your treasure at the shop. The first adventure begins outside a little house under a very big moon.
 
-Для игры нужен Docker с Compose v2 или новее в режиме Linux-контейнеров. При первой сборке нужен интернет для загрузки базовых образов и npm-зависимостей. Git, Python и Node.js на компьютере игрока не требуются.
+More than twenty years after GameOver-Games released Brave Dwarves 2, its original creator is bringing the English Deluxe 1.32 edition back to the browser. The port uses the original artwork, maps, sounds and music, with the gameplay rebuilt in TypeScript and Phaser 3.
 
-1. Распакуйте **полный архив bd2-web.zip** и откройте папку с compose.yaml. В нём уже есть игровые ресурсы.
-2. Если у вас клон Git или стандартный GitHub Source ZIP, дополнительно скопируйте полученный от автора файл **bd2-assets-v1.tar.gz** в папку **assets/** рядом с SHA256SUMS. Распаковывать его не нужно. До публикации пакета автоматическое скачивание выключено.
-3. На Windows запустите **start.bat** или выполните в терминале команду
+**26 episodes** · **2,738 rooms** · **20 music tracks** · **800 × 600** · **Keyboard and touch**
+
+| Thorvald · Forest2 | Fafnir · Mines2 |
+| :---: | :---: |
+| ![Thorvald in the moonlit forest](docs/screenshots/forest.jpg) | ![Fafnir in the gem mines](docs/screenshots/mines.jpg) |
+| **Forest · Boss fight** | **Shop · Choose a weapon or switch heroes** |
+| ![Fafnir fighting the forest boss](docs/screenshots/boss.jpg) | ![Six items for sale in the shop](docs/screenshots/shop.jpg) |
+
+## Run locally
+
+Install Docker with Compose v2 or newer and use Linux containers. The first build needs internet access for base images and dependencies.
+
+- **Complete ZIP** — extract it and open the directory containing `compose.yaml`. The assets are included.
+- **Git clone or GitHub source ZIP** — copy the matching `bd2-assets-v1.tar.gz` into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. The pack is currently available locally from the maintainer only.
+
+On Windows, double-click **start.bat**. On any platform, run
 
 ```sh
-docker compose up -d --build --wait
+docker compose up -d --build --wait game
 ```
 
-[Открыть игру](http://127.0.0.1:8082/). Остановка через `docker compose down` или **stop.bat**. Порт меняется через BD2_PORT в локальном файле .env по образцу [.env.example](.env.example). По умолчанию порт доступен только на этом компьютере. Аналитика работает только на официальном домене.
+Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down` or use **stop.bat**. To change the port, copy [.env.example](.env.example) to `.env` and set `BD2_PORT`.
 
-После изменения кода повторите команду сборки. Для обновления клона с настроенной веткой на Windows есть **update.bat**. Для установки из ZIP остановите старую сборку и распакуйте новый полный архив в отдельную папку.
+## How to play
 
-### Размещение на своём сайте
-
-Игру можно бесплатно разместить у себя с указанием авторства GameOver-Games, Ltd. и активной ссылкой на [bravedwarves.com](https://bravedwarves.com/). Сохраните подпись и ссылку на странице игры. [Условия использования ресурсов](ASSETS-LICENSE.md) также включены в пакет.
-
-Для собственного домена направьте HTTPS-прокси на локальный порт игры. Если прокси работает на том же сервере, можно оставить адрес 127.0.0.1 и порт 8082. Игра рассчитана на корень сайта и не требует базы данных.
-
-## Клавиатура
-
-Игра занимает 800×600 CSS-пикселей по центру окна при масштабе браузера 100%. Рамка рисуется снаружи. Если места меньше, изображение уменьшается с сохранением пропорций 4∶3.
-
-В окне от 1240×624 по бокам видны английские подсказки Movement, Weapons, Menu и Shop. Нажатые клавиши подсвечиваются. В меньшем окне ссылка Controls ведёт к подсказкам под игрой, а Back to game возвращает к игровому полю.
-
-Вне игрового поля отображаются название эпизода, номер комнаты и её координаты на карте. Например, лифт в Forest2 соединяет Room 964 (X 4, Y 12) и Room 884 (X 4, Y 11). Номер равен X + 80 × Y. Для сообщения об ошибке достаточно указать эпизод и номер комнаты. В полноэкранном режиме на компьютере подсказка скрывается.
-
-| Клавиши | Действие |
+| Action | Key |
 | --- | --- |
-| ← → | Ходьба |
-| Пробел | Прыжок, удержание повторяет прыжки |
-| Левый Ctrl | Атака выбранным оружием |
-| Z / X | Предыдущее или следующее оружие |
-| ↑ ↓ | Лестница |
-| ↓ | Активировать телепорт, открытую дверь или магазин |
-| ← → в магазине | Выбрать товар, смену героя или выход |
-| Enter в магазине | Подтвердить выбор |
-| Esc в магазине | Вернуться в комнату |
-| F или кнопка справа вверху | Войти в полноэкранный режим или выйти из него |
-| Esc | Меню / возврат к игре |
-| ← → в меню | Выбор эпизода |
-| ↑ ↓ в меню | Выбор гнома |
-| Enter в меню | Новая игра, текущий прогресс сбрасывается |
+| Walk · climb | ← → · ↑ ↓ |
+| Jump · attack | Space · Left Ctrl |
+| Previous · next weapon | Z · X |
+| Use a door, portal or shop | ↓ |
+| Pause or resume · leave the shop | Esc |
+| Select episode · select dwarf in the menu | ← → · ↑ ↓ |
+| Start a new game · confirm a purchase | Enter |
+| Toggle fullscreen | F |
 
-По умолчанию открывается Forest2. Пример прямой ссылки на второй эпизод за Торвальда — [Forest](http://127.0.0.1:8082/?episode=2&hero=2).
+On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
 
-## Сенсорное управление
+![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
 
-На телефоне сенсорные кнопки включаются автоматически. На компьютере откройте [макет iPhone 13 Pro](http://127.0.0.1:8082/?touch=1) в окне размером от 844×390. В этом режиме можно проверять кнопки мышью. Адрес 127.0.0.1 работает на компьютере с Docker. Для проверки с телефона нужен доступный ему сервер.
+## Work on the game
 
-В альбомной ориентации крестовина находится слева, Jump и Attack справа. Направление можно менять скольжением пальца и одновременно нажимать вторую кнопку. Вход в портал выполняется стрелкой вниз. Стрелки Weapon переключают оружие. В магазине и меню вместо Jump и Attack появляются Back и OK. В портретной ориентации основные кнопки уходят под игровое поле.
-
-### Проверка по Wi-Fi
-
-Чтобы проверить игру с телефона в той же сети, создайте рядом с `compose.yaml` локальный файл `compose.override.yaml`. Замените пример адреса на IPv4 компьютера в домашней сети.
-
-```yaml
-services:
-  game:
-    ports:
-      - "192.168.1.100:${BD2_PORT:-8082}:8080"
-```
-
-Выполните `docker compose up -d --wait game` и проверьте оба адреса в `docker compose ps`. На телефоне откройте `http://192.168.1.100:8082/?touch=1` с подставленным адресом и портом. При смене IP обновите файл. Чтобы оставить только локальный доступ, уберите файл переопределения и повторите команду запуска.
-
-## Загрузка с сервера
-
-1. HTML сразу показывает оригинальную заставку Deluxe. Браузер запрашивает код игры, описание ресурсов и карту выбранного эпизода.
-2. Перед стартом Phaser загружает интерфейс, выбранного героя, первую комнату, её противников, оружие, эффекты и звуки. Полоса учитывает размеры завершённых файлов текущей группы. Музыка запускается отдельно после первого действия в игре.
-3. Через 350 мс после входа в комнату начинается фоновая загрузка соседей и мест назначения телепортов. В комнате с порталом магазина в первую очередь готовится магазин. Если браузер сообщает об экономии трафика через saveData, фоновая загрузка отключена.
-4. Если переход опережает загрузку, симуляция ждёт готовности комнаты. Текущая группа завершается, затем приоритет получает место назначения. Retry повторяет загрузку недостающих ресурсов. При ошибке исходного JSON страница перезагружается.
-5. Nginx сжимает код и JSON. У файлов игры с параметром v есть годовой кэш. Для карт и описания ресурсов браузер проверяет актуальность при каждом запуске. Прокси должен учитывать строку запроса в ключе кэша. Внутри эпизода загруженные текстуры остаются в памяти.
-
-Кнопка полного экрана появляется при поддержке Fullscreen API. Картинка масштабируется в пропорциях 4∶3, внутреннее разрешение остаётся 800×600. В полном экране кнопка скрывается через 2,2 секунды без движения указателя.
-
-## Проверка
+Use the same asset pack for development. Run the Vite service and open [localhost:5182](http://127.0.0.1:5182/).
 
 ```sh
-docker compose run --rm --build tests
+docker compose up -d --build --wait dev
 ```
 
-Тестовый контейнер с Chromium проверяет прыжок, границы комнат, центрирование, сбор предметов, обе категории специальных блоков, покупки и оружие. Браузер загружает старт каждого эпизода, декодирует все музыкальные темы, проверяет смену музыки в магазине и запускает сцены с шестью особыми боссами. Для проверки магазина и боссов Playwright меняет стартовую точку в ответе на запрос карты только в тестовом браузере. Проверяется наличие ресурсов всех комнат в манифесте, восстановление после ошибки, задержка перехода и масштабирование в полном экране. Контрольные сценарии проверяют прыжок по тикам, замедление, препятствия, лестницы, обзор паука, полёт лепрекона, защиту рыцаря и неуязвимость мухи. Тесты не проверяют полное прохождение.
+Save CSS to see changes during play. Saving TypeScript or HTML reloads the page and restarts the episode. See the [development guide](docs/DEVELOPMENT.md) for tests and the [code map](docs/ARCHITECTURE.md) for game systems.
 
-Сценарии [loading.spec.ts](tests/loading.spec.ts) и [touch.spec.ts](tests/touch.spec.ts) проверяют размещение подсказок, подсветку клавиш, одновременное нажатие двумя пальцами, отмену касания, переход между комнатами и навигацию в меню. Мобильные проверки идут в Chromium с эмуляцией сенсорного ввода. Проверку Safari на физическом iPhone проводят отдельно.
+**Port status** · All episodes load in the browser. Full playthroughs and exact behaviour against the original executable still need verification. Saves, equipment carryover between episodes, background rooms and the shop slot machine remain unfinished.
 
-## Исходники и игровые данные
+Found a difference? Include the dwarf, episode, room number shown outside the frame, browser, steps to reproduce and what you expected. For a gameplay change, add a focused regression test and describe the original behaviour in the pull request.
 
-Обычная сборка использует готовый пакет из assets/. Docker проверяет SHA-256 по [зафиксированной сумме](assets/SHA256SUMS) перед распаковкой. Если указан BD2_ASSET_BASE_URL, отсутствующий пакет будет загружен из этой директории по HTTPS. Для сборки только кода достаточно `docker build --target build .`.
+## Host your own copy
 
-Для сопровождающих с оригиналами версии 1.32 и конвертером в bd2-web-original/ доступен отдельный процесс. Он читает Data/ и tools/bd2/ и экспортирует только игровые ресурсы и условия использования. Для новой версии измените имя архива в tools/pack.py, обновите документацию и сохраните новый SHA256SUMS в Git. Проверяйте состав пакета перед распространением. Промежуточные образы и кэш конвертации содержат приватные данные.
+You can host the game for free. Keep the **GameOver-Games, Ltd.** credit visible and link to **[bravedwarves.com](https://bravedwarves.com/)**. See [hosting instructions](docs/SELF_HOSTING.md) and [asset permissions](ASSETS-LICENSE.md). The asset permissions cover the game resources only.
 
-```sh
-docker build -f tools/assets.Dockerfile --output type=local,dest=assets .
-```
-
-Для создания полного ZIP из HEAD и соответствующего ему архива запустите `python tools/bundle.py` (Python 3.11+ и Git). Результат появится в .local-dist/bd2-web.zip. Незакоммиченные правки в него не попадут.
-
-Музыка хранится в 18 модулях MO3 и двух IT. Этап music рендерит каждый модуль через libopenmpt в стерео 44,1 кГц, проверяет наличие сигнала и кодирует Ogg Vorbis. После первого нажатия клавиши или клика браузер воспроизводит эпизодный плейлист с длительностями из music_list.ini. Тема зацикливается до начала затухания в 100 тиков. Магазин приостанавливает текущую тему и включает Shop. После выхода проигрывание продолжается с места паузы. Микшер и surround оригинального BASS 2.1 не воспроизводятся побитово.
-
-## Состояние порта
-
-- Python-конвертер читает оригинальные карты, JPG с альфа-масками, BMP, PCX, анимации, маршруты и звуки. Порядок 26 эпизодов соответствует Levels.txt. Найдено 2738 комнат формата Level_XXX_YYY. У New6_Winter/Level_015 нет второй координаты, файл пропущен.
-- В Last1 настройки ворот ссылаются на отсутствующие элементы. Используется пара Openwodgate из библиотеки эпизода.
-- Шаг симуляции 16 мс. Два героя, лифты, переходы, телепорты, ключи, предметы, миникарта, опасная среда и специальные блоки. Портал магазина открывается и закрывается по событиям анимации.
-- Из конфигурации игры импортируются 39 определений оружия, включая снаряды монстров и дочерние эффекты. У каждого героя свой пояс. В магазине шесть случайных товаров из каталога в 21 позицию. Покупки оплачиваются очками.
-- У монстров разные способы перемещения, атаки и выбора цели. У шести особых боссов своя логика. Суммарная полоса HP учитывает также обычных врагов с флагом босса. После очистки финальной комнаты запускается отсчёт 600 тиков.
-- Точность относительно запущенного EXE 1.32 пока не установлена. Нужна сверка траекторий и таймингов ИИ, коллизий, порядка событий, спецэффектов и освещения. Фоновая симуляция комнат, полный интерфейс магазина с игровым автоматом, переходы экранов, сохранение прогресса и перенос поясов между эпизодами ещё не завершены. Меню выбора временное.
+Original game © 2002–2004 GameOver-Games, Ltd.

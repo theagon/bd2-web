@@ -1,0 +1,35 @@
+# Hosting the game
+
+[Overview](../README.md) · [Game data](ASSETS.md) · [Asset permissions](../ASSETS-LICENSE.md)
+
+You may host the game for free with visible credit to GameOver-Games, Ltd. and a working [bravedwarves.com](https://bravedwarves.com/) link. The game page already includes both.
+
+## One machine
+
+Use the complete ZIP or provide the matching archive in `assets/`. In the directory containing [compose.yaml](../compose.yaml), run
+
+```sh
+docker compose up -d --build --wait game
+docker compose ps
+```
+
+Open [the game](http://127.0.0.1:8082/). If the build reports a missing archive or checksum mismatch, check [the asset guide](ASSETS.md). To stop only the game, use `docker compose stop game`.
+
+## Test on a phone over Wi-Fi
+
+Create a local `compose.override.yaml` and replace the example address with the computer's LAN IPv4 address. This adds a second binding alongside localhost.
+
+```yaml
+services:
+  game:
+    ports:
+      - "192.168.1.100:${BD2_PORT:-8082}:8080"
+```
+
+Run `docker compose up -d --wait game`. On the same network, open `http://192.168.1.100:8082/?touch=1` with the correct IP and port. Test in landscape and portrait. Remove the override and repeat the command to return to localhost only.
+
+## Your own domain
+
+Put an HTTPS reverse proxy in front of the game at the root of your domain. For a proxy on the same host, forward requests to `127.0.0.1:8082`. Keep query strings in the cache key. [Nginx](../nginx.conf) revalidates the manifest and episode JSON while versioned resources can be cached for a year.
+
+The browser runs the game. Your server needs no user database or analytics service. The included tracker runs only on the official domain. Deploy the game service and keep the Vite development server local.
