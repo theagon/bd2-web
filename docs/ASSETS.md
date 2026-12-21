@@ -4,7 +4,7 @@
 
 ## Play or develop
 
-The complete ZIP includes the pack. With Git or a standard GitHub source ZIP, obtain the matching pack from the maintainer. The pack is currently stored locally. Place both files in the same folder.
+The complete ZIP includes the pack. With Git or a standard GitHub source ZIP, use the matching pack or [run without an archive](#run-without-an-archive). Place both files in the same folder when using a pack.
 
 ```text
 assets/
@@ -15,6 +15,17 @@ assets/
 The [checksum file](../assets/SHA256SUMS) in Git defines the exact archive for this revision. Both Docker builds verify it before extraction. A failed check means you need a matching copy. Leave the checksum file unchanged.
 
 The pack includes the 26 episode maps, the world manifest, sprites, interface images, font, sounds and 20 music tracks. The same assets feed both Vite and Nginx. Each browser downloads what it needs as the game runs.
+
+## Run without an archive
+
+With Docker Compose and Python 3.11 or newer, run the following from the repository root.
+
+```sh
+python tools/ci_assets.py
+docker compose -f compose.yaml -f compose.ci.yaml up -d --build --wait game
+```
+
+Open [localhost:8082](http://127.0.0.1:8082/). The first command verifies each file against the SHA-256 manifest and downloads missing files from the official site. The second mounts the verified cache read-only into the game container. Keep the cache in place while playing. This mode supports the Nginx game and tests. The Vite development service needs the pack.
 
 ## Maintainer workflow
 

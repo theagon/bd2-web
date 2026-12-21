@@ -2,6 +2,9 @@ node_modules/
 compose.override.yaml
 web/public/
 web/dist/
+# Local donation preview media. Keep outside Git and source archives.
+/web/tavern-preview/
+/web/tavern*.png
 test-results/
 playwright-report/
 bd2-web-original/

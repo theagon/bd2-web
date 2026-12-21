@@ -243,6 +243,18 @@ html.touch #fullscreen {
 #pad.selecting #actions button {
   font-size: 15px;
 }
+#pad .support { display: none }
+#pad.selecting .support {
+  position: absolute;
+  display: flex;
+  top: max(10px, env(safe-area-inset-top));
+  left: calc(100% - var(--rail));
+  transform: translateX(-50%);
+  width: var(--pad);
+  min-height: 44px;
+  padding: 5px;
+  font-size: 13px;
+}
 #switcher span {
   position: absolute;
   top: calc(100% + 6px);

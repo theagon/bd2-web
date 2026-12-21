@@ -6,7 +6,8 @@
   <strong><a href="https://bravedwarves.com/">▶ Play in your browser</a></strong> ·
   <a href="#run-locally">Run locally</a> ·
   <a href="docs/DEVELOPMENT.md">Develop</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="https://github.com/theagon/bd2-web/issues/new/choose">Report a bug</a> ·
+  <a href="https://github.com/theagon/bd2-web/discussions">Discussions</a>
 </p>
 
 # Brave Dwarves 2 Deluxe
@@ -30,7 +31,7 @@ More than twenty years after GameOver-Games released Brave Dwarves 2, its origin
 Install Docker with Compose v2 or newer and use Linux containers. The first build needs internet access for base images and dependencies.
 
 - **Complete ZIP** — extract it and open the directory containing `compose.yaml`. The assets are included.
-- **Git clone or GitHub source ZIP** — copy the matching `bd2-assets-v1.tar.gz` into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. The pack is currently available locally from the maintainer only.
+- **Git clone or GitHub source ZIP** — copy the matching `bd2-assets-v1.tar.gz` into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. You can also [start directly from a clone](docs/ASSETS.md#run-without-an-archive) using verified files from the official site.
 
 On Windows, double-click **start.bat**. On any platform, run
 
@@ -57,6 +58,14 @@ On a phone, turn the screen sideways. Slide a thumb across the directional pad a
 
 ![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
 
+<p align="center">
+  <a href="https://bravedwarves.com/support/"><img src="https://bravedwarves.com/support/tavern-preview/01.png" width="640" alt="Fafnir and Thorvald by the tavern fire"></a>
+  <br>
+  <strong><a href="https://bravedwarves.com/support/">🍻 Buy the dwarves a beer</a></strong>
+  <br>
+  Visit the official tavern and raise a free toast. Donations are coming soon.
+</p>
+
 ## Work on the game
 
 Use the same asset pack for development. Run the Vite service and open [localhost:5182](http://127.0.0.1:5182/).
@@ -69,7 +78,7 @@ Save CSS to see changes during play. Saving TypeScript or HTML reloads the page 
 
 **Port status** · All episodes load in the browser. Full playthroughs and exact behaviour against the original executable still need verification. Saves, equipment carryover between episodes, background rooms and the shop slot machine remain unfinished.
 
-Found a difference? Include the dwarf, episode, room number shown outside the frame, browser, steps to reproduce and what you expected. For a gameplay change, add a focused regression test and describe the original behaviour in the pull request.
+Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new/choose) with your dwarf, episode, room number and steps to reproduce it. Share memories, questions and ideas in [Discussions](https://github.com/theagon/bd2-web/discussions). Pull requests are closed for now. You can still fork the project and [test changes locally](CONTRIBUTING.md).
 
 ## Hosting and licensing
 

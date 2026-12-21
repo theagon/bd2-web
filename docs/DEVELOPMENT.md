@@ -26,7 +26,7 @@ For touch input, open [the phone layout](http://127.0.0.1:5182/?touch=1) and set
 
 ## Check a change
 
-Vite transpiles TypeScript during development. Run the compiler and test the built game before submitting a change.
+Vite transpiles TypeScript during development. Run the compiler and test the built game before sharing a build.
 
 ```sh
 docker compose exec dev npx tsc --noEmit
@@ -35,7 +35,7 @@ docker compose run --rm --build tests
 
 The test service starts the Nginx build and runs Playwright in Chromium. To run just the lift regression, use `docker compose run --rm --build tests npm test -- tests/lift.spec.ts`. If port 8082 is busy, set `BD2_PORT` to an unused port. Stopping the test runner leaves the game available.
 
-## First pull request
+## Testing a local change
 
 1. Start a branch from the latest GitHub main. Keep the change focused on one behaviour.
 2. Reproduce the issue. Write down the episode, room, dwarf and input sequence. Include the browser and viewport for display issues.

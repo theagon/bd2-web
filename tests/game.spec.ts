@@ -76,6 +76,21 @@ test('framing, pickup, combat and episode menu', async ({ page }, info) => {
   expect(errors).toEqual([])
 })
 
+test('support opens the official tavern without loading its media in the game', async ({ page }) => {
+  const media: string[] = []
+  page.on('request', request => {
+    if (/\/support\/|tavern|\.mp4/i.test(request.url())) media.push(request.url())
+  })
+  await page.goto(url + '?beer=1&mode=video')
+  await expect(page.locator('canvas')).toHaveAttribute('data-episode', 'Forest2')
+  const link = page.locator('.guide .support')
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', 'https://bravedwarves.com/support/')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(media).toEqual([])
+})
+
 test('all episodes load from the release image', async ({ page, request }) => {
   test.setTimeout(180000)
   const errors: string[] = []

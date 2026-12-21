@@ -1,18 +1,14 @@
 # Contributing to Brave Dwarves 2
 
-The reference for gameplay is the English Deluxe 1.32 release. We welcome bug fixes, browser compatibility improvements, tests, documentation and accessibility work. Please discuss new mechanics and difficulty changes in an issue before coding.
+The reference for gameplay is the English Deluxe 1.32 release. Pull requests are closed for now. We welcome bug reports, browser compatibility findings and accessibility feedback. Use [Discussions](https://github.com/theagon/bd2-web/discussions) for questions and ideas.
 
 ## Report a problem
 
 Use the [bug report form](https://github.com/theagon/bd2-web/issues/new?template=bug_report.yml). Include your dwarf, episode, room, browser, device and exact steps. Leave fullscreen to see the room number. A short recording or a comparison with the original game helps.
 
-## Submit a change
+## Try a fix in your fork
 
-1. Start a branch from the latest main. Keep each pull request focused on one change.
-2. Follow the [development guide](docs/DEVELOPMENT.md). Write documentation, comments and user-facing text in English.
-3. Add a regression test when fixing gameplay. Use [core tests](tests/core.spec.ts) for rules that can run with a small synthetic level.
-4. Describe what you tested. Include before and after screenshots for visible changes. Keep local settings, original game files, game archives and test artifacts out of Git.
-5. Check both jobs in the pull request. Open the Actions run for logs and failure reports.
+Follow the [development guide](docs/DEVELOPMENT.md). Add a regression test for gameplay fixes. Use [core tests](tests/core.spec.ts) for rules that can run with a small synthetic level. Keep local settings, original game files, game archives and test artifacts out of Git.
 
 ## Run checks without the game pack
 
@@ -25,7 +21,7 @@ The build compiles TypeScript and creates a production client. The tests exercis
 
 ## Run the full suite
 
-With the local pack, run `docker compose run --rm --build tests`. The [CI workflow](.github/workflows/ci.yml) runs the full suite separately on pull requests targeting main and pushes to main. It verifies all published game files against SHA-256, including cache hits. Only missing or corrupt files are fetched from the official site. Tests run against Nginx on the runner. No deployment credentials are required.
+With the local pack, run `docker compose run --rm --build tests`. The [CI workflow](.github/workflows/ci.yml) runs on pushes to main and manual dispatch. It verifies all published game files against SHA-256, including cache hits. Only missing or corrupt files are fetched from the official site. Tests run against Nginx on the runner. No deployment credentials are required.
 
 To reproduce that setup from the project root without a pack, use Python 3.11+ and Docker. The initial fetch uses about 120 MiB. Keep the local cache for later runs.
 

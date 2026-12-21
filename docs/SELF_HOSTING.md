@@ -33,3 +33,5 @@ Run `docker compose up -d --wait game`. On the same network, open `http://192.16
 Put an HTTPS reverse proxy in front of the game at the root of your domain. For a proxy on the same host, forward requests to `127.0.0.1:8082`. Keep query strings in the cache key. [Nginx](../nginx.conf) revalidates the manifest and episode JSON while versioned resources can be cached for a year.
 
 The browser runs the game. Your server needs no user database or analytics service. The included tracker runs only on the official domain. Deploy the game service and keep the Vite development server local.
+
+The support link opens the [official tavern](https://bravedwarves.com/support/) in a new tab. On touch screens, open the pause menu to find it. The game runs independently of the tavern. The ZIP and Docker game image contain no payment details or tavern videos.

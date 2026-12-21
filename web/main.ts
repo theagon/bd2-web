@@ -152,7 +152,8 @@ class Game extends Phaser.Scene {
       this.drawMenu()
     }
     const handleMenu = (event: KeyboardEvent) => {
-      if (!event.repeat && !(event.target instanceof HTMLButtonElement)) action(event.code)
+      if (event.repeat || event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
+      action(event.code)
     }
     bindTouch(action)
     window.addEventListener('keydown', handleMenu)
