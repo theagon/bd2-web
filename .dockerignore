@@ -7,6 +7,9 @@
 !web/*.css
 !web/index.html
 !nginx.conf
+!LICENSE
+!ASSETS-LICENSE.md
+!THIRD_PARTY_NOTICES.md
 !tests/*.ts
 !playwright.config.ts
 !assets/SHA256SUMS

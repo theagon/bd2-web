@@ -1,0 +1,69 @@
+name: Build and tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: TypeScript, Docker and core tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate Compose files and Python tools
+        run: |
+          docker compose -f compose.yaml -f compose.ci.yaml --profile test --profile dev config --quiet
+          python3 -m compileall -q tools
+      - name: Compile TypeScript and build the web client
+        run: docker build --target checks --tag bd2-web:checks .
+      - name: Run core tests without network access
+        run: docker run --rm --network none bd2-web:checks
+
+  game:
+    name: Gameplay and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: assets
+        with:
+          path: .local-dist/ci-game
+          key: game-v1-${{ hashFiles('assets/ci.sha256') }}
+      - name: Verify SHA-256 and fetch missing game files
+        run: python3 tools/ci_assets.py
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        if: steps.assets.outputs.cache-hit != 'true' && github.event_name == 'push'
+        with:
+          path: .local-dist/ci-game
+          key: ${{ steps.assets.outputs.cache-primary-key }}
+      - name: Run the complete Chromium suite against local Nginx
+        run: docker compose -f compose.yaml -f compose.ci.yaml run --build --name bd2-playwright tests
+      - name: Gather failure reports
+        if: failure()
+        run: |
+          mkdir -p diagnostics
+          docker compose -f compose.yaml -f compose.ci.yaml logs game > diagnostics/nginx.log || true
+          docker cp bd2-playwright:/app/playwright-report diagnostics/ || true
+          docker cp bd2-playwright:/app/test-results diagnostics/ || true
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostics/
+          retention-days: 7

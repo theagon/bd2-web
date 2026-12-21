@@ -31,6 +31,11 @@ COPY tsconfig.json .
 COPY web/ web/
 RUN npm run build
 
+FROM build AS checks
+COPY playwright.config.ts .
+COPY tests/ tests/
+CMD ["npm","run","test:core"]
+
 FROM dependencies AS tests
 RUN apk add --no-cache chromium font-dejavu
 ENV CHROMIUM_PATH=/usr/bin/chromium
@@ -39,10 +44,12 @@ COPY playwright.config.ts .
 COPY tests/ tests/
 CMD ["npm","test"]
 
-FROM nginx:alpine
+FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY LICENSE THIRD_PARTY_NOTICES.md ASSETS-LICENSE.md /srv/game/
 COPY --from=build /app/web/dist/ /srv/game/
-COPY --from=resources /out/game/ /srv/game/game/
-COPY --from=resources /out/ASSETS-LICENSE.md /srv/game/ASSETS-LICENSE.md
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/game/world.json || exit 1
+
+FROM runtime AS game
+COPY --from=resources /out/game/ /srv/game/game/

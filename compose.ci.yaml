@@ -1,0 +1,10 @@
+# Use verified public resources without the private distribution archive.
+services:
+  game:
+    build:
+      target: runtime
+    volumes:
+      - ./.local-dist/ci-game:/srv/game/game:ro
+  tests:
+    environment:
+      CI: "true"

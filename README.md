@@ -6,10 +6,12 @@
   <strong><a href="https://bravedwarves.com/">▶ Play in your browser</a></strong> ·
   <a href="#run-locally">Run locally</a> ·
   <a href="docs/DEVELOPMENT.md">Develop</a> ·
-  <a href="README.ru.md">Русский</a>
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 # Brave Dwarves 2 Deluxe
+
+[![Build and tests](https://github.com/theagon/bd2-web/actions/workflows/ci.yml/badge.svg)](https://github.com/theagon/bd2-web/actions/workflows/ci.yml)
 
 Pick **Fafnir** or **Thorvald**, hunt for keys and gems, and spend your treasure at the shop. The first adventure begins outside a little house under a very big moon.
 
@@ -69,8 +71,10 @@ Save CSS to see changes during play. Saving TypeScript or HTML reloads the page 
 
 Found a difference? Include the dwarf, episode, room number shown outside the frame, browser, steps to reproduce and what you expected. For a gameplay change, add a focused regression test and describe the original behaviour in the pull request.
 
-## Host your own copy
+## Hosting and licensing
 
-You can host the game for free. Keep the **GameOver-Games, Ltd.** credit visible and link to **[bravedwarves.com](https://bravedwarves.com/)**. See [hosting instructions](docs/SELF_HOSTING.md) and [asset permissions](ASSETS-LICENSE.md). The asset permissions cover the game resources only.
+The web port code, conversion tools, tests and documentation text are available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled libraries.
+
+The original art, maps, music, sound effects, font and game imagery in the screenshots and banner are excluded from the MIT grant. See [asset permissions](ASSETS-LICENSE.md). You may [host the game for free](docs/SELF_HOSTING.md) with visible credit to **GameOver-Games, Ltd.** and a working **[bravedwarves.com](https://bravedwarves.com/)** link.
 
 Original game © 2002–2004 GameOver-Games, Ltd.

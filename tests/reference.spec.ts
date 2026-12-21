@@ -1,65 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { Hero } from '../web/movement'
 import { Monster } from '../web/monsters'
 import type { World } from '../web/world'
-
-// Fixed-tick checks against Creature.cpp, ct_hero.cpp and ct_spider.cpp (1.40).
-function arena(head = false) {
-  const grid = Array.from({ length: 34 }, (_, i) => (i === 25 ? '#' : '.').repeat(50))
-  const put = (x: number, y: number, tile = '#') => {
-    grid[y] = grid[y].slice(0, x) + tile + grid[y].slice(x + 1)
-  }
-  const h = new Hero({ player: [168, 399], start: 0, rooms: { 0: { grid } }, head })
-  return { h, put }
-}
-
-test('jump velocity, midair reversal, fall and repeat on held Space', () => {
-  const { h } = arena()
-  const steps = []
-  for (let i = 0; i < 36; i++) {
-    const y = h.y
-    h.tick(i < 18 ? 1 : -1, true)
-    steps.push(y - h.y)
-  }
-  expect(steps).toEqual([8, 7, 6, 5, 4, 3, 2, 1].flatMap((v, i) => Array(i % 2 ? 4 : 5).fill(v)))
-  expect([h.x, h.y]).toEqual([168, 235])
-  for (let i = 0; i < 32; i++) h.tick(0, true)
-  expect(h.y).toBe(395)
-  h.tick(0, true)
-  expect(h.y).toBe(399)
-  h.tick(0, true)
-  expect(h.y).toBe(391)
-})
-test('slow effect halves jump timer step and truncates movement', () => {
-  const { h } = arena()
-  h.slow = 73
-  for (let i = 0; i < 72; i++) h.tick(1, i === 0)
-  expect([h.x, h.y, h.ascent]).toEqual([240, 219, 0])
-  h.tick(0, false)
-  expect(h.y).toBe(221)
-})
-test('wall probe checks the next column, ceiling check runs after movement', () => {
-  for (const head of [true, false]) {
-    const { h, put } = arena(head)
-    put(12, 23)
-    h.tick(1, false)
-    expect(h.x).toBe(168)
-    put(10, 20)
-    h.tick(0, true)
-    expect([h.y, h.ascent]).toEqual([391, head ? 0 : 280])
-  }
-})
-test('diagonal stairs follow horizontal input and prevent jumping', () => {
-  const { h, put } = arena()
-  for (let i = 0; i < 7; i++) put(10 + i, 24 - i, 'H')
-  h.tick(0, false, -1)
-  expect(h.ladder).toBe(true)
-  expect(h.y).toBe(384)
-  h.tick(1, true, 1)
-  expect([h.x, h.y, h.ascent]).toEqual([170, 382, 0])
-  h.tick(0, false, 1)
-  expect([h.x, h.y]).toEqual([168, 384])
-})
 
 let world: World
 test.beforeAll(async ({ request }) => {

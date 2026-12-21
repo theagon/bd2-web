@@ -28,4 +28,14 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 
 A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 12). Ride the lift up to room 884 (4, 11). The room origin changes as the camera crosses the boundary. That offset must be excluded from lift movement on the following tick.
 
-[The lift tests](../tests/lift.spec.ts) cover both riding back down and jumping off near the top. [The reference tests](../tests/reference.spec.ts) cover selected movement and enemy rules. These checks cover individual behaviours. Full episode playthroughs still need human verification.
+[The lift tests](../tests/lift.spec.ts) cover both riding back down and jumping off near the top. [Core tests](../tests/core.spec.ts) cover movement and collision rules. [Reference tests](../tests/reference.spec.ts) exercise enemy behaviour using game data. Full episode playthroughs still need human verification.
+
+## Fidelity notes
+
+The data reference is the English Deluxe 1.32 release. The 1.40 sources inform selected behaviour checks. Map order follows Levels.txt. The importer skips New6_Winter/Level_015 because it lacks a second coordinate. In Last1, missing gate definitions fall back to the episode's Openwodgate pair.
+
+The game imports 39 weapon definitions including enemy shots and secondary effects. Each dwarf has a separate belt. Shops draw six offers from 21 products. Six special bosses have custom behaviour. The boss health bar combines the health of enemies flagged as bosses. Clearing the final room starts a 600-tick countdown.
+
+The music player follows the episode playlists and durations in music_list.ini, looping each theme until its 100-tick fade. The rendered tracks differ from the original BASS 2.1 mixer and surround output. See [asset conversion](ASSETS.md).
+
+On a loading error, Retry re-requests missing files. Failure to load the initial JSON requires a page reload. Fullscreen keeps the internal 800 × 600 resolution and the 4:3 aspect ratio. Touch tests emulate a phone in Chromium. Check Safari separately on an iPhone.

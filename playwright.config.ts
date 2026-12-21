@@ -1,7 +1,12 @@
 import {defineConfig} from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
+  ...(process.env.CI ? {
+    workers: 2,
+    reporter: [['list'], ['html', { open: 'never' }]] as import('@playwright/test').ReporterDescription[],
+  } : {}),
   use: {
+    screenshot: 'only-on-failure',
     ...(process.env.CHROMIUM_PATH
       ? {launchOptions:{executablePath:process.env.CHROMIUM_PATH}}
       : {channel:'chrome'}),

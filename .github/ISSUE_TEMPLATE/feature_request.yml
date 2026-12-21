@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to the web port.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to improve?
+      description: Describe a situation where this change would help.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: Explain what the player would see or do differently.
+    validations:
+      required: true
+  - type: textarea
+    id: fidelity
+    attributes:
+      label: How does this relate to Deluxe 1.32?
+      description: Mention any change to the original controls, rules or difficulty.

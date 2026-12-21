@@ -32,4 +32,8 @@ with gzip.GzipFile(str(archive), 'wb', mtime=0) as stream, tarfile.open(fileobj=
 with archive.open('rb') as src:
     sha = hashlib.file_digest(src, 'sha256').hexdigest()
 (out / 'SHA256SUMS').write_text(f'{sha}  {archive.name}\n', encoding='ascii')
+with (out / 'ci.sha256').open('w', encoding='ascii', newline='\n') as manifest:
+    for path in files:
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest.write(f'{digest}  {path.relative_to(root).as_posix()}\n')
 print(len(files), 'assets, SHA-256', sha)

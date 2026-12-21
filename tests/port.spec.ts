@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { Inventory } from '../web/shop'
-import { touches, Projectiles } from '../web/weapons'
-import { knightJump } from '../web/monsters'
+import { Projectiles } from '../web/weapons'
 import type { World, Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -33,11 +32,6 @@ test('Deluxe shop and independent belts', () => {
   inv.dwarf = 1
   expect(inv.maxHp).toBe(200)
   expect(inv.belt.slots[2]?.remaining).toBe(36000)
-})
-
-test('corner collisions and knight jump thresholds', () => {
-  expect(touches({ x: 0, y: 0, width: 96, height: 4 }, { x: 0, y: 45, width: 8, height: 90 })).toBe(false)
-  expect([55, 120, 210, 310, 450].map(knightJump)).toEqual([53, 102, 152, 201, 251])
 })
 
 test('axe hits once per tick for two ticks, crescent creates eight shots', () => {
@@ -202,27 +196,6 @@ test('all weapon definitions execute their movement and expiry', () => {
         throw Error(name)
     }
   }
-})
-
-test('faith blocks materialize and five hits remove a breakable block', async () => {
-  const { hitBlock, reveal } = await import('../web/blocks')
-  const room = {
-    grid: Array(35).fill('.'.repeat(50)),
-    layers: [
-      ['tile', 64, 64, false, 'break', 32, 32, 5],
-      ['tile', 128, 128, false, 'faith', 32, 32, 5],
-    ],
-  } as unknown as import('../web/world').Room
-  room.grid[4] = '....BB' + '.'.repeat(44)
-  const feet = { x: 140, y: 129 }
-  expect(reveal(room, feet)).toBeTruthy()
-  expect(room.grid[8][8]).toBe('#')
-  expect(feet.y).toBe(127)
-  const impact = { x: 48, y: 70, width: 8, height: 8 }
-  for (let i = 0; i < 4; i++) expect(hitBlock(room, impact)).toBe('hit')
-  expect(hitBlock(room, impact)).toBe('broken')
-  expect(room.grid[4][4]).toBe('.')
-  expect(hitBlock(room, impact)).toBeUndefined()
 })
 
 test('all twenty tracker renders decode in Chromium with stereo signal', async ({ page }) => {

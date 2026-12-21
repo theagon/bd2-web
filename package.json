@@ -8,7 +8,8 @@
     "assets": "python -B tools/export.py",
     "dev": "vite web",
     "build": "tsc && vite build web",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:core": "playwright test tests/core.spec.ts tests/playtime.spec.ts --reporter=list"
   },
   "private": true,
   "devDependencies": {

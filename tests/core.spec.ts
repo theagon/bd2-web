@@ -1,0 +1,110 @@
+import { test, expect } from '@playwright/test'
+import { Hero } from '../web/movement'
+import { knightJump } from '../web/monsters'
+import { Inventory } from '../web/shop'
+import { touches } from '../web/weapons'
+
+// Fixed-tick checks against Creature.cpp, ct_hero.cpp and ct_spider.cpp (1.40).
+function arena(head = false) {
+  const grid = Array.from({ length: 34 }, (_, i) => (i === 25 ? '#' : '.').repeat(50))
+  const put = (x: number, y: number, tile = '#') => {
+    grid[y] = grid[y].slice(0, x) + tile + grid[y].slice(x + 1)
+  }
+  const h = new Hero({ player: [168, 399], start: 0, rooms: { 0: { grid } }, head })
+  return { h, put }
+}
+
+test('jump velocity, midair reversal, fall and repeat on held Space', () => {
+  const { h } = arena()
+  const steps = []
+  for (let i = 0; i < 36; i++) {
+    const y = h.y
+    h.tick(i < 18 ? 1 : -1, true)
+    steps.push(y - h.y)
+  }
+  expect(steps).toEqual([8, 7, 6, 5, 4, 3, 2, 1].flatMap((v, i) => Array(i % 2 ? 4 : 5).fill(v)))
+  expect([h.x, h.y]).toEqual([168, 235])
+  for (let i = 0; i < 32; i++) h.tick(0, true)
+  expect(h.y).toBe(395)
+  h.tick(0, true)
+  expect(h.y).toBe(399)
+  h.tick(0, true)
+  expect(h.y).toBe(391)
+})
+test('slow effect halves jump timer step and truncates movement', () => {
+  const { h } = arena()
+  h.slow = 73
+  for (let i = 0; i < 72; i++) h.tick(1, i === 0)
+  expect([h.x, h.y, h.ascent]).toEqual([240, 219, 0])
+  h.tick(0, false)
+  expect(h.y).toBe(221)
+})
+test('wall probe checks the next column, ceiling check runs after movement', () => {
+  for (const head of [true, false]) {
+    const { h, put } = arena(head)
+    put(12, 23)
+    h.tick(1, false)
+    expect(h.x).toBe(168)
+    put(10, 20)
+    h.tick(0, true)
+    expect([h.y, h.ascent]).toEqual([391, head ? 0 : 280])
+  }
+})
+test('diagonal stairs follow horizontal input and prevent jumping', () => {
+  const { h, put } = arena()
+  for (let i = 0; i < 7; i++) put(10 + i, 24 - i, 'H')
+  h.tick(0, false, -1)
+  expect(h.ladder).toBe(true)
+  expect(h.y).toBe(384)
+  h.tick(1, true, 1)
+  expect([h.x, h.y, h.ascent]).toEqual([170, 382, 0])
+  h.tick(0, false, 1)
+  expect([h.x, h.y]).toEqual([168, 384])
+})
+
+test('corner collisions and knight jump thresholds', () => {
+  expect(touches({ x: 0, y: 0, width: 96, height: 4 }, { x: 0, y: 45, width: 8, height: 90 })).toBe(false)
+  expect([55, 120, 210, 310, 450].map(knightJump)).toEqual([53, 102, 152, 201, 251])
+})
+
+test('faith blocks materialize and five hits remove a breakable block', async () => {
+  const { hitBlock, reveal } = await import('../web/blocks')
+  const room = {
+    grid: Array(35).fill('.'.repeat(50)),
+    layers: [
+      ['tile', 64, 64, false, 'break', 32, 32, 5],
+      ['tile', 128, 128, false, 'faith', 32, 32, 5],
+    ],
+  } as unknown as import('../web/world').Room
+  room.grid[4] = '....BB' + '.'.repeat(44)
+  const feet = { x: 140, y: 129 }
+  expect(reveal(room, feet)).toBeTruthy()
+  expect(room.grid[8][8]).toBe('#')
+  expect(feet.y).toBe(127)
+  const impact = { x: 48, y: 70, width: 8, height: 8 }
+  for (let i = 0; i < 4; i++) expect(hitBlock(room, impact)).toBe('hit')
+  expect(hitBlock(room, impact)).toBe('broken')
+  expect(room.grid[4][4]).toBe('.')
+  expect(hitBlock(room, impact)).toBeUndefined()
+})
+
+test('a failed purchase leaves stock and score intact, and weapons stay with their owner', () => {
+  const inv = new Inventory(1, [])
+  const item = { name: 'Test', title: 'Test', price: 10, hero: 1, weapon: 'shot', quantity: 3, time: 0 }
+  inv.stock = [item]
+  inv.score = 9
+  expect(inv.buy(0)).toBe(false)
+  expect(inv.score).toBe(9)
+  expect(inv.stock[0]).toBe(item)
+  inv.score = 10
+  expect(inv.buy(0)).toBe(true)
+  expect(inv.score).toBe(0)
+  expect(inv.stock[0]).toBeUndefined()
+  inv.change(1)
+  expect(inv.weapon).toMatchObject({ name: 'shot', remaining: 3 })
+  inv.dwarf = 2
+  inv.change(1)
+  expect(inv.weapon.name).toBe('bt_axe')
+  inv.dwarf = 1
+  expect(inv.weapon.name).toBe('shot')
+})

@@ -30,6 +30,8 @@ Choose a new pack version before regenerating it and update the documentation ac
 docker build -f tools/assets.Dockerfile --output type=local,dest=.local-dist/new-pack .
 ```
 
-Inspect the archive, copy the new archive and checksum into `assets/`, then run the test suite. Commit the checksum with the code. Keep conversion layers and caches private. The optional `BD2_ASSET_BASE_URL` supplies an HTTPS directory for a missing archive. It is unset by default.
+Inspect the archive and copy it and SHA256SUMS into `assets/`, then run the test suite. Commit the checksum with the code. Keep conversion layers and caches private. The optional `BD2_ASSET_BASE_URL` supplies an HTTPS directory for a missing archive. It is unset by default.
+
+The packer also writes `ci.sha256`, the per-file manifest used by [GitHub Actions](../.github/workflows/ci.yml). Update [the CI manifest](../assets/ci.sha256) only when the corresponding files are available at the official site. Keep this manifest separate from the archive checksum. A new manifest starts a fresh cache. If a deployed file changes unexpectedly, investigate before updating its hash.
 
 To build a complete ZIP from the current commit with Git and Python 3.11+, run `python tools/bundle.py`. The output is `.local-dist/bd2-web.zip`. Only files in HEAD and the verified pack are included.
