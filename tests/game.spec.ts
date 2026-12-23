@@ -76,6 +76,45 @@ test('framing, pickup, combat and episode menu', async ({ page }, info) => {
   expect(errors).toEqual([])
 })
 
+test('purple gem and diamond render without an opaque black background', async ({ page }) => {
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const ep = await response.json()
+    const room = ep.rooms[ep.start]
+    room.layers = []
+    room.mode = 0
+    room.enemies = []
+    room.messages = []
+    room.items = [
+      { name: 'GemPurple', x: 400, y: 300, score: 20 },
+      { name: 'DiamondPurple', x: 300, y: 300, score: 40 },
+    ]
+    await route.fulfill({ response, json: ep })
+  })
+  // Use a solid white room background so black keyed pixels are unambiguous.
+  await page.route('**/game/tile29.png*', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  )
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  const pixel = (x: number, y: number) =>
+    canvas.evaluate(
+      (canvas, [x, y]) =>
+        Array.from((canvas as HTMLCanvasElement).getContext('2d')!.getImageData(x, y, 1, 1).data),
+      [x, y],
+    )
+  await expect.poll(() => pixel(393, 293)).toEqual([255, 255, 255, 255])
+  await expect.poll(() => pixel(285, 285)).toEqual([255, 255, 255, 255])
+  await expect.poll(() => pixel(400, 300)).not.toEqual([255, 255, 255, 255])
+})
+
 test('support opens the official tavern without loading its media in the game', async ({ page }) => {
   const media: string[] = []
   page.on('request', request => {

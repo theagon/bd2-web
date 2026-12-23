@@ -25,10 +25,14 @@ def resolve(name):
 
 
 @cache
-def bitmap(name):
+def bitmap(name, black_key=False):
     pixels = np.array(Image.open(resolve(name)).convert('RGBA'))
     r, g, b = pixels[:, :, :3].transpose(2, 0, 1)
-    pixels[(r >= 248) & (g < 8) & (b >= 248), 3] = 0
+    if black_key:
+        # The engine compares the color key after RGB565 conversion.
+        pixels[(r < 8) & (g < 4) & (b < 8), 3] = 0
+    else:
+        pixels[(r >= 248) & (g < 8) & (b >= 248), 3] = 0
     return Image.fromarray(pixels)
 
 
@@ -140,8 +144,19 @@ def export_episode(index, name):
 clips = {}
 
 
+BLACK_KEY_ANIMS = {'items/gempurple.anm', 'items/unknown.anm'}
+
+
+def uses_black_key(source):
+    if source.lower() in BLACK_KEY_ANIMS:
+        return True
+    raw = resolve(source).read_bytes()
+    return bool(re.search(rb'(?im)^[ \t]*\*?COLORKEY[ \t]*[=:]?[ \t]*0[ \t]*\r?$', raw))
+
+
 def export_clips(name, source, actions=None):
     data = anim.parse_file(str(resolve(source)))
+    black_key = uses_black_key(source)
     folder = source.rsplit('/', 1)[0]
     width, height = data['params']['bitmap_size']
     frames = []
@@ -159,7 +174,7 @@ def export_clips(name, source, actions=None):
                     continue
                 ident = (entry['file'],entry['flip'])
                 if ident not in seen:
-                    img = bitmap(folder + '/' + entry['file'])
+                    img = bitmap(folder + '/' + entry['file'], black_key)
                     if 'x' in entry['flip']:
                         img = ImageOps.mirror(img)
                     if 'y' in entry['flip']:
