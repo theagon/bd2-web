@@ -6,7 +6,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 
 ## From the URL to the first room
 
-1. [main.ts](../web/main.ts) reads `episode` (1–26) and `hero` (1 for Fafnir, 2 for Thorvald). Phaser loads `game/world.json` and the selected episode. JSON file numbers start at zero.
+1. [main.ts](../web/main.ts) reads `episode` (1–26) and `hero` (1 for Fafnir, 2 for Thorvald). Without these parameters the first visit opens the New Game menu. Phaser loads `game/world.json` and the selected episode. JSON file numbers start at zero.
 2. [plan.ts](../web/plan.ts) builds the list of resources for the current room. [resources.ts](../web/resources.ts) loads missing textures and sounds. A room transition waits for its required resources.
 3. After 350 ms the loader can prefetch neighbours, portal destinations and the shop. The browser's data saver preference disables prefetch. Required assets take priority after the current batch finishes.
 4. [music.ts](../web/music.ts) starts the episode playlist after user interaction. Entering the shop pauses it and plays the shop theme.

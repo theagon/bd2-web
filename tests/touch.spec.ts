@@ -4,7 +4,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
 
 test('phone controls stay outside the playfield in either orientation', async ({ page }) => {
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(page.locator('.guide')).toBeHidden()
@@ -35,7 +35,7 @@ test('phone controls stay outside the playfield in either orientation', async ({
 test('two fingers, independent release, room transition, cancel and menu', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   const client = await page.context().newCDPSession(page)

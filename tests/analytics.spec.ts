@@ -37,7 +37,7 @@ async function game(page: Page, mode: 'death' | 'finish' | 'shop') {
     }
     return route.fulfill({ response, json: ep })
   })
-  await page.goto(origin + (mode === 'finish' ? '/?hero=2' : '/'))
+  await page.goto(origin + (mode === 'finish' ? '/?episode=1&hero=2' : '/?episode=1'))
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   return (name: string) => events.filter(e => e.name === name).map(e => e.data)
 }

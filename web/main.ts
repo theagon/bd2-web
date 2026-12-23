@@ -14,6 +14,7 @@ import { Episode, Item, Lift, World, paint } from './world'
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
+const startInMenu = !['episode', 'hero', 'touch', 'beer'].some((key) => params.has(key))
 
 class Game extends Phaser.Scene {
   private hero!: Hero
@@ -133,6 +134,7 @@ class Game extends Phaser.Scene {
         return
       }
       if (code === 'Escape' && !this.over) {
+        if (startInMenu) return
         this.menu.setVisible(!this.menu.visible)
         if (this.menu.visible) this.drawMenu()
         else touchMode(false)
@@ -161,6 +163,11 @@ class Game extends Phaser.Scene {
     this.showRoom()
     this.started = true
     this.game.canvas.dataset.episode = e.name
+    if (startInMenu) {
+      this.menu.setVisible(true)
+      this.drawMenu()
+      this.game.canvas.dataset.menu = 'new'
+    }
   }
 
   private openShop() {
@@ -224,7 +231,7 @@ class Game extends Phaser.Scene {
     line(278, world.episodes[this.choice].name, 18)
     line(350, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
     line(436, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
-    if (!this.over) line(473, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
+    if (!this.over && !startInMenu) line(473, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
   }
 
   private showHud() {

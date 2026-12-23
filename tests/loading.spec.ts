@@ -28,7 +28,7 @@ test('interrupted start retries only missing files and defers unrelated assets',
   const files: string[] = []
   page.on('request', (req) => files.push(req.url()))
   await page.route('**/game/Dwarf1.png*', (r) => r.abort())
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   await expect(page.locator('#retry')).toBeVisible({ timeout: 12000 })
   expect(files.some((f) => /Knight|Triton|Shop1|Dwarf2|\/music\//i.test(f))).toBe(false)
   await page.unroute('**/game/Dwarf1.png*')
@@ -46,7 +46,7 @@ test('slow adjacent room holds the transition until ready', async ({ page }) => 
     await gate
     await r.continue()
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const game = page.locator('canvas')
   await expect(game).toHaveAttribute('data-room', '965')
   await page.keyboard.down('ArrowRight')
@@ -63,7 +63,7 @@ test('slow adjacent room holds the transition until ready', async ({ page }) => 
 
 test('fullscreen preserves native canvas and aspect ratio', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const game = page.locator('canvas')
   await expect(page.locator('#loading')).toBeHidden()
   expect(await game.boundingBox()).toMatchObject({ width: 800, height: 600 })
@@ -79,7 +79,7 @@ test('fullscreen preserves native canvas and aspect ratio', async ({ page }) => 
 
 test('keyboard guide flanks the original frame and moves below it on narrow screens', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   await expect(page.locator('.credit')).toBeInViewport()
   await expect(page.locator('.credit')).toHaveAttribute('href', 'https://bravedwarves.com/')
