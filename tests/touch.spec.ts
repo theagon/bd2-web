@@ -68,3 +68,15 @@ test('two fingers, independent release, room transition, cancel and menu', async
   await expect(canvas).toHaveAttribute('data-episode', 'Forest')
   expect(errors).toEqual([])
 })
+
+test('first phone visit opens the New Game menu and starts the chosen episode', async ({ page }) => {
+  await page.goto(url + '?touch=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(page.locator('#attack')).toHaveText('OK')
+  await page.locator('[data-code="ArrowRight"]').tap()
+  await page.locator('#attack').tap()
+  await expect(page).toHaveURL(/[?]episode=2&hero=1&touch=1/)
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await expect(canvas).not.toHaveAttribute('data-menu', 'new')
+})

@@ -14,7 +14,7 @@ import { Episode, Item, Lift, World, paint } from './world'
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
-const startInMenu = !['episode', 'hero', 'touch', 'beer'].some((key) => params.has(key))
+const startInMenu = !params.has('episode')
 
 class Game extends Phaser.Scene {
   private hero!: Hero

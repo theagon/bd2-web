@@ -95,7 +95,7 @@ test('support opens the official tavern without loading its media in the game', 
   page.on('request', request => {
     if (/\/support\/|tavern|\.mp4/i.test(request.url())) media.push(request.url())
   })
-  await page.goto(url + '?beer=1&mode=video')
+  await page.goto(url + '?episode=1&beer=1&mode=video')
   await expect(page.locator('canvas')).toHaveAttribute('data-episode', 'Forest2')
   const link = page.locator('.guide .support')
   await expect(link).toBeVisible()

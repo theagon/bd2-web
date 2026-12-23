@@ -12,7 +12,7 @@ async function board(page: Page) {
     ep.player = [384, 141]
     await route.fulfill({ response, json: ep })
   })
-  await page.goto(url + '?hero=1')
+  await page.goto(url + '?episode=1&hero=1')
   const game = page.locator('canvas')
   await expect(game).toHaveAttribute('data-room', '964')
   // Sample every animation frame. A selector retry can miss the top of the ride.
