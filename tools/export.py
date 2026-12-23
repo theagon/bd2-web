@@ -52,6 +52,7 @@ def rgb(color):
 
 
 def export_episode(index, name):
+    title = episode_titles.get(('episode_' + name).lower(), name)
     folder = 'Levels/' + name + '/'
     ini = resolve(folder + 'episode.ini').read_text('cp1251')
     def setting(key):
@@ -129,12 +130,12 @@ def export_episode(index, name):
                 resolve(folder+'music_list.ini').read_text('cp1251'), re.I)]
     hp = {k.strip().replace('\\','_'):int(v) for k,v in re.findall(r'(?m)^([^=\n]+)=\s*(\d+)',
           resolve(folder+'CreaturesHP.ini').read_text('cp1251'))}
-    payload = dict(name=name, playlist=playlist,hp=hp,rooms=rooms, start=x+y*80, player=pair('Player start'),
+    payload = dict(name=name, title=title, playlist=playlist,hp=hp,rooms=rooms, start=x+y*80, player=pair('Player start'),
                    routes=[r for r in routes if r],lift=lift,portals=portals,
                    head=bool(int(setting('Check head'))), keys=int(setting('Main keys')),
                    opened=texture(lib, opened))
     (OUT / f'episode{index}.json').write_text(json.dumps(payload,separators=(',',':')), 'utf8')
-    return dict(name=name, count=len(rooms))
+    return dict(name=name, title=title, count=len(rooms))
 
 
 clips = {}
@@ -185,6 +186,9 @@ def export_clips(name, source, actions=None):
 
 items = set()
 enemies = set()
+raw_strings = resolve('Texts/eng/str_eng.txt').read_text('utf-16')
+episode_titles = {key.lower(): value.strip() for key, value in re.findall(
+    r':>([^\s=]+)\s*=([^\r\n]*)', raw_strings)}
 names = re.findall(r'\*PATH\s+(\S+)', resolve('Levels/Levels.txt').read_text('cp1251'))
 episodes = [export_episode(i, name) for i, name in enumerate(names)]
 assert len(episodes) == 26 and sum(e['count'] for e in episodes) == 2738
@@ -203,7 +207,7 @@ for name, data in weapons.load_weapons(str(DATA)).items():
 defaults = {k.replace('/','_'):v for k,v in weapons.load_default_weapons(str(DATA)).items()
             if 'dupes' not in k}
 goods = []
-strings = dict(re.findall(r':>(\w+)\s*=([^\n]*)',resolve('Texts/eng/str_eng.txt').read_text('utf-16')))
+strings = dict(re.findall(r':>(\w+)\s*=([^\n]*)', raw_strings))
 for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Shop.ini').read_text('cp1251')):
     fields = dict(re.findall(r'\*(\w+)\s+([\w,]+)',block))
     icon = fields['IMAGE']+'.bmp'

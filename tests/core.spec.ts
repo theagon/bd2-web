@@ -3,6 +3,7 @@ import { Hero } from '../web/movement'
 import { knightJump } from '../web/monsters'
 import { Inventory } from '../web/shop'
 import { touches } from '../web/weapons'
+import { episodeTitle } from '../web/titles'
 
 // Fixed-tick checks against Creature.cpp, ct_hero.cpp and ct_spider.cpp (1.40).
 function arena(head = false) {
@@ -13,6 +14,14 @@ function arena(head = false) {
   const h = new Hero({ player: [168, 399], start: 0, rooms: { 0: { grid } }, head })
   return { h, put }
 }
+
+test('episode labels use Deluxe localized titles and keep internal names', () => {
+  expect(episodeTitle({ name: 'Forest2', title: undefined })).toBe('Moon walk')
+  expect(episodeTitle({ name: 'Forest', title: 'Magic forest' })).toBe('Magic forest')
+  expect(episodeTitle({ name: 'Dark1', title: 'Dark ruins' })).toBe('Dark ruins')
+  expect(episodeTitle({ name: 'Winter', title: undefined })).toBe('Winter')
+  expect(episodeTitle({ name: 'Custom', title: undefined })).toBe('Custom')
+})
 
 test('jump velocity, midair reversal, fall and repeat on held Space', () => {
   const { h } = arena()
