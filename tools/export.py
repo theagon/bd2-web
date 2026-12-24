@@ -351,7 +351,7 @@ bitmap('Fonts/Digits.pcx').crop((0, 0, 100, 20)).save(OUT / 'digits.png')
 bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
 (OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes,clips=clips,goods=goods,
                                     arsenal=arsenal,defaults=defaults,samples=samples,
-                                    strings={k: v.strip() for k, v in strings.items()}), 'utf8'))
+                                    strings={k: v.strip() for k, v in strings.items()})), 'utf8')
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'
@@ -360,7 +360,7 @@ for sound in ('GoldenCoins','BlueGem','GreenGem','PurpleGem','RedGem','WhiteGem'
     filename = sound + '.ogg'
     (OUT / filename).write_bytes(resolve('Sound/Items/' + filename).read_bytes())
 
-for path in ('Pics/title1.jpg','Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf','Fonts/tahoma.ttf'):
+for path in ('Pics/title1.jpg','Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf'):
     (OUT / Path(path).name).write_bytes(resolve(path).read_bytes())
 
 # Per-file versions keep unchanged art reusable across deployments.

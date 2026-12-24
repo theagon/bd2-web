@@ -66,7 +66,7 @@ On a phone, turn the screen sideways. Slide a thumb across the directional pad a
   <br>
   <strong><a href="https://bravedwarves.com/support/">🍻 Buy the dwarves a beer</a></strong>
   <br>
-  Visit the official tavern and raise a free toast. Donations are coming soon.
+  Visit the official tavern to raise a free toast or support the game.
 </p>
 
 ## Work on the game

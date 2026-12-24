@@ -140,6 +140,70 @@ async function routeForest2(page: Page, configure: (episode: Episode) => void) {
   })
 }
 
+test('a failed write keeps the slot dialog open for retry', async ({ page }) => {
+  await page.goto(url + '?episode=1')
+  const game = page.locator('canvas')
+  await expect(game).toHaveAttribute('data-room', '965')
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'bd2.save.2') {
+        Storage.prototype.setItem = original
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      original.call(this, key, value)
+    }
+  })
+  await saveSlot(page, 2)
+  await expect(game).toHaveAttribute('data-storage-error', /Save failed/)
+  expect(await readSlot(page, 2)).toBeNull()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
+  expect((await readSlot(page, 2)).episodePath).toBe('Forest2')
+})
+
+test('loading a separate save cannot consume pending equipment', async ({ page }) => {
+  await page.goto(url + '?episode=2&hero=1')
+  const game = page.locator('canvas')
+  await expect(game).toHaveAttribute('data-episode', 'Forest')
+  await saveSlot(page, 1)
+  const carry = JSON.stringify({ from: 0, to: 1, hero: 1, belt: [], owned: ['ItemCompass'] })
+  await page.evaluate(value => localStorage.setItem('bd2.carryover', value), carry)
+  await page.goto(url)
+  await expect(game).toHaveAttribute('data-menu', 'new')
+  await page.keyboard.press('l')
+  await page.keyboard.press('Enter')
+  await expect(game).toHaveAttribute('data-episode', 'Forest')
+  await expect(page.locator('#loading')).toBeHidden()
+  expect(await page.evaluate(() => localStorage.getItem('bd2.carryover'))).toBe(carry)
+  await saveSlot(page, 2)
+  expect((await readSlot(page, 2)).compass).toBe(false)
+})
+
+test('opening menu protects saves and allows pausing after loading the initial hero', async ({page}) => {
+  const pad = page.locator('#pad')
+  const canvas = page.locator('canvas')
+  await page.goto(url + '?episode=1')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await saveSlot(page, 1)
+  const saved = await readSlot(page, 1)
+  expect(saved.episodePath).toBe('Forest2')
+  await page.goto(url)
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await page.keyboard.press('l')
+  await page.keyboard.press('Escape')
+  await expect(pad).toHaveClass(/selecting/)
+  await page.keyboard.press('s')
+  await page.keyboard.press('l')
+  await page.keyboard.press('Enter')
+  await expect(canvas).not.toHaveAttribute('data-menu', 'new')
+  await expect(page.locator('#loading')).toBeHidden()
+  await expect(pad).not.toHaveClass(/selecting/)
+  await page.keyboard.press('Escape')
+  await expect(pad).toHaveClass(/selecting/)
+  expect(await readSlot(page, 1)).toEqual(saved)
+})
+
 test('game state round-trips through slots and loads across episode and hero', async ({ page }) => {
   test.setTimeout(45000)
   const errors: string[] = []

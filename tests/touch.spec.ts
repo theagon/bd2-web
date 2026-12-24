@@ -69,6 +69,18 @@ test('two fingers, independent release, room transition, cancel and menu', async
   expect(errors).toEqual([])
 })
 
+test('canceling Load Game on a phone returns to the title menu', async ({ page }) => {
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  const box = (await canvas.boundingBox())!
+  await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 404 / 600)
+  await page.locator('#jump').tap()
+  await expect(page.locator('#attack')).toHaveText('OK')
+  await page.locator('#attack').tap()
+  await expect(page).toHaveURL(/[?]episode=1&hero=1/)
+})
+
 test('first phone visit opens the New Game menu and starts the chosen episode', async ({ page }) => {
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')

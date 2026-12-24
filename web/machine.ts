@@ -47,7 +47,7 @@ function shadowText(
   shadow = 1,
   align: CanvasTextAlign = 'left',
 ) {
-  ctx.font = `${size}px "${family}"`
+  ctx.font = `${size}px "${family}", Arial, sans-serif`
   ctx.textAlign = align
   ctx.textBaseline = 'alphabetic'
   if (shadow) {

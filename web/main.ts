@@ -32,7 +32,6 @@ import {
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
-const startInMenu = !params.has('episode')
 const heroNumber: 1 | 2 = character === 'Dwarf2' ? 2 : 1
 const PENDING_LOAD = 'bd2.pending-load'
 
@@ -68,12 +67,14 @@ function takePendingLoad() {
 function stashPendingLoad(slot: number) {
   try {
     sessionStorage.setItem(PENDING_LOAD, String(slot))
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
 }
 
 const FONTS = [
   ['Zepplin', 'zepplin.ttf'],
-  ['Tahoma', 'tahoma.ttf'],
 ] as const
 
 async function loadFonts(world: World) {
@@ -110,6 +111,7 @@ class Game extends Phaser.Scene {
   private surface!: Phaser.Textures.CanvasTexture
   private lifts: Lift[] = []
   private menu!: Phaser.GameObjects.Container
+  private atTitle = !params.has('episode')
   private dialog!: Phaser.GameObjects.Container
   private dialogMode: 'save' | 'load' | null = null
   private dialogSlot = 0
@@ -169,7 +171,10 @@ class Game extends Phaser.Scene {
     this.hero = new Hero(e)
     this.inv = new Inventory(heroNumber, world.goods)
     this.game.canvas.dataset.hero = this.inv.name
-    if (carry) {
+    const slot = takePendingLoad()
+    const pendingSave = slot === null ? null : readSave(slot)
+    const save = pendingSave?.episode === index && pendingSave.hero === heroNumber ? pendingSave : null
+    if (carry && !save) {
       const applied = takeCarry(index, heroNumber)
       if (applied) this.applyCarry(applied)
     }
@@ -241,7 +246,7 @@ class Game extends Phaser.Scene {
         return
       }
       if (code === 'Escape' && !this.over) {
-        if (startInMenu) return
+        if (this.atTitle) return
         this.menu.setVisible(!this.menu.visible)
         if (this.menu.visible) this.drawMenu()
         else touchMode(false)
@@ -252,7 +257,7 @@ class Game extends Phaser.Scene {
       if (code === 'ArrowRight') this.choice = (this.choice + 1) % 26
       if (['ArrowUp', 'ArrowDown'].includes(code)) this.dwarf = this.dwarf === 'Dwarf1' ? 'Dwarf2' : 'Dwarf1'
       if (code === 'KeyS') {
-        this.openDialog('save')
+        if (!this.atTitle) this.openDialog('save')
         return
       }
       if (code === 'KeyL') {
@@ -272,12 +277,10 @@ class Game extends Phaser.Scene {
     this.events.once('shutdown', () => window.removeEventListener('keydown', handleMenu))
     this.started = true
     this.game.canvas.dataset.episode = e.name
-    const slot = takePendingLoad()
-    const save = slot === null ? null : readSave(slot)
-    if (save && save.episode === index && save.hero === this.inv.dwarf) this.applySave(save)
+    if (save) this.applySave(save)
     else {
       this.showRoom()
-      if (startInMenu) {
+      if (this.atTitle) {
         this.menu.setVisible(true)
         this.drawMenu()
         this.game.canvas.dataset.menu = 'new'
@@ -315,7 +318,7 @@ class Game extends Phaser.Scene {
       this.music.resume()
       this.shop?.resume()
     })
-    this.music.interrupt('Forest')
+    this.music.interrupt('forest')
     touchMode(true)
     this.machine.open()
   }
@@ -337,11 +340,12 @@ class Game extends Phaser.Scene {
   }
 
   private closeDialog() {
+    delete this.game.canvas.dataset.storageError
     this.dialogMode = null
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
-    if (this.over) {
+    if (this.over || this.atTitle) {
       this.menu.setVisible(true)
       this.drawMenu()
     } else {
@@ -372,7 +376,10 @@ class Game extends Phaser.Scene {
     if (!this.dialogMode) return
     const slot = this.dialogSlot + 1
     if (this.dialogMode === 'save') {
-      if (!this.over || this.completed) writeSave(slot, this.createSave())
+      if ((!this.over || this.completed) && !writeSave(slot, this.createSave())) {
+        this.drawDialog('Save failed. Check browser storage.')
+        return
+      }
       this.closeDialog()
       return
     }
@@ -389,7 +396,10 @@ class Game extends Phaser.Scene {
       this.applySave(save)
       return true
     }
-    stashPendingLoad(slot)
+    if (!stashPendingLoad(slot)) {
+      this.drawDialog('Load failed. Check browser storage.')
+      return true
+    }
     this.dialogMode = null
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
@@ -480,6 +490,9 @@ class Game extends Phaser.Scene {
   }
 
   private applySave(save: SaveData) {
+    this.atTitle = false
+    delete this.game.canvas.dataset.menu
+    delete this.game.canvas.dataset.storageError
     const episode = this.episode
     const savedRoom = save.levelX + save.levelY * 80
     const room = episode.rooms[savedRoom] ? savedRoom : episode.start
@@ -559,7 +572,7 @@ class Game extends Phaser.Scene {
     this.assets.require(ids, 'Loading save', show)
   }
 
-  private drawDialog() {
+  private drawDialog(error?: string) {
     const mode = this.dialogMode
     if (!mode) return
     const world: World = this.cache.json.get('world')
@@ -591,6 +604,13 @@ class Game extends Phaser.Scene {
       const label = `${i + 1}. ${slotLabel(i + 1, names) || '.....'}`
       ctx.fillText(label, 70, 150 + i * 30)
     }
+    if (error) {
+      this.game.canvas.dataset.storageError = error
+      ctx.font = 'bold 14px Arial, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#781800'
+      ctx.fillText(error, 178, 330, 276)
+    } else delete this.game.canvas.dataset.storageError
     texture.refresh()
     this.dialog.add(this.add.image(222, 0, key).setOrigin(0))
     this.dialogArrow = this.add
@@ -678,10 +698,11 @@ class Game extends Phaser.Scene {
     line(266, episodeTitle(world.episodes[this.choice]), 18, completed ? '#ffe6ad' : locked ? '#a99b86' : '#9ee37d')
     if (locked) line(294, 'Complete the previous episode first', 14, '#cdb58d')
     line(326, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
-    row(376, touchEnabled ? 'Save Game' : 'S   ·   Save Game', () => this.openDialog('save'))
+    if (!this.atTitle)
+      row(376, touchEnabled ? 'Save Game' : 'S   ·   Save Game', () => this.openDialog('save'))
     row(404, touchEnabled ? 'Load Game' : 'L   ·   Load Game', () => this.openDialog('load'))
     line(450, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
-    if (!this.over && !startInMenu)
+    if (!this.over && !this.atTitle)
       line(480, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
   }
 

@@ -66,8 +66,13 @@ function read<T>(key: string, fallback: T): T {
 
 function write(key: string, value: unknown) {
   try {
-    storage()?.setItem(key, JSON.stringify(value))
-  } catch {}
+    const store = storage()
+    if (!store) return false
+    store.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
 }
 
 const number = (value: unknown, fallback = 0) =>
@@ -136,7 +141,7 @@ export function readSave(slot: number): SaveData | null {
 }
 
 export function writeSave(slot: number, data: SaveData) {
-  write(`${SAVE_PREFIX}${slot}`, data)
+  return write(`${SAVE_PREFIX}${slot}`, data)
 }
 
 export function slotLabel(slot: number, episodeNames: string[]) {
