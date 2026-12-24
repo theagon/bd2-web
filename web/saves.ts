@@ -1,6 +1,8 @@
 export const SAVE_SLOTS = 5
 export const SAVE_PREFIX = 'bd2.save.'
 export const PROGRESS_KEY = 'bd2.completed'
+export const CARRY_KEY = 'bd2.carryover'
+export const PERMANENT_ITEMS = ['ItemCompass', 'ItemPendant', 'ItemMap'] as const
 
 export interface BeltSlotData {
   name: string
@@ -35,7 +37,15 @@ export interface SaveData {
   taken: string[]
 }
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>
+export interface CarryData {
+  from: number
+  to: number
+  hero: 1 | 2
+  belt: BeltSlotData[]
+  owned: string[]
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function storage(): Store | null {
   try {
@@ -132,6 +142,40 @@ export function writeSave(slot: number, data: SaveData) {
 export function slotLabel(slot: number, episodeNames: string[]) {
   const save = readSave(slot)
   return save ? (episodeNames[save.episode] ?? '') : ''
+}
+
+export function readCarry(): CarryData | null {
+  const raw = read<unknown>(CARRY_KEY, null)
+  if (!raw || typeof raw !== 'object') return null
+  const carry = raw as Partial<CarryData>
+  if (!Number.isInteger(carry.from) || carry.from! < 0 || carry.from! >= 25) return null
+  if (carry.to !== carry.from! + 1) return null
+  if (carry.hero !== 1 && carry.hero !== 2) return null
+  const owned = new Set(strings(carry.owned))
+  return {
+    from: carry.from!,
+    to: carry.to,
+    hero: carry.hero,
+    belt: belt(carry.belt),
+    owned: PERMANENT_ITEMS.filter((name) => owned.has(name)),
+  }
+}
+
+export function writeCarry(data: CarryData) {
+  write(CARRY_KEY, data)
+}
+
+export function clearCarry() {
+  try {
+    storage()?.removeItem(CARRY_KEY)
+  } catch {}
+}
+
+export function takeCarry(episode: number, hero: 1 | 2): CarryData | null {
+  const carry = readCarry()
+  if (!carry || carry.to !== episode || carry.hero !== hero) return null
+  clearCarry()
+  return carry
 }
 
 export function itemId(room: number, item: { x: number; y: number }) {
