@@ -258,6 +258,7 @@ for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
 export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
+bitmap('Map/message.bmp').save(OUT / 'message.png')
 bitmap('particles.pcx').save(OUT/'particles.png')
 for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
     bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')
@@ -265,7 +266,8 @@ bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')
 bitmap('Fonts/Digits.pcx').crop((0, 0, 100, 20)).save(OUT / 'digits.png')
 bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
 (OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes,clips=clips,goods=goods,
-                                    arsenal=arsenal,defaults=defaults,samples=samples)), 'utf8')
+                                    arsenal=arsenal,defaults=defaults,samples=samples,
+                                    strings={k: v.strip() for k, v in strings.items()}), 'utf8'))
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'
@@ -282,6 +284,6 @@ manifest = OUT / 'world.json'
 world = json.loads(manifest.read_text('utf8'))
 world['assets'] = {
     p.name: [hashlib.sha256(p.read_bytes()).hexdigest()[:16], p.stat().st_size]
-    for p in sorted(OUT.iterdir()) if p.suffix in ('.png','.jpg','.ogg')
+    for p in sorted(OUT.iterdir()) if p.suffix in ('.png','.jpg','.ogg','.ttf')
 }
 manifest.write_text(json.dumps(world, separators=(',',':')), 'utf8')

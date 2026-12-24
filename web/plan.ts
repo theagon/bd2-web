@@ -11,6 +11,8 @@ const common = [
   'explode32',
   'explode64',
   'menu',
+  'message',
+  'ArrowRight',
   'boss_hp',
   'boss_hpmax',
   'GoldenCoins',

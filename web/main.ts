@@ -46,6 +46,22 @@ function stashPendingLoad(slot: number) {
   } catch {}
 }
 
+const FONTS = [['Zepplin', 'zepplin.ttf']] as const
+
+async function loadFonts(world: World) {
+  await Promise.all(
+    FONTS.map(async ([family, file]) => {
+      try {
+        const version = world.assets?.[file]?.[0]
+        const url = 'game/' + file + (version ? '?v=' + version : '')
+        const face = new FontFace(family, `url(${url})`)
+        await face.load()
+        document.fonts.add(face)
+      } catch {}
+    }),
+  )
+}
+
 class Game extends Phaser.Scene {
   private hero!: Hero
   private combat!: Combat
@@ -67,6 +83,8 @@ class Game extends Phaser.Scene {
   private dialog!: Phaser.GameObjects.Container
   private dialogMode: 'save' | 'load' | null = null
   private dialogSlot = 0
+  private dialogOpened = 0
+  private dialogArrow?: Phaser.GameObjects.Image
   private progress!: Progress
   private choice = index
   private dwarf = character
@@ -99,9 +117,11 @@ class Game extends Phaser.Scene {
     }
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
-    queueMicrotask(() =>
-      this.assets.require(plan.initial(character), 'Loading ' + episodeTitle(this.episode), () =>
-        this.startGame(world),
+    void loadFonts(world).then(() =>
+      queueMicrotask(() =>
+        this.assets.require(plan.initial(character), 'Loading ' + episodeTitle(this.episode), () =>
+          this.startGame(world),
+        ),
       ),
     )
   }
@@ -252,6 +272,7 @@ class Game extends Phaser.Scene {
   private openDialog(mode: 'save' | 'load') {
     this.dialogMode = mode
     this.dialogSlot = 0
+    this.dialogOpened = this.time.now
     this.menu.setVisible(false)
     touchMode(true)
     this.drawDialog()
@@ -259,6 +280,7 @@ class Game extends Phaser.Scene {
 
   private closeDialog() {
     this.dialogMode = null
+    this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
     if (this.over) {
@@ -311,6 +333,7 @@ class Game extends Phaser.Scene {
     }
     stashPendingLoad(slot)
     this.dialogMode = null
+    this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
     location.search = episodeUrl(save.episode, save.hero)
@@ -446,6 +469,7 @@ class Game extends Phaser.Scene {
     this.portalTime = 0
     this.combat.immune = 0
     this.dialogMode = null
+    this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
     this.menu.setVisible(false)
@@ -472,28 +496,42 @@ class Game extends Phaser.Scene {
     const world: World = this.cache.json.get('world')
     const names = world.episodes.map((episode) => episode.name)
     this.dialog.removeAll(true)
-    const dim = this.add.rectangle(400, 300, 800, 600, 0x050403, 0.68).setInteractive()
-    const panel = this.add
-      .rectangle(400, 300, 500, 380, 0x20140b, 0.97)
-      .setStrokeStyle(3, 0xcaa15f)
-    const title = this.add
-      .text(400, 140, mode === 'save' ? 'Save Game' : 'Load Game', {
-        fontFamily: 'Georgia',
-        fontStyle: 'bold',
-        fontSize: '28px',
-        color: '#ffe6ad',
-        stroke: '#341807',
-        strokeThickness: 5,
-      })
-      .setOrigin(0.5)
-    this.dialog.add([dim, panel, title])
+    this.dialogArrow = undefined
+    const key = 'save-dialog'
+    if (this.textures.exists(key)) this.textures.remove(key)
+    const texture = this.textures.createCanvas(key, 356, 495)!
+    const ctx = texture.context
+    ctx.drawImage(
+      this.textures.get('message').getSourceImage() as CanvasImageSource,
+      0,
+      0,
+      356,
+      495,
+    )
+    const strings = world.strings ?? {}
+    const title =
+      mode === 'save'
+        ? strings.ExitMenu_Save || 'Save the game'
+        : strings.ExitMenu_Load || 'Load the game'
+    ctx.fillStyle = '#af7000'
+    ctx.textBaseline = 'alphabetic'
+    ctx.font = '28px "Zepplin"'
+    ctx.fillText(title, 70, 100)
+    ctx.font = '20px "Zepplin"'
     for (let i = 0; i < SAVE_SLOTS; i++) {
-      const y = 196 + i * 42
-      const selected = i === this.dialogSlot
-      const label = slotLabel(i + 1, names) || '.....'
+      const label = `${i + 1}. ${slotLabel(i + 1, names) || '.....'}`
+      ctx.fillText(label, 70, 150 + i * 30)
+    }
+    texture.refresh()
+    this.dialog.add(this.add.image(222, 0, key).setOrigin(0))
+    this.dialogArrow = this.add
+      .image(212, 108 + this.dialogSlot * 30, 'ArrowRight', 0)
+      .setOrigin(0)
+    this.dialog.add(this.dialogArrow)
+    for (let i = 0; i < SAVE_SLOTS; i++) {
       const row = this.add
-        .rectangle(400, y, 420, 36, selected ? 0x4a2a10 : 0x2a1a0d, selected ? 0.9 : 0.55)
-        .setStrokeStyle(selected ? 2 : 0, 0xffd27a)
+        .rectangle(292, 134 + i * 30, 240, 28, 0xffffff, 0.001)
+        .setOrigin(0)
         .setInteractive({ useHandCursor: true })
       row.on('pointerup', () => {
         if (this.dialogSlot === i) this.confirmDialog()
@@ -502,41 +540,18 @@ class Game extends Phaser.Scene {
           this.drawDialog()
         }
       })
-      const cursor = this.add
-        .text(198, y, selected ? '▶' : '', {
-          fontFamily: 'Georgia',
-          fontSize: '18px',
-          color: '#ffe6ad',
-        })
-        .setOrigin(0.5)
-      const text = this.add
-        .text(218, y, `${i + 1}. ${label}`, {
-          fontFamily: 'Georgia',
-          fontStyle: 'bold',
-          fontSize: '20px',
-          color: selected ? '#ffe6ad' : '#d8bf96',
-          stroke: '#261205',
-          strokeThickness: 4,
-        })
-        .setOrigin(0, 0.5)
-      this.dialog.add([row, cursor, text])
+      this.dialog.add(row)
     }
-    const hint = this.add
-      .text(
-        400,
-        452,
-        touchEnabled
-          ? 'D-pad  Select   ·   OK  Confirm   ·   Back  Cancel'
-          : '↑ ↓  Select   ·   Enter  Confirm   ·   Esc  Cancel',
-        {
-          fontFamily: 'Georgia',
-          fontSize: '14px',
-          color: '#cdb58d',
-        },
-      )
-      .setOrigin(0.5)
-    this.dialog.add(hint)
     this.dialog.setVisible(true)
+    this.tickDialogArrow()
+  }
+
+  private tickDialogArrow() {
+    if (!this.dialogArrow) return
+    const elapsed = this.time.now - this.dialogOpened
+    const idle = 121 * 16
+    const frame = elapsed < idle ? 0 : Math.floor((elapsed - idle) / 70) % 18
+    this.dialogArrow.setFrame(frame)
   }
 
   private drawMenu() {
@@ -836,6 +851,10 @@ class Game extends Phaser.Scene {
 
   update(_: number, delta: number) {
     if (!this.started || this.assets.waiting) return
+    if (this.dialogMode) {
+      this.tickDialogArrow()
+      return
+    }
     if (this.shop?.active) {
       this.shop.update(delta)
       return

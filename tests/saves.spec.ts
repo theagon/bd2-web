@@ -143,7 +143,9 @@ async function routeForest2(page: Page, configure: (episode: Episode) => void) {
 test('game state round-trips through slots and loads across episode and hero', async ({ page }) => {
   test.setTimeout(45000)
   const errors: string[] = []
+  const requested: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => requested.push(request.url()))
   await routeForest2(page, (episode) => {
     for (const other of Object.values(episode.rooms)) {
       other.items = other.items.filter((item) => item.name !== 'KeyMain')
@@ -180,6 +182,9 @@ test('game state round-trips through slots and loads across episode and hero', a
 
   await saveSlot(page, 1)
   await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
+  expect(requested.some((file) => file.includes('/game/message.png'))).toBe(true)
+  expect(requested.some((file) => file.includes('/game/zepplin.ttf'))).toBe(true)
+  expect(await page.evaluate(() => document.fonts.check('20px Zepplin'))).toBe(true)
   const saved = await readSlot(page, 1)
   expect(saved).toMatchObject({
     episode: 0,

@@ -54,6 +54,7 @@ export type World = {
   clips: Record<string, Clip>
   goods: import('./shop').Product[]
   samples: Record<string, string>
+  strings?: Record<string, string>
   arsenal: Record<string, { size: [number, number]; levels: Weapon[] }>
   defaults: Record<
     string,
