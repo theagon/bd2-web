@@ -322,7 +322,7 @@ test('a neighbouring ArrowDig disappears and awards its score during play', asyn
     episode.portals = []
     await route.fulfill({ response, json: episode })
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
