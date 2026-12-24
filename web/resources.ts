@@ -1,6 +1,9 @@
 import type Phaser from 'phaser'
 import { ResourcePlan } from './plan'
+import { keyOutBlack } from './colorkey'
 import { loading } from './screen'
+
+const blackKeyed = new Set(['GemPurple', 'DiamondPurple'])
 
 const sizes: Record<string, [number, number]> = {
   particles: [5, 5],
@@ -52,6 +55,23 @@ export class Resources {
     }, 350)
   }
 
+  private keyOutBlack(key: string) {
+    const source = this.scene.textures.get(key).source[0]
+    const image = source.image
+    if (!(image instanceof HTMLImageElement)) return
+    const canvas = document.createElement('canvas')
+    canvas.width = source.width
+    canvas.height = source.height
+    const context = canvas.getContext('2d', { willReadFrequently: true })!
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+    keyOutBlack(pixels.data)
+    context.putImageData(pixels, 0, 0)
+    source.source = canvas
+    source.image = canvas
+    source.isCanvas = true
+  }
+
   private pump() {
     if (this.busy) return
     const request = this.required
@@ -86,6 +106,7 @@ export class Resources {
       else load.image(id, path)
     }
     const progress = (key: string) => {
+      if (blackKeyed.has(key)) this.keyOutBlack(key)
       this.ready.add(key)
       loaded += weights.get(key) ?? 0
       if (request) loading.progress(loaded, total)

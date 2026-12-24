@@ -4,6 +4,7 @@ import { knightJump } from '../web/monsters'
 import { Inventory } from '../web/shop'
 import { touches } from '../web/weapons'
 import { episodeTitle } from '../web/titles'
+import { keyOutBlack } from '../web/colorkey'
 
 // Fixed-tick checks against Creature.cpp, ct_hero.cpp and ct_spider.cpp (1.40).
 function arena(head = false) {
@@ -69,6 +70,26 @@ test('diagonal stairs follow horizontal input and prevent jumping', () => {
   expect([h.x, h.y, h.ascent]).toEqual([170, 382, 0])
   h.tick(0, false, 1)
   expect([h.x, h.y]).toEqual([168, 384])
+})
+
+test('black color key clears purple gem backgrounds after RGB565 conversion', () => {
+  const pixels = new Uint8ClampedArray([
+    0, 0, 0, 255,
+    7, 3, 7, 255,
+    8, 0, 0, 255,
+    0, 4, 0, 255,
+    0, 0, 8, 255,
+    115, 0, 115, 255,
+  ])
+  keyOutBlack(pixels)
+  expect(Array.from(pixels)).toEqual([
+    0, 0, 0, 0,
+    7, 3, 7, 0,
+    8, 0, 0, 255,
+    0, 4, 0, 255,
+    0, 0, 8, 255,
+    115, 0, 115, 255,
+  ])
 })
 
 test('corner collisions and knight jump thresholds', () => {
