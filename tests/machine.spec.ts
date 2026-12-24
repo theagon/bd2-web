@@ -1,0 +1,99 @@
+import { expect, test } from '@playwright/test'
+import { slotWin } from '../web/machine'
+import type { Episode } from '../web/world'
+
+const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+
+test('slot payouts follow first-zero and triple-symbol Deluxe rules', () => {
+  expect(slotWin([2, 1, 1], 100)).toBe(0)
+  expect(slotWin([2, 1, 0], 100)).toBe(100)
+  expect(slotWin([0, 1, 2], 100)).toBe(100)
+  expect(slotWin([0, 0, 2], 100)).toBe(200)
+  expect(slotWin([0, 0, 0], 100)).toBe(400)
+  expect(slotWin([1, 1, 1], 100)).toBe(500)
+  expect(slotWin([2, 2, 2], 100)).toBe(800)
+  expect(slotWin([3, 3, 3], 100)).toBe(1000)
+  expect(slotWin([4, 4, 4], 100)).toBe(1200)
+  expect(slotWin([5, 5, 5], 100)).toBe(2000)
+  expect(slotWin([5, 5, 5], 100, true)).toBe(2000)
+})
+
+test('shop slot machine enters from spot 0, spins Forest music and saves its counters', async ({
+  page,
+}, info) => {
+  test.setTimeout(60000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'playing',
+      (event) => {
+        const a = event.target as HTMLAudioElement
+        document.body.dataset.track = a.currentSrc
+      },
+      true,
+    )
+    const native = window.Audio
+    window.Audio = class extends native {
+      constructor(url?: string) {
+        super(url)
+        this.addEventListener('playing', () => (document.body.dataset.track = this.currentSrc))
+      }
+    }
+  })
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const episode: Episode = await response.json()
+    const room = episode.rooms[episode.start]
+    room.enemies = []
+    room.hazards = {}
+    room.messages = []
+    room.clear = 0
+    room.items = [{ name: 'GoldCoin', x: 395, y: 380, score: 1000 }]
+    episode.portals = [{ room: episode.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 }]
+    await route.fulfill({ response, json: episode })
+  })
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.keyboard.down('ArrowDown')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.keyboard.up('ArrowDown')
+  await page.waitForTimeout(2300)
+  await page.screenshot({ path: info.outputPath('shop.png') })
+
+  // Spot 0 is the slot machine, not the old Change hero swap.
+  await page.keyboard.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-track', /forest\.ogg/i, { timeout: 5000 })
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: info.outputPath('machine.png') })
+
+  // Add 100 to the bet, move to Spin and hold A+S+D for the triple-five cheat.
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.down('a')
+  await page.keyboard.down('s')
+  await page.keyboard.down('d')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: info.outputPath('machine-spin.png') })
+  await page.waitForTimeout(2600)
+  await page.keyboard.up('a')
+  await page.keyboard.up('s')
+  await page.keyboard.up('d')
+  await page.screenshot({ path: info.outputPath('machine-win.png') })
+
+  // Back to the shop restores its music, then leaving restores the episode music.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/i, { timeout: 5000 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/i, { timeout: 10000 })
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.keyboard.press('s')
+  await page.keyboard.press('Enter')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.save.1')!))
+  expect(saved).toMatchObject({ score: 2900, moneyBet: 100, moneyWon: 2000 })
+  expect(errors).toEqual([])
+})

@@ -47,7 +47,7 @@ export class GameStats {
     send(name, { episode: this.episode, dwarf, ...fields })
   }
 
-  selected(source: 'default' | 'start' | 'shop') {
+  selected(source: 'default' | 'start') {
     this.event('dwarf-select', { source })
   }
 

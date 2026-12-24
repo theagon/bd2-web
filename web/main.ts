@@ -7,6 +7,7 @@ import Phaser from 'phaser'
 import { Hero } from './movement'
 import { Combat } from './combat'
 import { Music } from './music'
+import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
 import { Episode, Item, Lift, World, paint } from './world'
@@ -46,7 +47,10 @@ function stashPendingLoad(slot: number) {
   } catch {}
 }
 
-const FONTS = [['Zepplin', 'zepplin.ttf']] as const
+const FONTS = [
+  ['Zepplin', 'zepplin.ttf'],
+  ['Tahoma', 'tahoma.ttf'],
+] as const
 
 async function loadFonts(world: World) {
   await Promise.all(
@@ -91,6 +95,7 @@ class Game extends Phaser.Scene {
   private inv!: Inventory
   private music!: Music
   private shop?: Shop
+  private machine?: Machine
   private assets!: Resources
   private started = false
   private victory = 0
@@ -180,6 +185,10 @@ class Game extends Phaser.Scene {
     const action = (code: string) => {
       if (this.assets.waiting) return
       if (this.sound.locked) this.sound.unlock()
+      if (this.machine?.active) {
+        this.machine.key(code)
+        return
+      }
       if (this.shop?.active) {
         this.shop.key(code)
         return
@@ -254,12 +263,19 @@ class Game extends Phaser.Scene {
         this.music.resume()
       },
       (product) => this.stats.purchased(product),
-      () => this.stats.selected('shop'),
+      () => this.openMachine(),
     )
 
     this.music.interrupt('shop')
     touchMode(true)
     this.shop.open()
+  }
+
+  private openMachine() {
+    this.machine ??= new Machine(this, this.inv, () => this.music.resume())
+    this.music.interrupt('Forest')
+    touchMode(true)
+    this.machine.open()
   }
 
   private canStartEpisode(choice: number) {
@@ -853,6 +869,10 @@ class Game extends Phaser.Scene {
     if (!this.started || this.assets.waiting) return
     if (this.dialogMode) {
       this.tickDialogArrow()
+      return
+    }
+    if (this.machine?.active) {
+      this.machine.update(delta)
       return
     }
     if (this.shop?.active) {
