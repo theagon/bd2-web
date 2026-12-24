@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import type { World } from './world'
 
 export type Product = {
   name: string
@@ -11,10 +12,38 @@ export type Product = {
 }
 export type Slot = { name: string; remaining: number; item: boolean; ready: number }
 
+const SPOT_X = [40, 70, 180, 290, 400, 510, 620, 680]
+const SPOT_Y = [300, 100, 100, 100, 100, 100, 100, 300]
+const DWARF_START_X = 690
+const DWARF_STOP_X = 461
+const ARROW_IDLE = 21
+const SHOP_TITLE_COLOR = '#ff8f00'
+const LABEL_COLOR = '#ff8f00'
+
 function belt(name: string) {
   const slots = Array<Slot | undefined>(6).fill(undefined)
   slots[0] = { name, remaining: 500, item: false, ready: 0 }
   return { slots, current: 0 }
+}
+
+function shadowText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  shadow = 1,
+) {
+  ctx.font = `${size}px "Zepplin"`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  if (shadow) {
+    ctx.fillStyle = '#000000'
+    ctx.fillText(text, x + shadow, y + shadow)
+  }
+  ctx.fillStyle = color
+  ctx.fillText(text, x, y)
 }
 
 export class Inventory {
@@ -23,6 +52,10 @@ export class Inventory {
   score = 0
   lives = 1
   hp = 100
+  moneyBet = 0
+  moneyWon = 0
+  itemsCollected = 0
+  secretGemsCollected = 0
   stock: (Product | undefined)[] = []
   constructor(
     public dwarf: number,
@@ -103,27 +136,36 @@ export class Shop {
   private layer: Phaser.GameObjects.Container
   private cast: Phaser.GameObjects.Container
   private trader: Phaser.GameObjects.Sprite
-  private heroes: Phaser.GameObjects.Sprite[]
-  private phase: 'enter' | 'buy' | 'swap' | 'exit' = 'enter'
+  private hero: Phaser.GameObjects.Sprite
+  private arrow: Phaser.GameObjects.Sprite
+  private phase: 'enter' | 'buy' | 'machine' | 'exit' = 'enter'
   private nextVoice = 0
   private nextWave = 0
   private question = 0
   private waves = 0
   private time = 0
+  private counter = 0
   private cursor = 0
+  private strings: Record<string, string>
   constructor(
     private scene: Phaser.Scene,
     private inv: Inventory,
     private refresh: () => void,
     private leave: () => void,
     private purchased: (product: Product) => void,
-    private swapped: () => void,
+    private playMachine: () => void,
   ) {
+    const world: World | undefined = scene.cache.json.get('world')
+    this.strings = world?.strings ?? {}
     this.layer = scene.add.container().setVisible(false)
     this.cast = scene.add.container().setVisible(false)
     this.trader = scene.add.sprite(400, 497, 'Trader').setOrigin(0, 1).play('Traderstayleft')
-    this.heroes = [1, 2].map((n) => scene.add.sprite(300, 497, 'Dwarf' + n + 'Shop').setOrigin(0, 1))
-    this.cast.add([this.trader, ...this.heroes])
+    this.hero = scene.add.sprite(DWARF_START_X, 497, this.inv.name + 'Shop').setOrigin(0, 1)
+    this.hero
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.swap())
+    this.arrow = scene.add.sprite(SPOT_X[0], SPOT_Y[0] + 20, 'ArrowUp', 0).setOrigin(0).setVisible(false)
+    this.cast.add([this.trader, this.hero, this.arrow])
   }
   get active() {
     return this.layer.visible
@@ -131,15 +173,15 @@ export class Shop {
   open() {
     this.inv.stockShelves()
     this.cursor = 0
+    this.counter = 0
     this.phase = 'enter'
     this.time = 0
     this.nextVoice = this.scene.time.now + 2000 + Math.random() * 3000
     this.cast.setVisible(true)
-    this.heroes.forEach((s, i) => {
-      const active = this.inv.dwarf === i + 1
-      s.x = active ? 690 : 300
-      s.play(s.texture.key + (active ? 'go1left' : 'stayright'))
-    })
+    this.arrow.setVisible(false).stop().setFrame(0)
+    this.hero.setTexture(this.inv.name + 'Shop')
+    this.hero.x = DWARF_START_X
+    this.hero.play(this.inv.name + 'Shopgo1left')
     this.layer.setVisible(true)
     this.draw()
   }
@@ -149,33 +191,61 @@ export class Shop {
       this.close()
       return
     }
-    if (code === 'ArrowLeft') this.cursor = (this.cursor + 7) % 8
-    if (code === 'ArrowRight') this.cursor = (this.cursor + 1) % 8
-    if (['Enter', 'Space', 'ControlLeft'].includes(code)) this.select()
+    if (code === 'KeyC') {
+      this.swap()
+      return
+    }
+    if (code === 'ArrowLeft') this.move(-1)
+    else if (code === 'ArrowRight') this.move(1)
+    else if (['Enter', 'Space', 'ControlLeft'].includes(code)) this.select()
     else this.draw()
+  }
+  private move(step: number) {
+    this.cursor = (this.cursor + 8 + step) % 8
+    this.counter = 0
+    this.arrow.stop().setFrame(0)
+    this.draw()
+  }
+  private swap() {
+    if (this.phase !== 'buy') return
+    this.inv.dwarf = 3 - this.inv.dwarf
+    this.inv.stockShelves()
+    this.counter = 0
+    this.arrow.stop().setFrame(0)
+    this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
+    this.refresh()
+    this.draw()
+    this.scene.sound.play('shop.chain')
+  }
+  resume() {
+    if (this.phase !== 'machine') return
+    this.phase = 'buy'
+    this.counter = 0
+    this.arrow.stop().setFrame(0)
+    this.updateArrow()
   }
   private close() {
     this.phase = 'exit'
-    this.heroes[this.inv.dwarf - 1].play(this.inv.name + 'Shopgo1right')
+    this.arrow.setVisible(false)
+    this.hero.play(this.inv.name + 'Shopgo1right')
   }
   private select() {
     if (this.phase !== 'buy') return
+    this.counter = 0
     if (this.cursor === 7) {
       this.close()
       return
     }
-    if (!this.cursor) {
-      this.phase = 'swap'
-      this.heroes.forEach((s, i) =>
-        s.play(s.texture.key + (this.inv.dwarf === i + 1 ? 'go1left' : 'go1right')),
-      )
-      this.scene.sound.play('shop.chain')
-    } else {
-      const item = this.inv.stock[this.cursor - 1]
-      if (item && this.inv.buy(this.cursor - 1)) {
-        this.purchased(item)
-        this.scene.sound.play('shop.cash')
-      }
+    if (this.cursor === 0) {
+      this.phase = 'machine'
+      this.arrow.setVisible(false)
+      this.playMachine()
+      return
+    }
+    const item = this.inv.stock[this.cursor - 1]
+    if (item && this.inv.buy(this.cursor - 1)) {
+      this.purchased(item)
+      this.scene.sound.play('shop.cash')
     }
     this.refresh()
     this.draw()
@@ -197,12 +267,16 @@ export class Shop {
     this.time += Math.min(100, delta)
     while (this.time >= 16) {
       this.time -= 16
-      if (this.phase === 'buy') continue
-      const active = this.heroes[this.inv.dwarf - 1]
-      const other = this.heroes[2 - this.inv.dwarf]
+      if (this.phase === 'buy') {
+        this.counter++
+        this.updateArrow()
+        continue
+      }
+      if (this.phase === 'machine') continue
       if (this.phase === 'exit') {
-        active.x += 2
-        if (active.x > 690) {
+        this.arrow.setVisible(false)
+        this.hero.x += 2
+        if (this.hero.x > 800) {
           this.cast.setVisible(false)
           this.layer.setVisible(false)
           this.leave()
@@ -210,68 +284,82 @@ export class Shop {
         }
         continue
       }
-      active.x -= 2
-      if (this.phase === 'swap') {
-        other.x += 2
-        if (active.x > 300) continue
-        this.inv.dwarf = 3 - this.inv.dwarf
-        this.swapped()
-        this.inv.stockShelves()
-        this.refresh()
-        this.draw()
-      } else if (active.x >= 460) continue
+      this.hero.x -= 2
+      if (this.hero.x > DWARF_STOP_X) continue
+      this.hero.x = DWARF_STOP_X
       this.phase = 'buy'
-      this.heroes.forEach((s, i) =>
-        s.play(s.texture.key + (this.inv.dwarf === i + 1 ? 'stayleft' : 'stayright')),
-      )
+      this.counter = 0
+      this.hero.play(this.inv.name + 'Shopstayleft')
+      this.updateArrow()
     }
+  }
+  private updateArrow() {
+    if (this.phase !== 'buy') {
+      this.arrow.setVisible(false)
+      return
+    }
+    this.arrow.setVisible(true)
+    this.placeArrow()
+    if (this.counter < ARROW_IDLE) this.arrow.stop().setFrame(0)
+    else if (!this.arrow.anims.isPlaying) this.arrow.play('ArrowUpgoleft')
+  }
+  private placeArrow() {
+    const offset = this.cursor > 0 && this.cursor < 7 ? 150 : 20
+    this.arrow.setPosition(SPOT_X[this.cursor], SPOT_Y[this.cursor] + offset)
   }
   private draw() {
     const a = this.scene.add,
       layer = this.layer
     layer.removeAll(true)
     const image = (x: number, y: number, id: string) => layer.add(a.image(x, y, id).setOrigin(0))
-    const label = (x: number, y: number, str: string, n = 18, color = '#fff0c1') =>
-      layer.add(
-        a
-          .text(x, y, str, {
-            fontSize: n + 'px',
-            fontFamily: 'Georgia',
-            color,
-            stroke: '#261205',
-            strokeThickness: 4,
-          })
-          .setOrigin(0.5),
-      )
     image(0, 0, this.scene.time.now % 600000 >= 300000 ? 'Shop1' : 'Shop2')
     image(0, 50, 'board')
+    this.inv.stock.forEach((p, i) => {
+      const x = 70 + 110 * i
+      image(x, 100, p ? p.name : 'Shelf')
+    })
+    const key = 'shop-text'
+    if (this.scene.textures.exists(key)) this.scene.textures.remove(key)
+    const texture = this.scene.textures.createCanvas(key, 800, 600)!
+    const ctx = texture.context
+    const title = this.strings.ShopTitle || 'Vivarus-the-merchant'
+    ctx.font = '30px "Zepplin"'
+    const titleX = Math.trunc((800 - ctx.measureText(title).width) / 2) - 10
+    const baseY = 60
+    shadowText(ctx, title, titleX, baseY, 30, SHOP_TITLE_COLOR)
+    this.inv.stock.forEach((p, i) => {
+      if (!p) return
+      const x = SPOT_X[i + 1] + 10
+      const y = SPOT_Y[i + 1]
+      shadowText(ctx, String(p.price), x, y + 0x5a, 20, '#ffffff')
+      p.title
+        .replace(' ', '\n')
+        .split('\n')
+        .forEach((line, index) => shadowText(ctx, line, x, y + 0x7d + index * 20, 18, '#ffffff'))
+    })
+    shadowText(ctx, this.strings.ShopGame || 'Slot machine', SPOT_X[0], SPOT_Y[0], 20, LABEL_COLOR)
+    shadowText(ctx, this.strings.ShopExit || 'Leave shop', SPOT_X[7], SPOT_Y[7], 20, LABEL_COLOR)
+    const hint = 'Change hero: C / click or tap dwarf'
+    ctx.font = '20px "Zepplin"'
+    const hintX = Math.trunc((800 - ctx.measureText(hint).width) / 2)
+    shadowText(ctx, hint, hintX, SPOT_Y[0], 20, LABEL_COLOR)
+    texture.refresh()
+    layer.add(a.image(0, 0, key).setOrigin(0))
     const hit = (i: number, x: number, y: number, w: number, h: number) => {
       const rect = a
         .rectangle(x, y, w, h, 0xffffff, 0.001)
         .setOrigin(0)
         .setInteractive({ useHandCursor: true })
-      if (this.cursor === i) rect.setStrokeStyle(2, 0xffd25a)
       rect.on('pointerdown', () => {
         this.cursor = i
+        this.counter = 0
+        this.arrow.stop().setFrame(0)
         this.select()
       })
       layer.add(rect)
     }
-    this.inv.stock.forEach((p, i) => {
-      const x = 70 + 110 * i
-      image(x, 100, 'Shelf')
-      if (p) {
-        image(x, 100, p.name)
-        label(x + 50, 202, String(p.price), 19, p.price > this.inv.score ? '#ff8b67' : '#ffdf82')
-      }
-      hit(i + 1, x, 100, 100, 110)
-    })
-    const p = this.inv.stock[this.cursor - 1]
-    if (p)
-      label(400, 248, p.title + (p.quantity ? ' × ' + p.quantity : p.time ? ' · ' + p.time + ' s' : ''), 23)
-    label(122, 315, 'Change hero')
-    label(693, 315, 'Exit')
-    hit(0, 43, 294, 158, 42)
-    hit(7, 635, 294, 110, 42)
+    this.inv.stock.forEach((_, i) => hit(i + 1, 70 + 110 * i, 100, 100, 100))
+    hit(0, 32, 278, 200, 40)
+    hit(7, 666, 278, 120, 40)
   }
 }

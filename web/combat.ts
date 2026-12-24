@@ -2,9 +2,11 @@ import type Phaser from 'phaser'
 import { Hero, solid } from './movement'
 import type { Enemy, World, Episode } from './world'
 import type { Inventory } from './shop'
-import { Monster } from './monsters'
+import { Monster, type MonsterBody } from './monsters'
 import { Effects } from './effects'
 import { Projectiles, type Aim, type Body } from './weapons'
+
+type RoomState = { units: Monster[] }
 
 export class Combat {
   units: Monster[] = []
@@ -16,6 +18,8 @@ export class Combat {
   private attackUntil = 0
   private attackSlot = 0
   private originals = new Map<Enemy, { max: number; revive: number }>()
+  private rooms = new Map<number, RoomState>()
+  private current = -1
   private bosses: Enemy[] = []
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
@@ -66,23 +70,163 @@ export class Combat {
     return solid(grid[Math.floor(y / 16)]?.[Math.floor(x / 16)])
   }
 
-  private add(data: Enemy, hostile = true, expires = Infinity) {
-    if (this.units.length >= 32) return
-    const sprite = this.scene.add.sprite(data.x, data.y, data.type_name).setOrigin(0.5, 1)
+  private original(data: Enemy) {
+    let original = this.originals.get(data)
+    if (!original) {
+      original = { max: Math.max(0, data.hp), revive: Infinity }
+      this.originals.set(data, original)
+    }
+    return original
+  }
+
+  private headlessBody(x: number, y: number, width: number, height: number): MonsterBody {
+    return {
+      x,
+      y,
+      width,
+      height,
+      setFrame() {},
+      setPosition(nx, ny) {
+        this.x = nx
+        this.y = ny
+        return this
+      },
+    }
+  }
+
+  private makeMonster(roomId: number, data: Enemy, hostile: boolean, expires: number) {
+    const clip = this.world.clips[data.type_name]
+    const body = this.headlessBody(
+      data.x,
+      data.y,
+      clip?.width ?? 32,
+      clip?.height ?? 32,
+    )
+    const grid = (x: number, y: number) => {
+      const room = this.episode.rooms[roomId]
+      return room?.grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '.'
+    }
+    let unit!: Monster
+    unit = new Monster(
+      data,
+      body,
+      this.world,
+      this.shots,
+      (x, y) => solid(grid(x, y)),
+      hostile,
+      expires,
+      grid,
+      (name) => {
+        if (this.current !== roomId) return
+        this.scene.sound.play('creatures.' + name, { pan: unit.body.x / 400 - 1 })
+      },
+    )
+    return unit
+  }
+
+  private roomState(roomId: number, enemies?: Enemy[]) {
+    let state = this.rooms.get(roomId)
+    if (state) return state
+    state = { units: [] }
+    this.rooms.set(roomId, state)
+    const list = enemies ?? this.episode.rooms[roomId]?.enemies ?? []
+    for (const data of list) {
+      const original = this.original(data)
+      if (original.max === 0 && data.hp > 0) original.max = data.hp
+      if (data.hp > 0 && state.units.length < 32)
+        state.units.push(this.makeMonster(roomId, data, true, Infinity))
+    }
+    return state
+  }
+
+  private attach(unit: Monster) {
+    const body = unit.body
+    const sprite = this.scene.add.sprite(body.x, body.y, unit.type).setOrigin(0.5, 1)
     this.shots.group.add(sprite)
-    this.units.push(
-      new Monster(
-        data,
-        sprite,
-        this.world,
-        this.shots,
-        this.wall,
-        hostile,
-        expires,
-        (x, y) => this.episode.rooms[this.hero.room].grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '.',
-        (name) => this.scene.sound.play('creatures.' + name, { pan: sprite.x / 400 - 1 }),
+    unit.setBody(sprite)
+    return sprite
+  }
+
+  private detach(unit: Monster) {
+    const body = unit.body
+    const clip = this.world.clips[unit.type]
+    unit.setBody(
+      this.headlessBody(
+        body.x,
+        body.y,
+        clip?.width ?? body.width,
+        clip?.height ?? body.height,
       ),
     )
+  }
+
+  private add(data: Enemy, hostile = true, expires = Infinity) {
+    if (this.current < 0) return
+    const state = this.roomState(this.current)
+    if (state.units.length >= 32) return
+    const unit = this.makeMonster(this.current, data, hostile, expires)
+    state.units.push(unit)
+    this.attach(unit)
+  }
+
+  private neighborIds(roomId: number) {
+    const column = roomId % 80
+    const row = Math.floor(roomId / 80)
+    const ids: number[] = []
+    if (column > 0 && this.episode.rooms[roomId - 1]) ids.push(roomId - 1)
+    if (column < 79 && this.episode.rooms[roomId + 1]) ids.push(roomId + 1)
+    if (row > 0 && this.episode.rooms[roomId - 80]) ids.push(roomId - 80)
+    if (row < 39 && this.episode.rooms[roomId + 80]) ids.push(roomId + 80)
+    return ids
+  }
+
+  private updateBackgroundRoom(roomId: number) {
+    const room = this.episode.rooms[roomId]
+    if (!room) return
+    const state = this.roomState(roomId)
+
+    for (let i = state.units.length - 1; i >= 0; i--) {
+      const unit = state.units[i]
+      if (unit.data.hp > 0) continue
+      const original = this.originals.get(unit.data)
+      if (original && original.revive === Infinity) original.revive = this.now + 180000
+      state.units.splice(i, 1)
+    }
+
+    for (const data of room.enemies) {
+      if (data.hp > 0 || data.boss) continue
+      const original = this.originals.get(data)
+      if (!original || original.revive > this.now || state.units.length >= 32) continue
+      original.revive = Infinity
+      data.hp = original.max
+      state.units.push(this.makeMonster(roomId, data, true, Infinity))
+    }
+
+    const pin = this.inv.has('ItemPin')
+    for (const unit of state.units.slice()) {
+      if (unit.expires !== Infinity) continue
+      const original = this.originals.get(unit.data)
+      if (original && unit.data.hp > 0 && unit.data.hp < original.max) unit.data.hp++
+      unit.tick(null, false, pin)
+    }
+  }
+
+  private removeExpiredSummons() {
+    for (const [roomId, state] of this.rooms) {
+      for (let i = state.units.length - 1; i >= 0; i--) {
+        const unit = state.units[i]
+        if (unit.expires === Infinity) continue
+        if (
+          roomId === this.current &&
+          unit.expires > this.now &&
+          this.inv.hp > 0
+        )
+          continue
+        if (roomId === this.current) this.effects?.explode(unit.body.x, unit.body.y)
+        unit.body.destroy?.()
+        state.units.splice(i, 1)
+      }
+    }
   }
 
   surprise(x: number, y: number) {
@@ -94,19 +238,51 @@ export class Combat {
       )
   }
 
+  leave() {
+    if (this.current < 0) return
+    const state = this.rooms.get(this.current)
+    if (state) for (const unit of state.units) this.detach(unit)
+    this.units = []
+    this.bosses = []
+    this.bossFrame.setVisible(false)
+    this.bossBar.setVisible(false)
+    this.current = -1
+  }
+
   enter(enemies: Enemy[], group: Phaser.GameObjects.Container) {
+    if (this.current >= 0) this.leave()
     this.shots.group = group
     this.effects = new Effects(this.scene, group)
     this.shots.effects = this.effects
     this.shots.shots = []
-    this.units = []
-    this.bosses = enemies.filter((d) => d.boss)
-    for (const data of enemies) {
-      if (!this.originals.has(data)) this.originals.set(data, { max: data.hp, revive: Infinity })
-      const original = this.originals.get(data)!
-      if (data.hp <= 0 && !data.boss && original.revive < this.now) data.hp = original.max
-      if (data.hp > 0) this.add(data)
+    const roomId = this.hero.room
+    const state = this.roomState(roomId, enemies)
+    for (const data of enemies) this.original(data)
+    this.current = roomId
+    this.units = state.units
+    for (const unit of this.units) {
+      if (this.current === roomId) this.attach(unit)
     }
+    this.bosses = enemies.filter((d) => d.boss)
+    this.drawBoss()
+  }
+
+  // Loading a save kills creatures on the loaded screen with 10000 damage each,
+  // without awarding score. Creatures above that HP stay alive at their new HP.
+  silentKill() {
+    const survivors: Monster[] = []
+    for (const unit of this.units) {
+      if (unit.targetable) unit.data.hp -= 10000
+      if (unit.data.hp > 0) {
+        survivors.push(unit)
+        continue
+      }
+      const original = this.originals.get(unit.data)
+      if (original) original.revive = this.now + 180000
+      unit.body.destroy?.()
+    }
+    this.units.splice(0, this.units.length, ...survivors)
+    this.shots.shots = []
     this.drawBoss()
   }
 
@@ -154,6 +330,7 @@ export class Combat {
     this.effects.tick()
     this.shots.now = this.now
     if (this.immune) this.immune--
+    for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
     const { width, height } = this.world.clips[this.inv.name]
     const player: Aim = {
       x: this.hero.x,
@@ -222,17 +399,19 @@ export class Combat {
         ),
     ]
     this.shots.tick()
-    this.units = this.units.filter((u) => {
-      if (u.data.hp > 0) return true
+    for (let i = this.units.length - 1; i >= 0; i--) {
+      const u = this.units[i]
+      if (u.data.hp > 0) continue
       const original = this.originals.get(u.data)
       if (original) {
         this.inv.score += Math.trunc(original.max / 2)
         original.revive = this.now + 180000
       }
       this.effects.explode(u.body.x, u.body.y)
-      u.body.destroy()
-      return false
-    })
+      u.body.destroy?.()
+      this.units.splice(i, 1)
+    }
+    this.removeExpiredSummons()
     this.drawBoss()
     this.inv.tick(this.frame)
   }

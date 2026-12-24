@@ -1,11 +1,13 @@
 export type Track = [string, number]
 
+type SavedTrack = { channel?: HTMLAudioElement; remaining: number }
+
 // Each file contains a single tracker traversal. The INI timer, not the
 // length of the module, determines when to begin the 100-tick fade.
 export class Music {
   private cursor = 0
   private channel?: HTMLAudioElement
-  private saved?: HTMLAudioElement
+  private stack: SavedTrack[] = []
   private deadline = 0
   private remaining = 0
   private fade = 100
@@ -66,18 +68,18 @@ export class Music {
   }
 
   interrupt(name: string) {
-    this.saved = this.channel
-    this.remaining = this.deadline - performance.now()
+    this.stack.push({ channel: this.channel, remaining: this.deadline - performance.now() })
     this.special = true
     this.load(name)
   }
 
   resume() {
+    const saved = this.stack.pop()
     this.channel?.pause()
-    this.channel = this.saved
-    this.saved = undefined
-    this.special = false
-    this.deadline = performance.now() + this.remaining
+    this.channel = saved?.channel
+    this.remaining = saved?.remaining ?? 0
+    this.special = this.stack.length > 0
+    if (saved) this.deadline = performance.now() + saved.remaining
     if (this.channel) this.play()
     else if (this.unlocked) this.next()
   }

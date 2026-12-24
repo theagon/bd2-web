@@ -11,6 +11,8 @@ const common = [
   'explode32',
   'explode64',
   'menu',
+  'message',
+  'ArrowRight',
   'boss_hp',
   'boss_hpmax',
   'GoldenCoins',
@@ -74,6 +76,7 @@ export class ResourcePlan {
       ids.add(item.name)
       if (item.name === 'BagSurprise') this.addActor(ids, 'Bat')
     }
+    for (const item of room.hiddenItems ?? []) ids.add(item.name)
     for (const enemy of room.enemies) this.addActor(ids, enemy.type_name)
     return ids
   }
@@ -99,6 +102,17 @@ export class ResourcePlan {
       'Dwarf2Shop',
       'bt_chargeIcon',
       'bt_axeIcon',
+      'ArrowUp',
+      'ArrowLeft',
+      'slot',
+      'chain',
+      'digits',
+      'pic01',
+      'pic02',
+      'pic03',
+      'pic04',
+      'pic05',
+      'pic06',
     ])
     for (const actor of ['Dwarf1', 'Dwarf2']) this.addActor(ids, actor)
     for (const p of this.world.goods) {
@@ -108,6 +122,17 @@ export class ResourcePlan {
     }
     this.addWeapon(ids, 'bt_stardance')
     for (const s in this.world.samples) if (s.startsWith('shop.')) ids.add(s)
+    return ids
+  }
+
+  addBelt(slots: { name: string; item?: boolean }[]) {
+    const ids = new Set<string>()
+    for (const slot of slots) {
+      if (!slot.name) continue
+      ids.add(slot.name + 'Icon')
+      if (slot.name === 'Ring5') this.addWeapon(ids, 'bt_stardance')
+      if (!slot.item && this.world.arsenal[slot.name]) this.addWeapon(ids, slot.name)
+    }
     return ids
   }
 

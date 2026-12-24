@@ -32,7 +32,7 @@ More than twenty years after GameOver-Games released Brave Dwarves 2, its origin
 Install Docker with Compose v2 or newer and use Linux containers. The first build needs internet access for base images and dependencies.
 
 - **[Complete ZIP](https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip)** — extract it and open the directory containing `compose.yaml`. The assets are included.
-- **Git clone or GitHub source ZIP** — download [bd2-assets-v1.tar.gz](https://github.com/theagon/bd2-web/releases/download/web-v0.1.0/bd2-assets-v1.tar.gz) into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. You can also [start directly from a clone](docs/ASSETS.md#run-without-an-archive) using the verified GitHub release pack.
+- **Git clone or GitHub source ZIP** — download [bd2-assets-v2.tar.gz](https://github.com/theagon/bd2-web/releases/download/web-v0.2.0/bd2-assets-v2.tar.gz) into `assets/` next to [SHA256SUMS](assets/SHA256SUMS). Leave it compressed. You can also [start directly from a clone](docs/ASSETS.md#run-without-an-archive) using the verified GitHub release pack.
 
 On Windows, double-click **start.bat**. On any platform, run
 
@@ -51,6 +51,8 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 | Previous · next weapon | Z · X |
 | Use a door, portal or shop | ↓ |
 | Pause or resume · leave the shop | Esc |
+| Change hero in the shop | C · click or tap the dwarf |
+| Save / load in the pause menu | S / L |
 | Select episode · select dwarf in the menu | ← → · ↑ ↓ |
 | Start a new game · confirm a purchase | Enter |
 | Toggle fullscreen | F |
@@ -64,7 +66,7 @@ On a phone, turn the screen sideways. Slide a thumb across the directional pad a
   <br>
   <strong><a href="https://bravedwarves.com/support/">🍻 Buy the dwarves a beer</a></strong>
   <br>
-  Visit the official tavern and raise a free toast. Donations are coming soon.
+  Visit the official tavern to raise a free toast or support the game.
 </p>
 
 ## Work on the game
@@ -77,7 +79,7 @@ docker compose up -d --build --wait dev
 
 Save CSS to see changes during play. Saving TypeScript or HTML reloads the page and restarts the episode. See the [development guide](docs/DEVELOPMENT.md) for tests and the [code map](docs/ARCHITECTURE.md) for game systems.
 
-**Port status** · All episodes load in the browser. Full playthroughs and exact behaviour against the original executable still need verification. Saves, equipment carryover between episodes, background rooms and the shop slot machine remain unfinished.
+**Port status** · All episodes load in the browser. Five save slots and completed-episode progress persist in the browser. Completing an episode carries that hero's belt and owned permanent items into the next episode; score, lives, HP and map progress start fresh. Full playthroughs and exact behaviour against the original executable still need verification. The current room and its four neighbours simulate creatures and item motion in the background. Hidden gems inside mine and snow blocks pop out when revealed by crescent or exploding projectiles.
 
 Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new/choose) with your dwarf, episode, room number and steps to reproduce it. Share memories, questions and ideas in [Discussions](https://github.com/theagon/bd2-web/discussions). Pull requests are closed for now. You can still fork the project and [test changes locally](CONTRIBUTING.md).
 

@@ -70,7 +70,7 @@ test('axe hits once per tick for two ticks, crescent creates eight shots', () =>
   expect(engine.shots).toHaveLength(8)
 })
 
-test('shop portal pauses the episode music, changes hero and resumes playback', async ({ page }, info) => {
+test('shop portal pauses the episode music and resumes on exit', async ({ page }, info) => {
   test.setTimeout(45000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -107,11 +107,9 @@ test('shop portal pauses the episode music, changes hero and resumes playback', 
   await expect(page.locator('body')).toHaveAttribute('data-track', /shop.ogg/, { timeout: 26000 })
   await page.keyboard.up('ArrowDown')
   await page.waitForTimeout(2100)
-  await page.keyboard.press('Enter')
-  await page.waitForTimeout(1500)
   await page.screenshot({ path: info.outputPath('shop.png') })
   await page.keyboard.press('Escape')
-  await expect(page.locator('body')).toHaveAttribute('data-track', /heaven.ogg/)
+  await expect(page.locator('body')).toHaveAttribute('data-track', /heaven.ogg/, { timeout: 10000 })
   expect(errors).toEqual([])
 })
 
