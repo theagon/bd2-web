@@ -38,4 +38,4 @@ The game imports 39 weapon definitions including enemy shots and secondary effec
 
 The music player follows the episode playlists and durations in music_list.ini, looping each theme until its 100-tick fade. The rendered tracks differ from the original BASS 2.1 mixer and surround output. See [asset conversion](ASSETS.md).
 
-On a loading error, Retry re-requests missing files. Failure to load the initial JSON requires a page reload. Fullscreen keeps the internal 800 × 600 resolution and the 4:3 aspect ratio. Touch tests emulate a phone in Chromium. Check Safari separately on an iPhone.
+On a loading error, Retry re-requests missing files. Failure to load the initial JSON requires a page reload. Fullscreen keeps the internal 800 × 600 resolution and the 4:3 aspect ratio; vendor-prefixed fullscreen calls are used where available. Touch mode keeps the fullscreen button visible, and when the browser has no Fullscreen API (iOS Safari) the button explains how to add the game to the Home Screen. The iOS web-app meta tags let that Home Screen launch open without the browser toolbar. Touch tests emulate a phone in Chromium. Check Safari separately on an iPhone.

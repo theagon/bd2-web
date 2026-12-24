@@ -80,3 +80,40 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
   await expect(canvas).toHaveAttribute('data-episode', 'Forest')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
 })
+
+test('touch fullscreen button stays visible when the auto-hide timer fires', async ({ page }) => {
+  await page.goto(url + '?episode=1')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  const button = page.locator('#fullscreen')
+  await expect(button).toBeVisible()
+  await expect(button).toHaveAttribute('aria-label', 'Full screen')
+  await page.evaluate(() => document.getElementById('fullscreen')!.classList.add('quiet'))
+  expect(await button.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+})
+
+test('touch full screen without Fullscreen API shows Home Screen help', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperties(document, {
+      fullscreenEnabled: { configurable: true, get: () => false },
+      webkitFullscreenEnabled: { configurable: true, get: () => false },
+      fullscreenElement: { configurable: true, get: () => null },
+      webkitFullscreenElement: { configurable: true, get: () => null },
+    })
+    Object.defineProperties(Element.prototype, {
+      requestFullscreen: { configurable: true, value: undefined },
+      webkitRequestFullscreen: { configurable: true, value: undefined },
+    })
+  })
+  await page.goto(url + '?episode=1')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes')
+  const button = page.locator('#fullscreen')
+  await expect(button).toBeVisible()
+  await expect(button).toHaveAttribute('aria-label', 'Play full screen')
+  await button.tap()
+  const help = page.locator('#fullscreen-help')
+  await expect(help).toBeVisible()
+  await expect(help).toContainText('Add to Home Screen')
+  await page.locator('#fullscreen-help-close').tap()
+  await expect(help).toBeHidden()
+})

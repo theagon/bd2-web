@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { touchEnabled } from './touch'
 
 // Pin the link to the code in this build, even if main has advanced.
 const revision = import.meta.env.VITE_REVISION
@@ -19,6 +20,25 @@ const status = document.getElementById('status')!
 const fill = document.getElementById('fill')!
 const retry = document.getElementById('retry') as HTMLButtonElement
 const button = document.getElementById('fullscreen') as HTMLButtonElement
+const help = document.getElementById('fullscreen-help')
+const closeHelp = document.getElementById('fullscreen-help-close') as HTMLButtonElement | null
+const root = document.documentElement
+const webkitDocument = document as Document & {
+  webkitFullscreenEnabled?: boolean
+  webkitFullscreenElement?: Element | null
+  webkitExitFullscreen?: () => Promise<void> | void
+}
+const webkitRoot = root as HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void
+}
+const standalone =
+  matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
+const fullscreenElement = () =>
+  document.fullscreenElement || webkitDocument.webkitFullscreenElement || null
+const canFullscreen =
+  !!(document.fullscreenEnabled || webkitDocument.webkitFullscreenEnabled) &&
+  !!(root.requestFullscreen || webkitRoot.webkitRequestFullscreen)
 let label = ''
 export const loading = {
   show(text: string) {
@@ -48,39 +68,68 @@ let timeout: number
 function showControl() {
   clearTimeout(timeout)
   button.classList.remove('quiet')
-  if (document.fullscreenElement || window.innerWidth < 918)
+  if (fullscreenElement() || window.innerWidth < 918)
     timeout = window.setTimeout(() => button.classList.add('quiet'), 2200)
 }
 async function toggle() {
+  if (!canFullscreen) {
+    if (!help) return
+    help.hidden = false
+    closeHelp?.focus()
+    return
+  }
   try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
+    if (fullscreenElement()) {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await webkitDocument.webkitExitFullscreen?.()
+    } else {
+      if (root.requestFullscreen) await root.requestFullscreen()
+      else await webkitRoot.webkitRequestFullscreen?.()
+    }
     button.blur()
   } catch {
     button.title = 'Full screen unavailable. Try F11.'
   }
 }
-if (document.fullscreenEnabled) {
+function syncControl() {
+  const full = !!fullscreenElement()
+  const name = full ? 'Exit full screen' : 'Full screen'
+  button.setAttribute('aria-label', name)
+  button.title = name + ' (F)'
+  button
+    .querySelector('path')!
+    .setAttribute(
+      'd',
+      full ? 'M9 3V9H3 M15 3V9H21 M21 15H15V21 M3 15H9V21' : 'M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15',
+    )
+  showControl()
+}
+const showHelp = touchEnabled && !canFullscreen && !standalone
+if (canFullscreen || showHelp) {
   button.hidden = false
   button.onclick = toggle
-  document.addEventListener('fullscreenchange', () => {
-    const full = !!document.fullscreenElement
-    const name = full ? 'Exit full screen' : 'Full screen'
-    button.setAttribute('aria-label', name)
-    button.title = name + ' (F)'
-    button
-      .querySelector('path')!
-      .setAttribute(
-        'd',
-        full ? 'M9 3V9H3 M15 3V9H21 M21 15H15V21 M3 15H9V21' : 'M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15',
-      )
+  if (showHelp) {
+    button.setAttribute('aria-label', 'Play full screen')
+    button.title = 'Play full screen'
+    if (help && closeHelp) {
+      closeHelp.onclick = () => {
+        help.hidden = true
+        button.focus()
+      }
+      help.addEventListener('click', (event) => {
+        if (event.target === help) help.hidden = true
+      })
+    }
+  } else {
+    document.addEventListener('fullscreenchange', syncControl)
+    document.addEventListener('webkitfullscreenchange', syncControl)
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
+        void toggle()
+    })
+    for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
     showControl()
-  })
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) void toggle()
-  })
-  for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
-  showControl()
+  }
 }
 
 const labels: Record<string, string> = {

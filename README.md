@@ -55,7 +55,7 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 | Start a new game · confirm a purchase | Enter |
 | Toggle fullscreen | F |
 
-On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
+On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. Use the fullscreen button beside Pause where the browser supports fullscreen; iPhone and iPad Safari keep their toolbar on web pages, so the button shows how to add the game to your Home Screen and open it without the toolbar. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
 
 ![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
 
