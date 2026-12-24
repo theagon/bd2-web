@@ -110,6 +110,25 @@ export class Combat {
     this.drawBoss()
   }
 
+  // Loading a save kills creatures on the loaded screen with 10000 damage each,
+  // without awarding score. Creatures above that HP stay alive at their new HP.
+  silentKill() {
+    const survivors: Monster[] = []
+    for (const unit of this.units) {
+      if (unit.targetable) unit.data.hp -= 10000
+      if (unit.data.hp > 0) {
+        survivors.push(unit)
+        continue
+      }
+      const original = this.originals.get(unit.data)
+      if (original) original.revive = this.now + 180000
+      unit.body.destroy()
+    }
+    this.units = survivors
+    this.shots.shots = []
+    this.drawBoss()
+  }
+
   private drawBoss() {
     const total = this.bosses.reduce((sum, b) => sum + this.originals.get(b)!.max, 0)
     const hp = this.bosses.reduce((sum, b) => sum + Math.max(0, b.hp), 0)

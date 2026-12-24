@@ -11,11 +11,40 @@ import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
 import { Episode, Item, Lift, World, paint } from './world'
 import { episodeTitle } from './titles'
+import { Progress, SAVE_SLOTS, SaveData, itemId, readSave, slotLabel, writeSave } from './saves'
 
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
 const startInMenu = !params.has('episode')
+const heroNumber: 1 | 2 = character === 'Dwarf2' ? 2 : 1
+const PENDING_LOAD = 'bd2.pending-load'
+
+function episodeUrl(episode: number, hero: number) {
+  const next = new URLSearchParams()
+  next.set('episode', String(episode + 1))
+  next.set('hero', String(hero))
+  if (params.get('touch') === '1') next.set('touch', '1')
+  return '?' + next.toString()
+}
+
+function takePendingLoad() {
+  try {
+    const value = sessionStorage.getItem(PENDING_LOAD)
+    if (value === null) return null
+    sessionStorage.removeItem(PENDING_LOAD)
+    const slot = Number(value)
+    return Number.isInteger(slot) && slot >= 1 && slot <= SAVE_SLOTS ? slot : null
+  } catch {
+    return null
+  }
+}
+
+function stashPendingLoad(slot: number) {
+  try {
+    sessionStorage.setItem(PENDING_LOAD, String(slot))
+  } catch {}
+}
 
 class Game extends Phaser.Scene {
   private hero!: Hero
@@ -35,6 +64,10 @@ class Game extends Phaser.Scene {
   private surface!: Phaser.Textures.CanvasTexture
   private lifts: Lift[] = []
   private menu!: Phaser.GameObjects.Container
+  private dialog!: Phaser.GameObjects.Container
+  private dialogMode: 'save' | 'load' | null = null
+  private dialogSlot = 0
+  private progress!: Progress
   private choice = index
   private dwarf = character
   private inv!: Inventory
@@ -75,6 +108,7 @@ class Game extends Phaser.Scene {
 
   private startGame(world: World) {
     const e = this.episode
+    this.progress = new Progress()
     this.hero = new Hero(e)
     this.inv = new Inventory(character === 'Dwarf1' ? 1 : 2, world.goods)
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
@@ -122,11 +156,16 @@ class Game extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setVisible(false)
     this.menu = this.add.container().setVisible(false)
+    this.dialog = this.add.container().setVisible(false)
     const action = (code: string) => {
       if (this.assets.waiting) return
       if (this.sound.locked) this.sound.unlock()
       if (this.shop?.active) {
         this.shop.key(code)
+        return
+      }
+      if (this.dialogMode) {
+        this.dialogKey(code)
         return
       }
       if (!this.menu.visible && ['KeyX', 'KeyZ'].includes(code)) {
@@ -145,13 +184,16 @@ class Game extends Phaser.Scene {
       if (code === 'ArrowLeft') this.choice = (this.choice + 25) % 26
       if (code === 'ArrowRight') this.choice = (this.choice + 1) % 26
       if (['ArrowUp', 'ArrowDown'].includes(code)) this.dwarf = this.dwarf === 'Dwarf1' ? 'Dwarf2' : 'Dwarf1'
-      if (code === 'Enter')
-        location.search =
-          '?episode=' +
-          (this.choice + 1) +
-          '&hero=' +
-          this.dwarf.slice(-1) +
-          (params.get('touch') === '1' ? '&touch=1' : '')
+      if (code === 'KeyS') {
+        this.openDialog('save')
+        return
+      }
+      if (code === 'KeyL') {
+        this.openDialog('load')
+        return
+      }
+      if (code === 'Enter' && this.canStartEpisode(this.choice))
+        location.search = episodeUrl(this.choice, Number(this.dwarf.slice(-1)))
       this.drawMenu()
     }
     const handleMenu = (event: KeyboardEvent) => {
@@ -161,13 +203,18 @@ class Game extends Phaser.Scene {
     bindTouch(action)
     window.addEventListener('keydown', handleMenu)
     this.events.once('shutdown', () => window.removeEventListener('keydown', handleMenu))
-    this.showRoom()
     this.started = true
     this.game.canvas.dataset.episode = e.name
-    if (startInMenu) {
-      this.menu.setVisible(true)
-      this.drawMenu()
-      this.game.canvas.dataset.menu = 'new'
+    const slot = takePendingLoad()
+    const save = slot === null ? null : readSave(slot)
+    if (save && save.episode === index && save.hero === this.inv.dwarf) this.applySave(save)
+    else {
+      this.showRoom()
+      if (startInMenu) {
+        this.menu.setVisible(true)
+        this.drawMenu()
+        this.game.canvas.dataset.menu = 'new'
+      }
     }
   }
 
@@ -195,6 +242,303 @@ class Game extends Phaser.Scene {
     this.shop.open()
   }
 
+  private canStartEpisode(choice: number) {
+    if (!this.progress.hasAny) return true
+    const world: World = this.cache.json.get('world')
+    const names = world.episodes.map((episode) => episode.name)
+    return choice === 0 || this.progress.isCompleted(names[choice - 1])
+  }
+
+  private openDialog(mode: 'save' | 'load') {
+    this.dialogMode = mode
+    this.dialogSlot = 0
+    this.menu.setVisible(false)
+    touchMode(true)
+    this.drawDialog()
+  }
+
+  private closeDialog() {
+    this.dialogMode = null
+    this.dialog.removeAll(true)
+    this.dialog.setVisible(false)
+    if (this.over) {
+      this.menu.setVisible(true)
+      this.drawMenu()
+    } else {
+      this.menu.setVisible(false)
+      touchMode(false)
+    }
+  }
+
+  private dialogKey(code: string) {
+    if (code === 'Escape') {
+      this.closeDialog()
+      return
+    }
+    if (code === 'ArrowUp') {
+      this.dialogSlot = (this.dialogSlot + SAVE_SLOTS - 1) % SAVE_SLOTS
+      this.drawDialog()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.dialogSlot = (this.dialogSlot + 1) % SAVE_SLOTS
+      this.drawDialog()
+      return
+    }
+    if (code === 'Enter') this.confirmDialog()
+  }
+
+  private confirmDialog() {
+    if (!this.dialogMode) return
+    const slot = this.dialogSlot + 1
+    if (this.dialogMode === 'save') {
+      if (!this.over || this.completed) writeSave(slot, this.createSave())
+      this.closeDialog()
+      return
+    }
+    if (!this.loadSlot(slot)) {
+      // A failed load keeps the slot dialog open.
+      this.drawDialog()
+    }
+  }
+
+  private loadSlot(slot: number) {
+    const save = readSave(slot)
+    if (!save) return false
+    if (save.episode === index && save.hero === this.inv.dwarf) {
+      this.applySave(save)
+      return true
+    }
+    stashPendingLoad(slot)
+    this.dialogMode = null
+    this.dialog.removeAll(true)
+    this.dialog.setVisible(false)
+    location.search = episodeUrl(save.episode, save.hero)
+    return true
+  }
+
+  private createSave(): SaveData {
+    const h = this.hero
+    const inv = this.inv
+    const episode = this.episode
+    const visited: string[] = []
+    const keysLeft: string[] = []
+    const taken: string[] = []
+    for (const [key, room] of Object.entries(episode.rooms)) {
+      const id = Number(key)
+      if (this.visited.has(id)) visited.push(`${id % 80}_${Math.floor(id / 80)}`)
+      for (const item of room.items) {
+        const id = itemId(Number(key), item)
+        if (item.name === 'KeyMain') {
+          if (!this.picked.has(item)) keysLeft.push(id)
+        } else if (this.picked.has(item)) taken.push(id)
+      }
+    }
+    return {
+      episode: index,
+      episodePath: episode.name,
+      hero: inv.dwarf === 2 ? 2 : 1,
+      levelX: h.room % 80,
+      levelY: Math.floor(h.room / 80),
+      heroX: Math.trunc(h.x),
+      heroY: Math.trunc(h.y),
+      score: inv.score,
+      lives: inv.lives,
+      hp: Math.trunc(inv.hp),
+      defhp: inv.maxHp,
+      keys: this.found,
+      compass: inv.owned.has('ItemCompass'),
+      pendant: inv.owned.has('ItemPendant'),
+      map: inv.owned.has('ItemMap'),
+      moneyBet: inv.moneyBet,
+      moneyWon: inv.moneyWon,
+      items: inv.itemsCollected,
+      secretItems: inv.secretGemsCollected,
+      belt: inv.belt.slots.map((slot) => ({
+        name: slot?.name ?? '',
+        level: slot ? 1 : 0,
+        ammo: slot ? Math.trunc(slot.remaining) : 0,
+        item: !!slot?.item,
+      })),
+      visited,
+      keysLeft,
+      taken,
+    }
+  }
+
+  private applySave(save: SaveData) {
+    const episode = this.episode
+    const world: World = this.cache.json.get('world')
+    const savedRoom = save.levelX + save.levelY * 80
+    const room = episode.rooms[savedRoom] ? savedRoom : episode.start
+    const x = episode.rooms[savedRoom] ? save.heroX : episode.player[0]
+    const y = episode.rooms[savedRoom] ? save.heroY : episode.player[1]
+    Object.assign(this.hero, {
+      room,
+      x,
+      y,
+      ascent: 0,
+      slow: 0,
+      action: 'fall',
+      ladder: false,
+      riding: undefined,
+    })
+
+    const inv = this.inv
+    inv.dwarf = save.hero
+    inv.score = save.score
+    inv.lives = save.lives
+    inv.moneyBet = save.moneyBet
+    inv.moneyWon = save.moneyWon
+    inv.itemsCollected = save.items
+    inv.secretGemsCollected = save.secretItems
+    inv.owned.clear()
+    if (save.compass) inv.owned.add('ItemCompass')
+    if (save.pendant) inv.owned.add('ItemPendant')
+    if (save.map) inv.owned.add('ItemMap')
+
+    const goods = new Set(world.goods.map((product) => product.name))
+    const slots = Array<{ name: string; remaining: number; item: boolean; ready: number } | undefined>(
+      6,
+    ).fill(undefined)
+    save.belt.forEach((slot, i) => {
+      if (i >= slots.length || !slot.name) return
+      const known = slot.item ? goods.has(slot.name) : !!world.arsenal[slot.name]
+      if (!known) return
+      slots[i] = {
+        name: slot.name,
+        item: slot.item,
+        remaining: Math.max(0, Math.trunc(slot.ammo)),
+        ready: 0,
+      }
+    })
+    if (!slots[0]) {
+      const name = inv.dwarf === 1 ? 'bt_charge' : 'bt_axe'
+      slots[0] = { name, item: false, remaining: 500, ready: 0 }
+    }
+    inv.belt.slots = slots
+    inv.belt.current = 0
+    inv.hp = save.hp
+
+    this.found = save.keys
+    this.visited = new Set<number>()
+    for (const entry of save.visited) {
+      const match = /^(-?\d+)_(-?\d+)$/.exec(entry)
+      if (!match) continue
+      const id = Number(match[1]) + Number(match[2]) * 80
+      if (episode.rooms[id]) this.visited.add(id)
+    }
+    const keysLeft = new Set(save.keysLeft)
+    const taken = new Set(save.taken)
+    this.picked = new Set<Item>()
+    for (const [key, current] of Object.entries(episode.rooms)) {
+      for (const item of current.items) {
+        const id = itemId(Number(key), item)
+        if (item.name === 'KeyMain') {
+          if (!keysLeft.has(id)) this.picked.add(item)
+        } else if (taken.has(id)) this.picked.add(item)
+      }
+    }
+
+    this.completed = false
+    this.over = false
+    this.victory = 0
+    this.portalTime = 0
+    this.combat.immune = 0
+    this.dialogMode = null
+    this.dialog.removeAll(true)
+    this.dialog.setVisible(false)
+    this.menu.setVisible(false)
+    this.message.setVisible(false)
+    this.dwarf = inv.name
+    this.player.setTexture(inv.name)
+    touchMode(false)
+
+    const show = () => {
+      this.showRoom()
+      this.combat.silentKill()
+      this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
+    }
+    const ids = new Set([
+      ...this.assets.plan.room(room),
+      ...this.assets.plan.addBelt(slots.filter((slot) => !!slot)),
+    ])
+    this.assets.require(ids, 'Loading save', show)
+  }
+
+  private drawDialog() {
+    const mode = this.dialogMode
+    if (!mode) return
+    const world: World = this.cache.json.get('world')
+    const names = world.episodes.map((episode) => episode.name)
+    this.dialog.removeAll(true)
+    const dim = this.add.rectangle(400, 300, 800, 600, 0x050403, 0.68).setInteractive()
+    const panel = this.add
+      .rectangle(400, 300, 500, 380, 0x20140b, 0.97)
+      .setStrokeStyle(3, 0xcaa15f)
+    const title = this.add
+      .text(400, 140, mode === 'save' ? 'Save Game' : 'Load Game', {
+        fontFamily: 'Georgia',
+        fontStyle: 'bold',
+        fontSize: '28px',
+        color: '#ffe6ad',
+        stroke: '#341807',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+    this.dialog.add([dim, panel, title])
+    for (let i = 0; i < SAVE_SLOTS; i++) {
+      const y = 196 + i * 42
+      const selected = i === this.dialogSlot
+      const label = slotLabel(i + 1, names) || '.....'
+      const row = this.add
+        .rectangle(400, y, 420, 36, selected ? 0x4a2a10 : 0x2a1a0d, selected ? 0.9 : 0.55)
+        .setStrokeStyle(selected ? 2 : 0, 0xffd27a)
+        .setInteractive({ useHandCursor: true })
+      row.on('pointerup', () => {
+        if (this.dialogSlot === i) this.confirmDialog()
+        else {
+          this.dialogSlot = i
+          this.drawDialog()
+        }
+      })
+      const cursor = this.add
+        .text(198, y, selected ? '▶' : '', {
+          fontFamily: 'Georgia',
+          fontSize: '18px',
+          color: '#ffe6ad',
+        })
+        .setOrigin(0.5)
+      const text = this.add
+        .text(218, y, `${i + 1}. ${label}`, {
+          fontFamily: 'Georgia',
+          fontStyle: 'bold',
+          fontSize: '20px',
+          color: selected ? '#ffe6ad' : '#d8bf96',
+          stroke: '#261205',
+          strokeThickness: 4,
+        })
+        .setOrigin(0, 0.5)
+      this.dialog.add([row, cursor, text])
+    }
+    const hint = this.add
+      .text(
+        400,
+        452,
+        touchEnabled
+          ? 'D-pad  Select   ·   OK  Confirm   ·   Back  Cancel'
+          : '↑ ↓  Select   ·   Enter  Confirm   ·   Esc  Cancel',
+        {
+          fontFamily: 'Georgia',
+          fontSize: '14px',
+          color: '#cdb58d',
+        },
+      )
+      .setOrigin(0.5)
+    this.dialog.add(hint)
+    this.dialog.setVisible(true)
+  }
+
   private drawMenu() {
     const world: World = this.cache.json.get('world')
     touchMode(true)
@@ -214,25 +558,47 @@ class Game extends Phaser.Scene {
         .setInteractive({ useHandCursor: true })
         .on('pointerup', () => credit.click()),
     )
-    const line = (y: number, text: string, size: number) =>
+    const line = (y: number, text: string, size: number, color = '#ffe6ad') =>
       this.menu.add(
         this.add
           .text(413, y, text, {
             fontFamily: 'Georgia',
             fontStyle: 'bold',
             fontSize: size + 'px',
-            color: '#ffe6ad',
+            color,
             stroke: '#341807',
             strokeThickness: 5,
           })
           .setOrigin(0.5),
       )
-    line(170, this.completed ? 'Episode Complete' : this.over ? 'Game Over' : 'New Game', 32)
-    line(244, '◀   Episode ' + (this.choice + 1) + '   ▶', 22)
-    line(278, episodeTitle(world.episodes[this.choice]), 18)
-    line(350, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
-    line(436, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
-    if (!this.over && !startInMenu) line(473, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
+    const row = (y: number, text: string, run: () => void) => {
+      const label = this.add
+        .text(413, y, text, {
+          fontFamily: 'Georgia',
+          fontStyle: 'bold',
+          fontSize: '19px',
+          color: '#ffe6ad',
+          stroke: '#341807',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerup', run)
+      this.menu.add(label)
+    }
+    const name = world.episodes[this.choice].name
+    const completed = this.progress.isCompleted(name)
+    const locked = !this.canStartEpisode(this.choice)
+    line(168, this.completed ? 'Episode Complete' : this.over ? 'Game Over' : 'New Game', 32)
+    line(234, '◀   Episode ' + (this.choice + 1) + '   ▶', 22)
+    line(266, episodeTitle(world.episodes[this.choice]), 18, completed ? '#ffe6ad' : locked ? '#a99b86' : '#9ee37d')
+    if (locked) line(294, 'Complete the previous episode first', 14, '#cdb58d')
+    line(326, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
+    row(376, touchEnabled ? 'Save Game' : 'S   ·   Save Game', () => this.openDialog('save'))
+    row(404, touchEnabled ? 'Load Game' : 'L   ·   Load Game', () => this.openDialog('load'))
+    line(450, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
+    if (!this.over && !startInMenu)
+      line(480, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
   }
 
   private showHud() {
@@ -333,6 +699,7 @@ class Game extends Phaser.Scene {
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) this.sound.play(sound)
       this.inv.score += item.score + (this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0)
+      this.inv.itemsCollected++
       this.picked.add(item)
       this.pickups.delete(item)
       sprite.destroy()
@@ -431,6 +798,7 @@ class Game extends Phaser.Scene {
         this.arrows.get(arrow)?.destroy()
         this.arrows.delete(arrow)
         this.picked.add(arrow)
+        this.inv.itemsCollected++
       }
     }
     this.collect()
@@ -449,6 +817,7 @@ class Game extends Phaser.Scene {
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completed = true
+      this.progress.complete(this.episode.name)
       this.stats.complete()
       this.choice = (index + 1) % 26
       this.music.interrupt(index === 25 ? 'bonus' : 'shop')
@@ -471,7 +840,7 @@ class Game extends Phaser.Scene {
       this.shop.update(delta)
       return
     }
-    if (this.menu.visible) return
+    if (this.menu.visible || this.dialogMode) return
     if (!this.over && !document.hidden && document.hasFocus()) {
       const k = this.keys
       const input =

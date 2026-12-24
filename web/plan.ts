@@ -111,6 +111,17 @@ export class ResourcePlan {
     return ids
   }
 
+  addBelt(slots: { name: string; item?: boolean }[]) {
+    const ids = new Set<string>()
+    for (const slot of slots) {
+      if (!slot.name) continue
+      ids.add(slot.name + 'Icon')
+      if (slot.name === 'Ring5') this.addWeapon(ids, 'bt_stardance')
+      if (!slot.item && this.world.arsenal[slot.name]) this.addWeapon(ids, slot.name)
+    }
+    return ids
+  }
+
   nearby(id: number) {
     const groups: Set<string>[] = []
     for (const n of [id - 1, id + 1, id - 80, id + 80]) {

@@ -21,6 +21,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Enemy behaviour and special bosses | [monsters.ts](../web/monsters.ts) |
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
 | Inventory, prices and character changes | [shop.ts](../web/shop.ts) |
+| Save slots and completed episodes | [saves.ts](../web/saves.ts) |
 | Loading overlay, keyboard guide, fullscreen and touch | [screen.ts](../web/screen.ts), [touch.ts](../web/touch.ts), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
 
