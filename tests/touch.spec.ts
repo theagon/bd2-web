@@ -32,6 +32,76 @@ test('phone controls stay outside the playfield in either orientation', async ({
   }
 })
 
+test('phone viewport stays at 1x and resists pinch, double-tap and pan', async ({ page }) => {
+  await page.goto(url + '?episode=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  const viewport = page.locator('meta[name="viewport"]')
+  await expect(viewport).toHaveAttribute('content', /maximum-scale=1/)
+  await expect(viewport).toHaveAttribute('content', /user-scalable=no/)
+  expect(
+    await page.evaluate(() => ({
+      html: getComputedStyle(document.documentElement).touchAction,
+      body: getComputedStyle(document.body).touchAction,
+      canvas: getComputedStyle(document.querySelector('canvas')!).touchAction,
+      pad: getComputedStyle(document.getElementById('pad')!).touchAction,
+    })),
+  ).toEqual({ html: 'none', body: 'none', canvas: 'none', pad: 'none' })
+  const blocked = await page.evaluate(() =>
+    ['gesturestart', 'gesturechange', 'gestureend', 'dblclick'].map((type) =>
+      document.dispatchEvent(new Event(type, { cancelable: true })),
+    ),
+  )
+  expect(blocked).toEqual([false, false, false, false])
+  expect(
+    await page.evaluate(() => {
+      const touches = [1, 2].map(
+        (identifier) => new Touch({ identifier, target: document.body, clientX: 100 * identifier, clientY: 100 }),
+      )
+      const event = new TouchEvent('touchmove', {
+        touches,
+        changedTouches: touches,
+        cancelable: true,
+        bubbles: true,
+      })
+      document.body.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+  ).toBe(true)
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.synthesizePinchGesture', {
+    x: 422,
+    y: 195,
+    scaleFactor: 2,
+    relativeSpeed: 800,
+    gestureSourceType: 'touch',
+  })
+  const attack = (await page.locator('#attack').boundingBox())!
+  for (let i = 0; i < 2; i++) {
+    await page.touchscreen.tap(attack.x + attack.width / 2, attack.y + attack.height / 2)
+    await page.waitForTimeout(60)
+  }
+  expect(
+    await page.evaluate(() => ({
+      scale: visualViewport!.scale,
+      left: visualViewport!.offsetLeft,
+      top: visualViewport!.offsetTop,
+      scrollX,
+      scrollY,
+    })),
+  ).toEqual({ scale: 1, left: 0, top: 0, scrollX: 0, scrollY: 0 })
+})
+
+test('gesture guards keep ordinary button taps working', async ({ page }) => {
+  await page.goto(url + '?episode=1')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  const button = page.locator('#fullscreen')
+  await button.tap()
+  await expect(button).toHaveAttribute('aria-label', 'Exit full screen')
+  await button.tap()
+  await expect(button).toHaveAttribute('aria-label', 'Full screen')
+})
+
 test('two fingers, independent release, room transition, cancel and menu', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

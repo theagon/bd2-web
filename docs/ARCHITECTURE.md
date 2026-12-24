@@ -30,6 +30,10 @@ A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 
 
 [The lift tests](../tests/lift.spec.ts) cover both riding back down and jumping off near the top. [Core tests](../tests/core.spec.ts) cover movement and collision rules. [Reference tests](../tests/reference.spec.ts) exercise enemy behaviour using game data. Full episode playthroughs still need human verification.
 
+## Touch viewport
+
+In touch mode the root and game shell are pinned to the visual viewport with `touch-action: none` and `user-scalable=no`. [touch.ts](../web/touch.ts) also cancels iOS Safari pinch gesture events, multi-touch moves and double-tap zooms, so accidental two-thumb gestures cannot leave the playfield zoomed or panned to one side. [Touch tests](../tests/touch.spec.ts) cover the viewport lock and layout in both orientations.
+
 ## Fidelity notes
 
 The data reference is the English Deluxe 1.32 release. The 1.40 sources inform selected behaviour checks. Map order follows Levels.txt. Episode menus and labels display the localized `Episode_<path>` names from `str_eng.txt` while the level paths remain internal identifiers. The importer skips New6_Winter/Level_015 because it lacks a second coordinate. In Last1, missing gate definitions fall back to the episode's Openwodgate pair.
