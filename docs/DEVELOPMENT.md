@@ -11,7 +11,7 @@ docker compose up -d --build --wait dev
 docker compose logs -f dev
 ```
 
-Open [the starting room](http://127.0.0.1:5182/) or [episode 2 as Thorvald](http://127.0.0.1:5182/?episode=2&hero=2). Press Ctrl+C to leave the logs. The container keeps running. Compose activates the dev profile when you name the service explicitly.
+Open [the New Game menu](http://127.0.0.1:5182/), [the starting room](http://127.0.0.1:5182/?episode=1) or [episode 2 as Thorvald](http://127.0.0.1:5182/?episode=2&hero=2). Press Ctrl+C to leave the logs. The container keeps running. Compose activates the dev profile when you name the service explicitly.
 
 | Change | What to expect |
 | --- | --- |

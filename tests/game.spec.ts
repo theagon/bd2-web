@@ -7,6 +7,20 @@ test.beforeAll(async ({ request }) => {
   level = await (await request.get(url + 'game/episode0.json')).json()
 })
 
+test('first visit opens the New Game menu before entering an episode', async ({ page }) => {
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?]episode=2&hero=2/)
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await expect(canvas).not.toHaveAttribute('data-menu', 'new')
+})
+
 test('Forest2 spawn, jump and landing', () => {
   const h = new Hero(level)
   h.tick(0, false)
@@ -33,7 +47,7 @@ test('framing, pickup, combat and episode menu', async ({ page }, info) => {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(page.locator('#room-name')).toHaveText('Moon walk')
@@ -121,7 +135,7 @@ test('support opens the official tavern without loading its media in the game', 
   page.on('request', request => {
     if (/\/support\/|tavern|\.mp4/i.test(request.url())) media.push(request.url())
   })
-  await page.goto(url + '?beer=1&mode=video')
+  await page.goto(url + '?episode=1&beer=1&mode=video')
   await expect(page.locator('canvas')).toHaveAttribute('data-episode', 'Forest2')
   const link = page.locator('.guide .support')
   await expect(link).toBeVisible()

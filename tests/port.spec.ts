@@ -99,7 +99,7 @@ test('shop portal pauses the episode music, changes hero and resumes playback', 
     ep.player = [portal.x + 32, portal.y + 62]
     await route.fulfill({ response, json: ep })
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '805')
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven.ogg/)
@@ -200,7 +200,7 @@ test('all weapon definitions execute their movement and expiry', () => {
 
 test('all twenty tracker renders decode in Chromium with stereo signal', async ({ page }) => {
   test.setTimeout(120000)
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const names = [
     'bonus',
     'bonus2',
