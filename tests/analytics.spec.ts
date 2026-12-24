@@ -16,30 +16,35 @@ async function game(page: Page, mode: 'death' | 'finish' | 'shop') {
     events.push({ name, data })
   })
   await page.route('**/*', async (route) => {
-    const url = new URL(route.request().url())
-    if (url.origin !== origin) return route.abort()
-    if (url.pathname === '/script.js') {
-      return route.fulfill({ contentType: 'application/javascript', body: 'window.umami={track:window.recordEvent}' })
+    try {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return await route.abort()
+      if (url.pathname === '/script.js') {
+        return await route.fulfill({ contentType: 'application/javascript', body: 'window.umami={track:window.recordEvent}' })
+      }
+      if (url.pathname === '/api/send') throw Error('Unexpected analytics request')
+      const response = await page.request.get(local + url.pathname.slice(1))
+      if (url.pathname === '/game/world.json' && mode === 'shop') {
+        const world: World = await response.json()
+        for (const product of world.goods) product.price = 100
+        return await route.fulfill({ response, json: world })
+      }
+      if (url.pathname !== '/game/episode0.json') return await route.fulfill({ response })
+      const ep: Episode = await response.json()
+      const room = ep.rooms[ep.start]
+      room.enemies = []
+      room.clear = mode === 'finish' ? 1 : 0
+      room.hazards = mode === 'death' ? { [22 * 50 + 24]: 2000 } : {}
+      if (mode === 'shop') {
+        const coin = room.items.find(i => i.name.endsWith('Coin'))!
+        room.items = [{ ...coin, x: 395, y: 380, score: 100 }]
+        ep.portals = [{ room: ep.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 }]
+      }
+      return await route.fulfill({ response, json: ep })
+    } catch (error) {
+      if (page.isClosed() || String(error).includes('Target page, context or browser has been closed')) return
+      throw error
     }
-    if (url.pathname === '/api/send') throw Error('Unexpected analytics request')
-    const response = await page.request.get(local + url.pathname.slice(1))
-    if (url.pathname === '/game/world.json' && mode === 'shop') {
-      const world: World = await response.json()
-      for (const product of world.goods) product.price = 100
-      return route.fulfill({ response, json: world })
-    }
-    if (url.pathname !== '/game/episode0.json') return route.fulfill({ response })
-    const ep: Episode = await response.json()
-    const room = ep.rooms[ep.start]
-    room.enemies = []
-    room.clear = mode === 'finish' ? 1 : 0
-    room.hazards = mode === 'death' ? { [22 * 50 + 24]: 2000 } : {}
-    if (mode === 'shop') {
-      const coin = room.items.find(i => i.name.endsWith('Coin'))!
-      room.items = [{ ...coin, x: 395, y: 380, score: 100 }]
-      ep.portals = [{ room: ep.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 }]
-    }
-    return route.fulfill({ response, json: ep })
   })
   await page.goto(origin + (mode === 'finish' ? '/?episode=1&hero=2' : '/?episode=1'))
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
@@ -66,7 +71,7 @@ test('completion and starting dwarf are recorded once, menu previews are ignored
   expect(recorded('episode-complete')[0].seconds).toBeGreaterThan(0)
 })
 
-test('only paid products and completed shop swaps count', async ({ page }) => {
+test('only paid products count at the shop', async ({ page }) => {
   const recorded = await game(page, 'shop')
   await page.keyboard.down('ArrowDown')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
@@ -80,9 +85,11 @@ test('only paid products and completed shop swaps count', async ({ page }) => {
   await page.keyboard.press('Enter') // insufficient points
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
-  await page.keyboard.press('Enter')
-  await expect.poll(() => recorded('dwarf-select').map(e => e.source)).toEqual(['default', 'shop'])
-  expect(recorded('dwarf-select')[1].dwarf).toBe('Thorvald')
+  await page.keyboard.press('Enter') // slot machine, not a hero swap
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  expect(recorded('dwarf-select').map(e => e.source)).toEqual(['default'])
   expect(recorded('shop-purchase')).toEqual([
     { item: expect.any(String), price: 100, episode: 'Forest2', dwarf: 'Fafnir' },
   ])

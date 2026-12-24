@@ -236,6 +236,10 @@ for source in ('Shop/board.bmp','Shop/Shelf.bmp'):
     bitmap(source).save(OUT/(Path(source).stem+'.png'))
 for name in ('Shop1','Shop2','boss_hp','boss_hpmax'):
     (OUT/(name+'.jpg')).write_bytes(resolve('Pics/'+name+'.jpg').read_bytes())
+(OUT/'slot.jpg').write_bytes(resolve('Pics/Slot.jpg').read_bytes())
+bitmap('Shop/SlotMachine/chain.bmp').save(OUT / 'chain.png')
+for i in range(1, 7):
+    bitmap(f'Shop/SlotMachine/pic0{i}.bmp').save(OUT / f'pic0{i}.png')
 samples = {}
 for group in ('Weapon','Shop','Creatures','Level'):
     for name,file in re.findall(r'\*SOUND\s+(\w+)\s*\{\s*\*FILE\s+([^\s]+)',resolve('Sound/'+group+'.ini').read_text('cp1251')):
@@ -276,7 +280,7 @@ for sound in ('GoldenCoins','BlueGem','GreenGem','PurpleGem','RedGem','WhiteGem'
     filename = sound + '.ogg'
     (OUT / filename).write_bytes(resolve('Sound/Items/' + filename).read_bytes())
 
-for path in ('Pics/title1.jpg','Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf'):
+for path in ('Pics/title1.jpg','Pics/menu1.jpg','Sound/Level/Teleport.ogg','Fonts/zepplin.ttf','Fonts/tahoma.ttf'):
     (OUT / Path(path).name).write_bytes(resolve(path).read_bytes())
 
 # Per-file versions keep unchanged art reusable across deployments.

@@ -101,6 +101,17 @@ export class ResourcePlan {
       'Dwarf2Shop',
       'bt_chargeIcon',
       'bt_axeIcon',
+      'ArrowUp',
+      'ArrowLeft',
+      'slot',
+      'chain',
+      'digits',
+      'pic01',
+      'pic02',
+      'pic03',
+      'pic04',
+      'pic05',
+      'pic06',
     ])
     for (const actor of ['Dwarf1', 'Dwarf2']) this.addActor(ids, actor)
     for (const p of this.world.goods) {

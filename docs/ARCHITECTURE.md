@@ -9,7 +9,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 1. [main.ts](../web/main.ts) reads `episode` (1–26) and `hero` (1 for Fafnir, 2 for Thorvald). Without an `episode` parameter the first visit opens the New Game menu. Phaser loads `game/world.json` and the selected episode. JSON file numbers start at zero.
 2. [plan.ts](../web/plan.ts) builds the list of resources for the current room. [resources.ts](../web/resources.ts) loads missing textures and sounds. A room transition waits for its required resources.
 3. After 350 ms the loader can prefetch neighbours, portal destinations and the shop. The browser's data saver preference disables prefetch. Required assets take priority after the current batch finishes.
-4. [music.ts](../web/music.ts) starts the episode playlist after user interaction. Entering the shop pauses it and plays the shop theme.
+4. [music.ts](../web/music.ts) starts the episode playlist after user interaction. Entering the shop pauses it and plays the shop theme; the shop slot machine plays Forest and restores the shop theme on exit.
 
 ## Where to start editing
 
@@ -20,7 +20,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Map types, room drawing and lifts | [world.ts](../web/world.ts) |
 | Enemy behaviour and special bosses | [monsters.ts](../web/monsters.ts) |
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
-| Inventory, prices and character changes | [shop.ts](../web/shop.ts) |
+| Inventory, prices, shop and slot machine | [shop.ts](../web/shop.ts), [machine.ts](../web/machine.ts) |
 | Save slots and completed episodes | [saves.ts](../web/saves.ts) |
 | Loading overlay, keyboard guide, fullscreen and touch | [screen.ts](../web/screen.ts), [touch.ts](../web/touch.ts), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
@@ -35,7 +35,7 @@ A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 
 
 The data reference is the English Deluxe 1.32 release. The 1.40 sources inform selected behaviour checks. Map order follows Levels.txt. Episode menus and labels display the localized `Episode_<path>` names from `str_eng.txt` while the level paths remain internal identifiers. The importer skips New6_Winter/Level_015 because it lacks a second coordinate. In Last1, missing gate definitions fall back to the episode's Openwodgate pair.
 
-The game imports 39 weapon definitions including enemy shots and secondary effects. Each dwarf has a separate belt. Shops draw six offers from 21 products. Six special bosses have custom behaviour. The boss health bar combines the health of enemies flagged as bosses. Clearing the final room starts a 600-tick countdown. The save/load dialog uses the original parchment, Zepplin font and animated ArrowRight cursor. The Deluxe item animations `items/unknown.anm` (`DiamondPurple`) and `items/gempurple.anm` use black `COLORKEY 0` instead of the default magenta key. Runtime resource loading keys those sheets after RGB565 conversion so the v1 pack renders transparent backgrounds, while `tools/export.py` emits transparent pixels for regenerated packs.
+The game imports 39 weapon definitions including enemy shots and secondary effects. Each dwarf has a separate belt. Shops draw six offers from 21 products. Six special bosses have custom behaviour. The boss health bar combines the health of enemies flagged as bosses. Clearing the final room starts a 600-tick countdown. The save/load dialog uses the original parchment, Zepplin font and animated ArrowRight cursor. The shop uses the original Zepplin text layout and ArrowUp cursor; spot 0 opens the slot machine with its original background, chain, reels, Tahoma menu, betting limits and payouts. Pressing `C` or clicking the dwarf swaps the active hero without changing the shop layout; the shop hint shows `Change hero: C / click or tap dwarf`. The Deluxe item animations `items/unknown.anm` (`DiamondPurple`) and `items/gempurple.anm` use black `COLORKEY 0` instead of the default magenta key. Runtime resource loading keys those sheets after RGB565 conversion so the v1 pack renders transparent backgrounds, while `tools/export.py` emits transparent pixels for regenerated packs.
 
 The music player follows the episode playlists and durations in music_list.ini, looping each theme until its 100-tick fade. The rendered tracks differ from the original BASS 2.1 mixer and surround output. See [asset conversion](ASSETS.md).
 
