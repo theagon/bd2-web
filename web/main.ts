@@ -13,7 +13,21 @@ import { hitBlock, reveal } from './blocks'
 import { updateRoomItems } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
 import { episodeTitle } from './titles'
-import { Progress, SAVE_SLOTS, SaveData, itemId, readSave, slotLabel, writeSave } from './saves'
+import {
+  BeltSlotData,
+  CarryData,
+  Progress,
+  SAVE_SLOTS,
+  SaveData,
+  clearCarry,
+  itemId,
+  readCarry,
+  readSave,
+  slotLabel,
+  takeCarry,
+  writeCarry,
+  writeSave,
+} from './saves'
 
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
@@ -21,6 +35,15 @@ const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
 const startInMenu = !params.has('episode')
 const heroNumber: 1 | 2 = character === 'Dwarf2' ? 2 : 1
 const PENDING_LOAD = 'bd2.pending-load'
+
+function validBeltSlots(world: World, belt: BeltSlotData[]) {
+  const goods = new Set(world.goods.map((product) => product.name))
+  return belt.map((slot) =>
+    slot.name && (slot.item ? goods.has(slot.name) : !!world.arsenal[slot.name])
+      ? slot
+      : { name: '', level: 0, ammo: 0, item: false },
+  )
+}
 
 function episodeUrl(episode: number, hero: number) {
   const next = new URLSearchParams()
@@ -125,21 +148,31 @@ class Game extends Phaser.Scene {
     }
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
+    const pending = readCarry()
+    const carry = pending && pending.to === index && pending.hero === heroNumber ? pending : null
+    const initial = plan.initial(character)
+    if (carry) {
+      for (const id of plan.addBelt(validBeltSlots(world, carry.belt))) initial.add(id)
+    }
     void loadFonts(world).then(() =>
       queueMicrotask(() =>
-        this.assets.require(plan.initial(character), 'Loading ' + episodeTitle(this.episode), () =>
-          this.startGame(world),
+        this.assets.require(initial, 'Loading ' + episodeTitle(this.episode), () =>
+          this.startGame(world, carry),
         ),
       ),
     )
   }
 
-  private startGame(world: World) {
+  private startGame(world: World, carry: CarryData | null) {
     const e = this.episode
     this.progress = new Progress()
     this.hero = new Hero(e)
-    this.inv = new Inventory(character === 'Dwarf1' ? 1 : 2, world.goods)
+    this.inv = new Inventory(heroNumber, world.goods)
     this.game.canvas.dataset.hero = this.inv.name
+    if (carry) {
+      const applied = takeCarry(index, heroNumber)
+      if (applied) this.applyCarry(applied)
+    }
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     this.music = new Music(e.playlist)
     const candidates = Object.values(e.rooms).flatMap((room) =>
@@ -401,21 +434,52 @@ class Game extends Phaser.Scene {
       moneyWon: inv.moneyWon,
       items: inv.itemsCollected,
       secretItems: inv.secretGemsCollected,
-      belt: inv.belt.slots.map((slot) => ({
-        name: slot?.name ?? '',
-        level: slot ? 1 : 0,
-        ammo: slot ? Math.trunc(slot.remaining) : 0,
-        item: !!slot?.item,
-      })),
+      belt: this.beltData(),
       visited,
       keysLeft,
       taken,
     }
   }
 
+  private beltData(): BeltSlotData[] {
+    return this.inv.belt.slots.map((slot) => ({
+      name: slot?.name ?? '',
+      level: slot ? 1 : 0,
+      ammo: slot ? Math.trunc(slot.remaining) : 0,
+      item: !!slot?.item,
+    }))
+  }
+
+  private restoreBelt(belt: BeltSlotData[]) {
+    const world: World = this.cache.json.get('world')
+    const inv = this.inv
+    const slots = Array<{ name: string; remaining: number; item: boolean; ready: number } | undefined>(
+      6,
+    ).fill(undefined)
+    validBeltSlots(world, belt).forEach((slot, i) => {
+      if (i >= slots.length || !slot.name) return
+      slots[i] = {
+        name: slot.name,
+        item: slot.item,
+        remaining: Math.max(0, Math.trunc(slot.ammo)),
+        ready: 0,
+      }
+    })
+    if (!slots[0]) {
+      const name = inv.dwarf === 1 ? 'bt_charge' : 'bt_axe'
+      slots[0] = { name, item: false, remaining: 500, ready: 0 }
+    }
+    inv.belt.slots = slots
+    inv.belt.current = 0
+  }
+
+  private applyCarry(carry: CarryData) {
+    this.restoreBelt(carry.belt)
+    for (const name of carry.owned) this.inv.owned.add(name)
+  }
+
   private applySave(save: SaveData) {
     const episode = this.episode
-    const world: World = this.cache.json.get('world')
     const savedRoom = save.levelX + save.levelY * 80
     const room = episode.rooms[savedRoom] ? savedRoom : episode.start
     const x = episode.rooms[savedRoom] ? save.heroX : episode.player[0]
@@ -443,28 +507,7 @@ class Game extends Phaser.Scene {
     if (save.compass) inv.owned.add('ItemCompass')
     if (save.pendant) inv.owned.add('ItemPendant')
     if (save.map) inv.owned.add('ItemMap')
-
-    const goods = new Set(world.goods.map((product) => product.name))
-    const slots = Array<{ name: string; remaining: number; item: boolean; ready: number } | undefined>(
-      6,
-    ).fill(undefined)
-    save.belt.forEach((slot, i) => {
-      if (i >= slots.length || !slot.name) return
-      const known = slot.item ? goods.has(slot.name) : !!world.arsenal[slot.name]
-      if (!known) return
-      slots[i] = {
-        name: slot.name,
-        item: slot.item,
-        remaining: Math.max(0, Math.trunc(slot.ammo)),
-        ready: 0,
-      }
-    })
-    if (!slots[0]) {
-      const name = inv.dwarf === 1 ? 'bt_charge' : 'bt_axe'
-      slots[0] = { name, item: false, remaining: 500, ready: 0 }
-    }
-    inv.belt.slots = slots
-    inv.belt.current = 0
+    this.restoreBelt(save.belt)
     inv.hp = save.hp
 
     this.found = save.keys
@@ -510,7 +553,7 @@ class Game extends Phaser.Scene {
     }
     const ids = new Set([
       ...this.assets.plan.room(room),
-      ...this.assets.plan.addBelt(slots.filter((slot) => !!slot)),
+      ...this.assets.plan.addBelt(inv.belt.slots.filter((slot) => !!slot)),
     ])
     this.assets.require(ids, 'Loading save', show)
   }
@@ -910,6 +953,17 @@ class Game extends Phaser.Scene {
       this.completed = true
       this.progress.complete(this.episode.name)
       this.stats.complete()
+      if (index + 1 < 26) {
+        writeCarry({
+          from: index,
+          to: index + 1,
+          hero: this.inv.dwarf === 2 ? 2 : 1,
+          belt: this.beltData(),
+          owned: [...this.inv.owned],
+        })
+      } else {
+        clearCarry()
+      }
       this.choice = (index + 1) % 26
       this.music.interrupt(index === 25 ? 'bonus' : 'shop')
     }
