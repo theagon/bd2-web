@@ -72,6 +72,40 @@ test('shop swaps heroes with C or by clicking the dwarf without changing the lay
   expect(errors).toEqual([])
 })
 
+test('swapping heroes in one shop visit does not reroll the shelves', async ({ page }) => {
+  test.setTimeout(30000)
+  await routeShop(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.keyboard.down('ArrowDown')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.keyboard.up('ArrowDown')
+  await page.waitForTimeout(2300)
+  const shelves = () =>
+    canvas.evaluate((element) => {
+      const ctx = (element as HTMLCanvasElement).getContext('2d')!
+      const data = ctx.getImageData(60, 90, 640, 145).data
+      let hash = 0
+      for (let i = 0; i < data.length; i += 4)
+        hash = (Math.imul(hash, 31) + data[i] + data[i + 1] * 3 + data[i + 2] * 7) >>> 0
+      return hash
+    })
+  const first = await shelves()
+  await page.keyboard.press('c')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
+  await page.waitForTimeout(100)
+  const second = await shelves()
+  await page.keyboard.press('c')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+  await page.waitForTimeout(100)
+  expect(await shelves()).toBe(first)
+  await page.keyboard.press('c')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
+  await page.waitForTimeout(100)
+  expect(await shelves()).toBe(second)
+})
+
 test('shop slot machine enters from spot 0, spins Forest music and saves its counters', async ({
   page,
 }, info) => {
