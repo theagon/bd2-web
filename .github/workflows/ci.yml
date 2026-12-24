@@ -41,14 +41,14 @@ jobs:
       - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         id: assets
         with:
-          path: .local-dist/ci-game
-          key: game-v1-${{ hashFiles('assets/ci.sha256') }}
-      - name: Verify SHA-256 and fetch missing game files
+          path: .local-dist/ci-packs
+          key: release-pack-${{ hashFiles('assets/RELEASE', 'assets/SHA256SUMS', 'assets/ci.sha256') }}
+      - name: Fetch pinned GitHub release and verify archive and game files
         run: python3 tools/ci_assets.py
       - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         if: steps.assets.outputs.cache-hit != 'true' && github.event_name == 'push'
         with:
-          path: .local-dist/ci-game
+          path: .local-dist/ci-packs
           key: ${{ steps.assets.outputs.cache-primary-key }}
       - name: Run the complete Chromium suite against local Nginx
         run: docker compose -f compose.yaml -f compose.ci.yaml run --build --name bd2-playwright tests

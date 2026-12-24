@@ -21,9 +21,9 @@ The build compiles TypeScript and creates a production client. The tests exercis
 
 ## Run the full suite
 
-With the local pack, run `docker compose run --rm --build tests`. The [CI workflow](.github/workflows/ci.yml) runs on pushes to main and manual dispatch. It verifies all published game files against SHA-256, including cache hits. Only missing or corrupt files are fetched from the official site. Tests run against Nginx on the runner. No deployment credentials are required.
+With the local pack, run `docker compose run --rm --build tests`. The [CI workflow](.github/workflows/ci.yml) runs on pushes to main and manual dispatch. It downloads the pinned archive from GitHub Releases and caches it. Each run verifies the archive and all game files against SHA-256. Tests run against Nginx on the runner. No deployment credentials are required.
 
-To reproduce that setup from the project root without a pack, use Python 3.11+ and Docker. The initial fetch uses about 120 MiB. Keep the local cache for later runs.
+To reproduce that setup from the project root without a pack, use Python 3.11+, curl and Docker. The initial fetch uses about 100 MiB. Keep the local cache for later runs.
 
 ```sh
 python tools/ci_assets.py

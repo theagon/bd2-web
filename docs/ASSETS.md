@@ -18,14 +18,14 @@ The pack includes the 26 episode maps, the world manifest, sprites, interface im
 
 ## Run without an archive
 
-With Docker Compose and Python 3.11 or newer, run the following from the repository root.
+With Docker Compose, curl and Python 3.11 or newer, run the following from the repository root.
 
 ```sh
 python tools/ci_assets.py
 docker compose -f compose.yaml -f compose.ci.yaml up -d --build --wait game
 ```
 
-Open [localhost:8082](http://127.0.0.1:8082/). The first command verifies each file against the SHA-256 manifest and downloads missing files from the official site. The second mounts the verified cache read-only into the game container. Keep the cache in place while playing. This mode supports the Nginx game and tests. The Vite development service needs the pack.
+Open [localhost:8082](http://127.0.0.1:8082/). The first command checks for a matching pack in `assets/` and `.local-dist/ci-packs/`. If necessary, it downloads the archive from the GitHub release pinned in [assets/RELEASE](../assets/RELEASE). It verifies the archive SHA-256 and every game file, including on cache hits. The second command mounts the verified files from `.local-dist/ci-game/` read-only into Nginx. Keep this directory in place while playing. Vite development still requires the pack in `assets/`.
 
 ## Maintainer workflow
 
@@ -43,6 +43,6 @@ docker build -f tools/assets.Dockerfile --output type=local,dest=.local-dist/new
 
 Inspect the archive and copy it and SHA256SUMS into `assets/`, then run the test suite. Commit the checksum with the code. Keep conversion layers and caches private. The optional `BD2_ASSET_BASE_URL` supplies an HTTPS directory for a missing archive. It is unset by default.
 
-The packer also writes `ci.sha256`, the per-file manifest used by [GitHub Actions](../.github/workflows/ci.yml). Update [the CI manifest](../assets/ci.sha256) only when the corresponding files are available at the official site. Keep this manifest separate from the archive checksum. A new manifest starts a fresh cache. If a deployed file changes unexpectedly, investigate before updating its hash.
+The packer also writes `ci.sha256`, the per-file manifest used by [GitHub Actions](../.github/workflows/ci.yml). Test a candidate locally with its pack in `assets/`. For a release, update `assets/RELEASE`, `assets/SHA256SUMS` and `assets/ci.sha256` together. The tag must point to a published GitHub release containing the exact archive before CI runs on a clean runner. A draft is private. Each change to these pins starts a fresh cache. CI never reads assets from the running game.
 
 To build a complete ZIP from the current commit with Git and Python 3.11+, run `python tools/bundle.py`. The output is `.local-dist/bd2-web.zip`. Only files in HEAD and the verified pack are included.

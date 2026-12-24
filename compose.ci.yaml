@@ -1,4 +1,4 @@
-# Use verified public resources without downloading the distribution archive.
+# Serve only the verified files staged by tools/ci_assets.py.
 services:
   game:
     build:
