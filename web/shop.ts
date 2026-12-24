@@ -339,6 +339,10 @@ export class Shop {
     })
     shadowText(ctx, this.strings.ShopGame || 'Slot machine', SPOT_X[0], SPOT_Y[0], 20, LABEL_COLOR)
     shadowText(ctx, this.strings.ShopExit || 'Leave shop', SPOT_X[7], SPOT_Y[7], 20, LABEL_COLOR)
+    const hint = 'Change hero: C / click or tap dwarf'
+    ctx.font = '20px "Zepplin"'
+    const hintX = Math.trunc((800 - ctx.measureText(hint).width) / 2)
+    shadowText(ctx, hint, hintX, SPOT_Y[0], 20, LABEL_COLOR)
     texture.refresh()
     layer.add(a.image(0, 0, key).setOrigin(0))
     const hit = (i: number, x: number, y: number, w: number, h: number) => {
