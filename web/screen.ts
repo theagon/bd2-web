@@ -1,3 +1,19 @@
+/// <reference types="vite/client" />
+
+// Pin the link to the code in this build, even if main has advanced.
+const revision = import.meta.env.VITE_REVISION
+if (revision && /^[a-f0-9]{40}$/.test(revision)) {
+  const link = document.createElement('a')
+  link.className = 'revision'
+  link.href = 'https://github.com/theagon/bd2-web/commit/' + revision
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.title = 'View this build on GitHub'
+  link.textContent = 'Build ' + revision.slice(0, 7)
+  document.querySelector('.credit')!.after(link)
+  document.querySelector('#pad .support')!.after(link.cloneNode(true))
+}
+
 const overlay = document.getElementById('loading')!
 const status = document.getElementById('status')!
 const fill = document.getElementById('fill')!

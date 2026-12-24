@@ -4,6 +4,7 @@ services:
       context: .
       args: &asset-args
         BD2_ASSET_BASE_URL: ${BD2_ASSET_BASE_URL:-}
+        BD2_REVISION: ${BD2_REVISION:-}
     ports:
       - "127.0.0.1:${BD2_PORT:-8082}:8080"
     restart: unless-stopped

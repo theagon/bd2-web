@@ -244,6 +244,14 @@ html.touch #fullscreen {
   font-size: 15px;
 }
 #pad .support { display: none }
+#pad .revision { display: none }
+html:not(:fullscreen) #pad.selecting .revision {
+  display: block;
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+  right: var(--rail);
+  transform: translateX(50%);
+}
 #pad.selecting .support {
   position: absolute;
   display: flex;

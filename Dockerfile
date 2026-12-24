@@ -29,7 +29,8 @@ CMD ["npm","run","dev","--","--host","0.0.0.0","--strictPort"]
 FROM dependencies AS build
 COPY tsconfig.json .
 COPY web/ web/
-RUN npm run build
+ARG BD2_REVISION=""
+RUN VITE_REVISION="$BD2_REVISION" npm run build
 
 FROM build AS checks
 COPY playwright.config.ts .
