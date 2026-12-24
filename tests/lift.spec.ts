@@ -41,7 +41,7 @@ test('Fafnir can jump off near the top and stay in the upper room', async ({ pag
   // The lift has gone back down, the hero should be on the central ledge.
   await page.waitForTimeout(1650)
   await expect(game).toHaveAttribute('data-room', '884', { timeout: 200 })
-  await expect(page.locator('#room-name')).toHaveText('Forest2')
+  await expect(page.locator('#room-name')).toHaveText('Moon walk')
   await expect(page.locator('#room-id')).toHaveText('884')
   const panel = (await page.locator('#location').boundingBox())!
   const frame = (await game.boundingBox())!

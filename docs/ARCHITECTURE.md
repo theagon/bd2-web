@@ -32,7 +32,7 @@ A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 
 
 ## Fidelity notes
 
-The data reference is the English Deluxe 1.32 release. The 1.40 sources inform selected behaviour checks. Map order follows Levels.txt. The importer skips New6_Winter/Level_015 because it lacks a second coordinate. In Last1, missing gate definitions fall back to the episode's Openwodgate pair.
+The data reference is the English Deluxe 1.32 release. The 1.40 sources inform selected behaviour checks. Map order follows Levels.txt. Episode menus and labels display the localized `Episode_<path>` names from `str_eng.txt` while the level paths remain internal identifiers. The importer skips New6_Winter/Level_015 because it lacks a second coordinate. In Last1, missing gate definitions fall back to the episode's Openwodgate pair.
 
 The game imports 39 weapon definitions including enemy shots and secondary effects. Each dwarf has a separate belt. Shops draw six offers from 21 products. Six special bosses have custom behaviour. The boss health bar combines the health of enemies flagged as bosses. Clearing the final room starts a 600-tick countdown.
 

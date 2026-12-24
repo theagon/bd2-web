@@ -21,6 +21,7 @@ export type Room = {
 }
 export type Episode = Level & {
   name: string
+  title?: string
   playlist: import('./music').Track[]
   hp: Record<string, number>
   rooms: Record<number, Room>
@@ -49,7 +50,7 @@ export type Weapon = {
 }
 export type World = {
   assets: Record<string, [string, number]>
-  episodes: { name: string; count: number }[]
+  episodes: { name: string; title?: string; count: number }[]
   clips: Record<string, Clip>
   goods: import('./shop').Product[]
   samples: Record<string, string>

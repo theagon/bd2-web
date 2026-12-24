@@ -36,6 +36,7 @@ test('framing, pickup, combat and episode menu', async ({ page }, info) => {
   await page.goto(url)
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
+  await expect(page.locator('#room-name')).toHaveText('Moon walk')
   const score = () =>
     canvas.evaluate((canvas) => {
       const ctx = (canvas as HTMLCanvasElement).getContext('2d')!

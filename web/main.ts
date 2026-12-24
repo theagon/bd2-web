@@ -10,6 +10,7 @@ import { Music } from './music'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
 import { Episode, Item, Lift, World, paint } from './world'
+import { episodeTitle } from './titles'
 
 const params = new URLSearchParams(location.search)
 const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 1, 26) - 1
@@ -65,7 +66,7 @@ class Game extends Phaser.Scene {
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
     queueMicrotask(() =>
-      this.assets.require(plan.initial(character), 'Loading ' + this.episode.name, () =>
+      this.assets.require(plan.initial(character), 'Loading ' + episodeTitle(this.episode), () =>
         this.startGame(world),
       ),
     )
@@ -221,7 +222,7 @@ class Game extends Phaser.Scene {
       )
     line(170, this.completed ? 'Episode Complete' : this.over ? 'Game Over' : 'New Game', 32)
     line(244, '◀   Episode ' + (this.choice + 1) + '   ▶', 22)
-    line(278, world.episodes[this.choice].name, 18)
+    line(278, episodeTitle(world.episodes[this.choice]), 18)
     line(350, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
     line(436, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
     if (!this.over) line(473, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
@@ -297,7 +298,7 @@ class Game extends Phaser.Scene {
     this.combat.enter(room.enemies, this.objects)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
-    document.getElementById('room-name')!.textContent = this.episode.name
+    document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
     document.getElementById('room-id')!.textContent = String(id)
     document.getElementById('room-xy')!.textContent = `X ${id % 80} · Y ${Math.floor(id / 80)}`
     document.getElementById('location')!.hidden = false
