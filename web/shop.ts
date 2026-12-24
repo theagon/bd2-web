@@ -23,6 +23,10 @@ export class Inventory {
   score = 0
   lives = 1
   hp = 100
+  moneyBet = 0
+  moneyWon = 0
+  itemsCollected = 0
+  secretGemsCollected = 0
   stock: (Product | undefined)[] = []
   constructor(
     public dwarf: number,

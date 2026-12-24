@@ -11,6 +11,8 @@ const common = [
   'explode32',
   'explode64',
   'menu',
+  'message',
+  'ArrowRight',
   'boss_hp',
   'boss_hpmax',
   'GoldenCoins',
@@ -108,6 +110,17 @@ export class ResourcePlan {
     }
     this.addWeapon(ids, 'bt_stardance')
     for (const s in this.world.samples) if (s.startsWith('shop.')) ids.add(s)
+    return ids
+  }
+
+  addBelt(slots: { name: string; item?: boolean }[]) {
+    const ids = new Set<string>()
+    for (const slot of slots) {
+      if (!slot.name) continue
+      ids.add(slot.name + 'Icon')
+      if (slot.name === 'Ring5') this.addWeapon(ids, 'bt_stardance')
+      if (!slot.item && this.world.arsenal[slot.name]) this.addWeapon(ids, slot.name)
+    }
     return ids
   }
 

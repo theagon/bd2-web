@@ -51,6 +51,7 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 | Previous · next weapon | Z · X |
 | Use a door, portal or shop | ↓ |
 | Pause or resume · leave the shop | Esc |
+| Save / load in the pause menu | S / L |
 | Select episode · select dwarf in the menu | ← → · ↑ ↓ |
 | Start a new game · confirm a purchase | Enter |
 | Toggle fullscreen | F |
@@ -77,7 +78,7 @@ docker compose up -d --build --wait dev
 
 Save CSS to see changes during play. Saving TypeScript or HTML reloads the page and restarts the episode. See the [development guide](docs/DEVELOPMENT.md) for tests and the [code map](docs/ARCHITECTURE.md) for game systems.
 
-**Port status** · All episodes load in the browser. Full playthroughs and exact behaviour against the original executable still need verification. Saves, equipment carryover between episodes, background rooms and the shop slot machine remain unfinished.
+**Port status** · All episodes load in the browser. Five save slots and completed-episode progress persist in the browser. Full playthroughs and exact behaviour against the original executable still need verification. Equipment carryover between episodes, background rooms and the shop slot machine remain unfinished.
 
 Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new/choose) with your dwarf, episode, room number and steps to reproduce it. Share memories, questions and ideas in [Discussions](https://github.com/theagon/bd2-web/discussions). Pull requests are closed for now. You can still fork the project and [test changes locally](CONTRIBUTING.md).
 
