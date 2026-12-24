@@ -2,8 +2,16 @@ import type Phaser from 'phaser'
 import type { World, Enemy } from './world'
 import { random, Projectiles, type Body, type Shooter } from './weapons'
 
-type Sprite = Phaser.GameObjects.Sprite
 type Wall = (x: number, y: number) => boolean
+export interface MonsterBody {
+  x: number
+  y: number
+  width: number
+  height: number
+  setFrame(frame: number): unknown
+  setPosition(x: number, y: number): unknown
+  destroy?(): unknown
+}
 const direct = new Set(['Bat', 'Frog', 'Bee', 'Spider', 'Dendroid'])
 const aimed = new Set(['Lepr', 'Orc', 'Zealot', 'Helicopter'])
 const shooters = new Set(['Lepr', 'Archer', 'Zealot', 'WoodArcher', 'Helicopter'])
@@ -44,7 +52,7 @@ export class Monster implements Shooter {
   private event = ''
   private speed = 0
   private aim = false
-  private goal!: Body
+  private goal: Body | null = null
   private distance = 0
   private now = 0
   private originX = 0
@@ -55,7 +63,7 @@ export class Monster implements Shooter {
   private vulnerable = true
   constructor(
     public data: Enemy,
-    public body: Sprite,
+    public body: MonsterBody,
     private world: World,
     private shots: Projectiles,
     private wall: Wall,
@@ -68,6 +76,9 @@ export class Monster implements Shooter {
     this.dir = data.dir ? 1 : -1
     this.slots = world.defaults[this.type.toLowerCase()].slots.map((slot) => ({ ...slot, ready: 0 }))
     this.vulnerable = !['Ghost', 'Fly', 'Archer'].includes(this.type)
+  }
+  setBody(body: MonsterBody) {
+    this.body = body
   }
   get targetable() {
     return this.vulnerable && this.data.hp > 0
@@ -107,7 +118,7 @@ export class Monster implements Shooter {
   }
   private fire(i = this.current) {
     const s = this.slots[i]
-    if (!s || this.now < s.ready) return false
+    if (!this.goal || !s || this.now < s.ready) return false
     const a = this.aim
       ? (Math.atan2(this.goal.y - this.body.y, this.goal.x - this.body.x) * 180) / Math.PI
       : undefined
@@ -122,8 +133,9 @@ export class Monster implements Shooter {
     return true
   }
   private visible() {
-    const { x, y, height } = this.body,
-      t = this.goal
+    const t = this.goal
+    if (!t) return false
+    const { x, y, height } = this.body
     const dx = t.x - x,
       dy = t.y - t.height / 2 - (y - height / 2)
     if (!this.aim && (dx * this.dir < -t.width / 2 || Math.abs(dy) > (height + t.height) / 2)) return false
@@ -270,12 +282,12 @@ export class Monster implements Shooter {
   private knight() {
     const s = this.body
     if (this.guard > this.now) {
-      this.dir = sign(this.goal.x - s.x)
+      if (this.goal) this.dir = sign(this.goal.x - s.x)
       this.fire(1)
       this.play('block')
       return true
     }
-    if (!this.falling && !this.jump && this.use && !this.attack && this.distance > 55) {
+    if (!this.falling && !this.jump && this.goal && this.use && !this.attack && this.distance > 55) {
       this.dir = sign(this.goal.x - s.x)
       this.jump = knightJump(this.distance)
       this.use = false
@@ -303,8 +315,8 @@ export class Monster implements Shooter {
       if (p === 1) this.pad = this.destination
       return true
     }
-    this.dir = sign(this.goal.x - s.x)
-    if (this.wasHit && !this.attack && this.slots[1].ready <= this.now && this.distance > s.width / 4) {
+    if (this.goal) this.dir = sign(this.goal.x - s.x)
+    if (this.goal && this.wasHit && !this.attack && this.slots[1].ready <= this.now && this.distance > s.width / 4) {
       this.fire(1)
       const d = this.distance
       this.destination = (this.pad + 1 + random(2)) % 3
@@ -325,7 +337,7 @@ export class Monster implements Shooter {
       this.state = 'eye_down'
     if (this.event === 'end_rise') {
       this.state = 'go1'
-      this.startFlight(3, this.goal)
+      this.startFlight(3, this.goal ?? undefined)
     }
     if (this.state === 'go1') {
       this.fly()
@@ -340,20 +352,21 @@ export class Monster implements Shooter {
     }
     this.play(this.state)
   }
-  tick(target: Body, alarm: boolean, pin: boolean) {
+  tick(target: Body | null, alarm: boolean, pin: boolean) {
     const s = this.body,
       t = this.type
     this.goal = target
     this.now = this.shots.now
     this.speed = 0
-    this.distance = Math.hypot(target.x - s.x, target.y - s.y)
+    this.distance = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0
     if (this.now >= this.nextAction) {
       this.nextAction = this.now + (t === 'Ghost' ? random(10000) : (3 + random(5)) * 1000)
       this.use = !this.use
       if (!this.attack) this.current = (this.current + 1) % this.slots.length
     }
+    if (!target && this.attack) this.attack = ''
     this.aim = aimed.has(t)
-    let canAttack = true,
+    let canAttack = !!target,
       always = false
     switch (t) {
       case 'Fly':
@@ -361,8 +374,8 @@ export class Monster implements Shooter {
       case 'Bat':
       case 'Helicopter':
       case '-bb-_Bee': {
-        const angry = (t === 'Bee' || t === 'Bat') && (this.distance < 200 || (alarm && !pin))
-        if (t === 'Bat' && this.expires !== Infinity && !this.phase) {
+        const angry = (t === 'Bee' || t === 'Bat') && !!target && (this.distance < 200 || (alarm && !pin))
+        if (t === 'Bat' && target && this.expires !== Infinity && !this.phase) {
           this.phase = 1
           this.flight = {
             x: target.x + (target.x === s.x ? 1 : 0),
@@ -385,8 +398,8 @@ export class Monster implements Shooter {
         else if (!this.flight && !this.perched && this.use && !this.attack)
           this.startFlight(t === 'Helicopter' ? 3 : 2)
         this.fly()
-        if (!this.flight) this.dir = sign(target.x - s.x)
-        canAttack = t === 'Helicopter' || (t === '-bb-_Bee' && !this.flight)
+        if (!this.flight && target) this.dir = sign(target.x - s.x)
+        canAttack = !!target && (t === 'Helicopter' || (t === '-bb-_Bee' && !this.flight))
         if (t === '-bb-_Bee' && !this.attack) {
           this.current = this.distance > s.width / 4 ? 1 : 0
           this.aim = this.current === 1
@@ -398,7 +411,7 @@ export class Monster implements Shooter {
         return
       case 'Archer':
         if (!this.state) this.state = 'wait'
-        if (this.state === 'wait' && this.use) {
+        if (this.state === 'wait' && this.use && target) {
           this.state = 'rise'
           this.dir = sign(target.x - s.x)
           this.playSound('skel_archer')
@@ -415,6 +428,7 @@ export class Monster implements Shooter {
       case 'Spider':
         if (
           !this.phase &&
+          !!target &&
           target.y >= s.y &&
           Math.abs(target.x - s.x) <= s.width + target.width / 2 &&
           this.clearLine(s.x, s.y, target.x - s.x, target.y - target.height / 2 - s.y)
@@ -441,7 +455,7 @@ export class Monster implements Shooter {
         break
       case 'Lepr':
         if (!this.attack) {
-          this.dir = sign(target.x - s.x)
+          if (target) this.dir = sign(target.x - s.x)
           // CTLepr starts halfway between the two turn points, moving down.
           this.phase = (this.phase + 1) % 160
           const offset = (this.phase + 40) % 160
@@ -452,7 +466,7 @@ export class Monster implements Shooter {
         if (this.use) this.hopping = true
         else if (this.hopping && this.event === 'gobegin') {
           this.hopping = false
-          this.playSound('frog')
+          if (target) this.playSound('frog')
         }
         if (this.hopping) this.walk(2)
         break
@@ -460,7 +474,7 @@ export class Monster implements Shooter {
         if (this.use && !this.attack) this.walk(2)
         break
       case 'WoodArcher':
-        if (!this.attack) this.dir = sign(target.x - s.x)
+        if (!this.attack && target) this.dir = sign(target.x - s.x)
         break
       case 'Dendroid':
       case 'Orc':
@@ -482,7 +496,8 @@ export class Monster implements Shooter {
         break
       case '-bb-_Gribarus':
         if (this.event === 'end') this.phase = random(3)
-        if (this.phase === 2 && this.shots.releaseSpores(this.sporeLimit)) this.sporeLimit = 3 + random(5)
+        if (this.goal && this.phase === 2 && this.shots.releaseSpores(this.sporeLimit))
+          this.sporeLimit = 3 + random(5)
         if (this.event === 'strikehit') this.fire()
         this.play(['stay1', 'stay2', 'explode'][this.phase])
         return
@@ -497,26 +512,28 @@ export class Monster implements Shooter {
     if (t === 'Helicopter') {
       const view = this.dir === 1 ? 30 : 150
       canAttack =
-        this.distance < 50 ||
+        !!target &&
+        (this.distance < 50 ||
         [target.y, target.y - 60].some((y) => {
           const a = (Math.atan2(y - s.y + s.height / 2, target.x - s.x) * 180) / Math.PI
           return a >= view - 15 && a < view + 15
-        })
+        }))
     }
-    if (this.attack) {
+    if (this.goal && this.attack) {
       if (this.event === 'strikehit') {
         this.fire()
         if (t === '-bb-_Golem2' && this.current === 1) this.current = 0
       }
       if (this.event === 'strikeend') this.attack = ''
     } else if (
+      this.goal &&
       canAttack &&
       !this.jump &&
       !this.falling &&
       slot.ready <= this.now &&
       (always || (this.distance < reach && this.visible()))
     ) {
-      if (!always) this.dir = sign(target.x - s.x)
+      if (!always && target) this.dir = sign(target.x - s.x)
       this.attack = 'strike' + (this.current + 1)
     }
     const variant = t === 'Fly' ? this.variants : this.current + 1

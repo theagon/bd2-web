@@ -10,6 +10,7 @@ import { Music } from './music'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
+import { updateRoomItems } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
 import { episodeTitle } from './titles'
 import { Progress, SAVE_SLOTS, SaveData, itemId, readSave, slotLabel, writeSave } from './saves'
@@ -77,6 +78,8 @@ class Game extends Phaser.Scene {
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
   private arrows = new Map<Item, Phaser.GameObjects.Sprite>()
   private portalItems = new Map<Item, Phaser.GameObjects.Sprite>()
+  private itemSprites = new Map<Item, Phaser.GameObjects.Sprite>()
+  private itemStates = new Map<Item, import('./items').ItemState>()
   private portalFrames = new WeakMap<Item, { index: number; time: number }>()
   private picked = new Set<Item>()
   private visited = new Set<number>()
@@ -684,10 +687,12 @@ class Game extends Phaser.Scene {
   }
 
   private showRoom() {
+    this.combat.leave()
     this.objects.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
     this.portalItems.clear()
+    this.itemSprites.clear()
     const id = this.hero.room
     this.visited.add(id)
     // Changing the room origin must not count as lift motion on the next tick.
@@ -697,6 +702,7 @@ class Game extends Phaser.Scene {
     for (const item of room.items) {
       if (this.picked.has(item)) continue
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
+      this.itemSprites.set(item, sprite)
       if (item.name === 'ArrowJump') this.arrows.set(item, sprite)
       if (item.name === 'Teleport') {
         sprite.stop()
@@ -713,6 +719,51 @@ class Game extends Phaser.Scene {
     document.getElementById('room-xy')!.textContent = `X ${id % 80} · Y ${Math.floor(id / 80)}`
     document.getElementById('location')!.hidden = false
     this.assets.warm(id)
+  }
+
+  private neighborIds(id: number) {
+    const column = id % 80
+    const row = Math.floor(id / 80)
+    const ids: number[] = []
+    if (column > 0 && this.episode.rooms[id - 1]) ids.push(id - 1)
+    if (column < 79 && this.episode.rooms[id + 1]) ids.push(id + 1)
+    if (row > 0 && this.episode.rooms[id - 80]) ids.push(id - 80)
+    if (row < 39 && this.episode.rooms[id + 80]) ids.push(id + 80)
+    return ids
+  }
+
+  private tickItems() {
+    const id = this.hero.room
+    let scored = false
+    for (const roomId of [...this.neighborIds(id), id]) {
+      const room = this.episode.rooms[roomId]
+      if (!room) continue
+      const { removed, score } = updateRoomItems(
+        room,
+        this.itemStates,
+        this.picked,
+        this.time.now,
+      )
+      if (score) {
+        this.inv.score += score
+        scored = true
+      }
+      for (const item of removed) {
+        this.picked.add(item)
+        if (roomId !== id) continue
+        this.itemSprites.get(item)?.destroy()
+        this.itemSprites.delete(item)
+        this.pickups.delete(item)
+        this.arrows.delete(item)
+        this.portalItems.delete(item)
+      }
+      if (roomId === id) {
+        for (const [item, sprite] of this.itemSprites) {
+          if (!this.picked.has(item)) sprite.setPosition(item.x, item.y)
+        }
+      }
+    }
+    if (scored) this.showHud()
   }
 
   private collect() {
@@ -739,6 +790,7 @@ class Game extends Phaser.Scene {
       this.inv.itemsCollected++
       this.picked.add(item)
       this.pickups.delete(item)
+      this.itemSprites.delete(item)
       sprite.destroy()
       this.showHud()
     }
@@ -834,10 +886,12 @@ class Game extends Phaser.Scene {
       if (arrow && dist(arrow) < 100) {
         this.arrows.get(arrow)?.destroy()
         this.arrows.delete(arrow)
+        this.itemSprites.delete(arrow)
         this.picked.add(arrow)
         this.inv.itemsCollected++
       }
     }
+    this.tickItems()
     this.collect()
     const state = () =>
       [
