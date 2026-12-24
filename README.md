@@ -79,7 +79,7 @@ docker compose up -d --build --wait dev
 
 Save CSS to see changes during play. Saving TypeScript or HTML reloads the page and restarts the episode. See the [development guide](docs/DEVELOPMENT.md) for tests and the [code map](docs/ARCHITECTURE.md) for game systems.
 
-**Port status** · All episodes load in the browser. Five save slots and completed-episode progress persist in the browser. Completing an episode carries that hero's belt and owned permanent items into the next episode; score, lives, HP and map progress start fresh. Full playthroughs and exact behaviour against the original executable still need verification. The current room and its four neighbours simulate creatures and item motion in the background.
+**Port status** · All episodes load in the browser. Five save slots and completed-episode progress persist in the browser. Completing an episode carries that hero's belt and owned permanent items into the next episode; score, lives, HP and map progress start fresh. Full playthroughs and exact behaviour against the original executable still need verification. The current room and its four neighbours simulate creatures and item motion in the background. Hidden gems inside mine and snow blocks pop out when revealed by crescent or exploding projectiles.
 
 Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new/choose) with your dwarf, episode, room number and steps to reproduce it. Share memories, questions and ideas in [Discussions](https://github.com/theagon/bd2-web/discussions). Pull requests are closed for now. You can still fork the project and [test changes locally](CONTRIBUTING.md).
 
