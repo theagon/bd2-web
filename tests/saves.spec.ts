@@ -162,7 +162,7 @@ test('game state round-trips through slots and loads across episode and hero', a
     episode.keys = 1
     episode.portals = []
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).toHaveAttribute('data-room', '965')
@@ -267,7 +267,7 @@ test('death game over skips saving while completion records progress and unlocks
     room.hazards = { [22 * 50 + 24]: 2000 }
     episode.portals = []
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(page.locator('#pad')).toHaveClass(/selecting/, { timeout: 10000 })
@@ -287,7 +287,7 @@ test('death game over skips saving while completion records progress and unlocks
     room.clear = 1
     episode.portals = []
   })
-  await page.goto(url + '?hero=1')
+  await page.goto(url + '?episode=1&hero=1')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await page.keyboard.down('Space')
   try {
@@ -397,7 +397,7 @@ test('loading restores belt items, permanent items and HP while clearing loaded-
     room.clear = 0
     episode.portals = []
   })
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await loadSlot(page, 1)
