@@ -193,7 +193,7 @@ test('completing an episode carries belt and permanent items into the next episo
   })
 
   const canvas = page.locator('canvas')
-  await page.goto(url)
+  await page.goto(url + '?episode=1')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await loadSlot(page, 1)
   await expect(page.locator('#loading')).toBeHidden({ timeout: 10000 })
