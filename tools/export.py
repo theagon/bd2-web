@@ -1,7 +1,9 @@
 """Convert all Deluxe episodes and their sprites to browser assets."""
 import json
 import hashlib
+import random
 import re
+import struct
 import sys
 from pathlib import Path
 from functools import cache
@@ -55,6 +57,53 @@ def rgb(color):
     return [color[c] for c in 'rgb']
 
 
+SECRET_GEMS = ('GemWhite', 'GemRed', 'GemGreen', 'GemBlue', 'GemPurple')
+
+
+@cache
+def gem_elements():
+    elements = {}
+    for ini in sorted((DATA / 'Elements').glob('*.ini')):
+        text = ini.read_text('cp1251')
+        groups = {}
+        for match in re.finditer(r'\*GROUP\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S):
+            name, body = match.group(1).strip(), match.group(2)
+            path = re.search(r'\*PATH\s+([^\r\n]+)', body)
+            groups[name.lower()] = (
+                path.group(1).strip() if path else '',
+                bool(re.search(r'\*GEM_INSIDE\b', body, re.I)),
+            )
+        for match in re.finditer(r'\*ELEMENT\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S):
+            name, body = match.group(1).strip(), match.group(2)
+            belongs = re.search(r'\*BELONGS_TO_GROUP\s+([^\r\n]+)', body)
+            if not belongs:
+                continue
+            group = groups.get(belongs.group(1).strip().lower())
+            if not group or not (
+                group[1] or re.search(r'\*GEM_INSIDE\b', body, re.I)
+            ):
+                continue
+            for ext in ('.jpg', '.bmp', '.png'):
+                key = f'elements/{group[0]}/{name}{ext}'.lower().replace('\\', '/')
+                if key in paths:
+                    with Image.open(resolve(key)) as image:
+                        elements[name.lower()] = image.size
+                    break
+    return elements
+
+
+def level_elements(path):
+    data = path.read_bytes()
+    lights = struct.unpack_from('<I', data, 4)[0]
+    count = struct.unpack_from('<I', data, 0x14)[0]
+    offset = 0x58 + lights * 24
+    for _ in range(count):
+        name = data[offset:offset + 32].split(b'\0', 1)[0].decode('latin1')
+        x, y, flags, _ = struct.unpack_from('<iiii', data, offset + 32)
+        yield name, x, y, flags
+        offset += 60
+
+
 def export_episode(index, name):
     title = episode_titles.get(('episode_' + name).lower(), name)
     folder = 'Levels/' + name + '/'
@@ -69,12 +118,40 @@ def export_episode(index, name):
     if name == 'Last1' and not lib.get(opened):
         opened, closed = 'Openwodgate0012', 'Openwodgate0000'
     rooms = {}
+    secret_index = 0
+    gems = gem_elements()
     for path in sorted(resolve(folder+'episode.ini').parent.iterdir()):
         match = re.fullmatch(r'level_(\d{3})_(\d{3})', path.name, re.I)
         if not match:
             continue
         x, y = map(int, match.groups())
         room = level.load_level_file(str(path))
+        hidden_items = []
+        for element_name, element_x, element_y, flags in level_elements(path):
+            if flags & 64:
+                continue
+            size = gems.get(element_name.lower())
+            if not size:
+                continue
+            width, height = size
+            left, top = element_x + 8, element_y + 8
+            right, bottom = element_x + width - 16, element_y + height - 16
+            if right <= left or bottom <= top:
+                continue
+            seed = int.from_bytes(
+                hashlib.sha256(
+                    f'{name}:{path.name}:{element_name}:{element_x}:{element_y}'.encode('utf8')
+                ).digest()[:8],
+                'big',
+            )
+            rng = random.Random(seed)
+            hidden_items.append(dict(
+                name=SECRET_GEMS[secret_index % len(SECRET_GEMS)],
+                x=rng.randrange(left, right),
+                y=rng.randrange(top, bottom),
+                score=0,
+            ))
+            secret_index += 1
         grid = elements.collision_grid(room, lib)
         rows = [''.join(elements.cell_char(c, grid['special'][j][i])
                         for i,c in enumerate(row)) for j,row in enumerate(grid['cells'])]
@@ -103,7 +180,7 @@ def export_episode(index, name):
             enemies.add(enemy['type_name'])
         items.update(i['name'] for i in room['items'])
         head = room['header']
-        rooms[str(x + y*80)] = dict(
+        data = dict(
             grid=rows, items=room['items'], enemies=room['creatures'],
             hazards={j*50+i:c['hostile'] for j,row in enumerate(grid['cells'])
                      for i,c in enumerate(row) if c['hostile']},
@@ -111,6 +188,9 @@ def export_episode(index, name):
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
             clear=head['on_clear_event'],mode=head['light_mode'], lights=[[i['x'],i['y'],i['radius'],rgb(i['color'])]
                                              for i in room['lights']])
+        if hidden_items:
+            data['hiddenItems'] = hidden_items
+        rooms[str(x + y*80)] = data
     x,y = pair('World start')
     assert str(x+y*80) in rooms
     points, portals, routes = {}, [], []

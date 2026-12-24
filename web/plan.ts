@@ -76,6 +76,7 @@ export class ResourcePlan {
       ids.add(item.name)
       if (item.name === 'BagSurprise') this.addActor(ids, 'Bat')
     }
+    for (const item of room.hiddenItems ?? []) ids.add(item.name)
     for (const enemy of room.enemies) this.addActor(ids, enemy.type_name)
     return ids
   }

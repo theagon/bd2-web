@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { Level } from './movement'
 
 export type Clip = { width: number; height: number; timeline: Record<string, [number, number, string][]> }
-export type Item = { name: string; x: number; y: number; score: number }
+export type Item = { name: string; x: number; y: number; score: number; secret?: boolean }
 export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: number; boss: boolean }
 type Color = [number, number, number]
 export type Layer = [string, number, number, boolean, string, number?, number?, number?]
@@ -11,6 +11,7 @@ export type Room = {
   hazards: Record<number, number>
   grid: string[]
   items: Item[]
+  hiddenItems?: Item[]
   enemies: Enemy[]
   messages: { x: number; y: number; text: string }[]
   layers: Layer[]
@@ -40,6 +41,7 @@ export type Weapon = {
   solid: boolean
   invisible: boolean
   ignoreObstacles: boolean
+  showHiddenItems: boolean
   unlimited: boolean
   start: Algorithm
   movement: Algorithm

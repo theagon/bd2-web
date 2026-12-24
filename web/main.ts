@@ -10,7 +10,7 @@ import { Music } from './music'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
-import { updateRoomItems } from './items'
+import { revealHiddenItems, updateRoomItems } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
 import { episodeTitle } from './titles'
 import {
@@ -191,6 +191,7 @@ class Game extends Phaser.Scene {
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
     this.add.image(0, 486, 'panel').setOrigin(0)
     this.combat = new Combat(this, this.hero, this.inv, world, e)
+    this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
       const result = hitBlock(room, body)
@@ -809,6 +810,27 @@ class Game extends Phaser.Scene {
     if (scored) this.showHud()
   }
 
+  private revealHidden(x: number, y: number, radius: number) {
+    const room = this.episode.rooms[this.hero.room]
+    const popped = revealHiddenItems(
+      room,
+      this.itemStates,
+      x,
+      y,
+      radius,
+      this.time.now,
+    )
+    for (const item of popped) {
+      const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
+      this.itemSprites.set(item, sprite)
+      this.objects.add(sprite)
+      if (!item.name.startsWith('Arrow') && item.name !== 'Teleport')
+        this.pickups.set(item, sprite)
+      if (/^(Diamond|Gem)/.test(item.name))
+        this.sound.play(item.name.replace(/^(Diamond|Gem)/, '') + 'Gem')
+    }
+  }
+
   private collect() {
     const h = this.hero
     for (const [item, sprite] of this.pickups) {
@@ -830,7 +852,8 @@ class Game extends Phaser.Scene {
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) this.sound.play(sound)
       this.inv.score += item.score + (this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0)
-      this.inv.itemsCollected++
+      if (item.secret) this.inv.secretGemsCollected++
+      else this.inv.itemsCollected++
       this.picked.add(item)
       this.pickups.delete(item)
       this.itemSprites.delete(item)

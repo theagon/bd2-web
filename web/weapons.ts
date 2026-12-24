@@ -43,6 +43,7 @@ class Bullet implements Body {
   ignore: boolean
   invisible: boolean
   solid: boolean
+  showHidden: boolean
   width: number
   height: number
   sprite?: Phaser.GameObjects.Sprite
@@ -68,6 +69,7 @@ class Bullet implements Body {
     this.ignore = rule.ignoreObstacles
     this.invisible = rule.invisible
     this.solid = rule.solid
+    this.showHidden = rule.showHiddenItems
     this.origin = this.rawY = y
   }
   advance() {
@@ -91,6 +93,7 @@ class Bullet implements Body {
 export class Projectiles {
   effects?: ProjectileEffects
   blockHit?: (body: Body) => boolean
+  revealHidden?: (x: number, y: number, radius: number) => void
   shots: Bullet[] = []
   targets: Aim[] = []
   group!: Phaser.GameObjects.Container
@@ -372,6 +375,8 @@ export class Projectiles {
       for (const b of this.shots) {
         if (b.gone) continue
         if (b.rule.range !== b.rule.speed) this.move(b)
+        if (b.showHidden)
+          this.revealHidden?.(Math.trunc(b.x), Math.trunc(b.y), Math.max(b.width, b.height))
         if (!b.owner.hostile && this.blockHit?.(b) && !b.ignore) b.gone = true
         if (!b.ignore && this.wall(b.x, b.y)) b.gone = true
         const margin = b.ignore ? 1 : 0

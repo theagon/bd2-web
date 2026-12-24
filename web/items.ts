@@ -43,11 +43,50 @@ export function popOut(item: Item, states: Map<Item, ItemState>) {
   state.vx = item.x > 400 ? -push : push
 }
 
+export const HIDDEN_ITEM_LIFETIME = 30000
+
 export function flyTo(item: Item, x: number, y: number, states: Map<Item, ItemState>) {
   const state = stateFor(states, item)
   state.targetX = Math.trunc(x)
   state.targetY = Math.trunc(y)
   state.motion = ItemMotion.Targeted
+}
+
+export function revealHiddenItems(
+  room: Room,
+  states: Map<Item, ItemState>,
+  x: number,
+  y: number,
+  radius: number,
+  now: number,
+) {
+  const popped: Item[] = []
+  if (!room.hiddenItems?.length) return popped
+  const remaining: Item[] = []
+  for (const item of room.hiddenItems) {
+    if (Math.trunc(Math.hypot(item.x - x, item.y - y)) > radius) {
+      remaining.push(item)
+      continue
+    }
+    const column = Math.trunc(item.x * 0.0625)
+    let row = Math.max(0, Math.trunc(item.y * 0.0625))
+    if (column < 0 || column >= 50 || row >= 35) continue
+    let buried = true
+    for (; row < 35; row++) {
+      if (!solid(room.grid[row]?.[column])) {
+        buried = false
+      } else if (!buried) {
+        item.secret = true
+        popOut(item, states)
+        stateFor(states, item).expiresAt = now + HIDDEN_ITEM_LIFETIME
+        room.items.push(item)
+        popped.push(item)
+        break
+      }
+    }
+  }
+  room.hiddenItems = remaining
+  return popped
 }
 
 export function updateRoomItems(
