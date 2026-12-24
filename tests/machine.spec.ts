@@ -1,8 +1,23 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { slotWin } from '../web/machine'
 import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+
+async function routeShop(page: Page) {
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const episode: Episode = await response.json()
+    const room = episode.rooms[episode.start]
+    room.enemies = []
+    room.hazards = {}
+    room.messages = []
+    room.clear = 0
+    room.items = [{ name: 'GoldCoin', x: 395, y: 380, score: 1000 }]
+    episode.portals = [{ room: episode.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 }]
+    await route.fulfill({ response, json: episode })
+  })
+}
 
 test('slot payouts follow first-zero and triple-symbol Deluxe rules', () => {
   expect(slotWin([2, 1, 1], 100)).toBe(0)
@@ -16,6 +31,45 @@ test('slot payouts follow first-zero and triple-symbol Deluxe rules', () => {
   expect(slotWin([4, 4, 4], 100)).toBe(1200)
   expect(slotWin([5, 5, 5], 100)).toBe(2000)
   expect(slotWin([5, 5, 5], 100, true)).toBe(2000)
+})
+
+test('shop swaps heroes with C or by clicking the dwarf without changing the layout', async ({
+  page,
+}, info) => {
+  test.setTimeout(45000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await routeShop(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+  await page.keyboard.down('ArrowDown')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.keyboard.up('ArrowDown')
+  await page.waitForTimeout(2300)
+
+  await page.keyboard.press('c')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: info.outputPath('shop-hero-switch.png') })
+
+  await canvas.click({ position: { x: 509, y: 457 } })
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+
+  // Spot 0 still opens the slot machine. Hero shortcuts must be inactive while it is open.
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(250)
+  await page.keyboard.press('c')
+  await canvas.click({ position: { x: 509, y: 457 } })
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(100)
+
+  await canvas.click({ position: { x: 509, y: 457 } })
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
+  await page.keyboard.press('c')
+  await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+  expect(errors).toEqual([])
 })
 
 test('shop slot machine enters from spot 0, spins Forest music and saves its counters', async ({
@@ -41,19 +95,8 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
       }
     }
   })
-  await page.route('**/game/episode0.json', async (route) => {
-    const response = await route.fetch()
-    const episode: Episode = await response.json()
-    const room = episode.rooms[episode.start]
-    room.enemies = []
-    room.hazards = {}
-    room.messages = []
-    room.clear = 0
-    room.items = [{ name: 'GoldCoin', x: 395, y: 380, score: 1000 }]
-    episode.portals = [{ room: episode.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 }]
-    await route.fulfill({ response, json: episode })
-  })
-  await page.goto(url)
+  await routeShop(page)
+  await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await page.keyboard.down('ArrowDown')

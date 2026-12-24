@@ -51,6 +51,7 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 | Previous · next weapon | Z · X |
 | Use a door, portal or shop | ↓ |
 | Pause or resume · leave the shop | Esc |
+| Change hero in the shop | C · click or tap the dwarf |
 | Save / load in the pause menu | S / L |
 | Select episode · select dwarf in the menu | ← → · ↑ ↓ |
 | Start a new game · confirm a purchase | Enter |

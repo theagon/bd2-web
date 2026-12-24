@@ -136,6 +136,7 @@ class Game extends Phaser.Scene {
     this.progress = new Progress()
     this.hero = new Hero(e)
     this.inv = new Inventory(character === 'Dwarf1' ? 1 : 2, world.goods)
+    this.game.canvas.dataset.hero = this.inv.name
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     this.music = new Music(e.playlist)
     const candidates = Object.values(e.rooms).flatMap((room) =>
@@ -254,6 +255,7 @@ class Game extends Phaser.Scene {
       this.inv,
       () => {
         this.dwarf = this.inv.name
+        this.game.canvas.dataset.hero = this.inv.name
         this.player.stop().setTexture(this.inv.name)
         this.showHud()
       },
@@ -272,7 +274,10 @@ class Game extends Phaser.Scene {
   }
 
   private openMachine() {
-    this.machine ??= new Machine(this, this.inv, () => this.music.resume())
+    this.machine ??= new Machine(this, this.inv, () => {
+      this.music.resume()
+      this.shop?.resume()
+    })
     this.music.interrupt('Forest')
     touchMode(true)
     this.machine.open()
@@ -491,6 +496,7 @@ class Game extends Phaser.Scene {
     this.menu.setVisible(false)
     this.message.setVisible(false)
     this.dwarf = inv.name
+    this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
     touchMode(false)
 

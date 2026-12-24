@@ -138,7 +138,7 @@ export class Shop {
   private trader: Phaser.GameObjects.Sprite
   private hero: Phaser.GameObjects.Sprite
   private arrow: Phaser.GameObjects.Sprite
-  private phase: 'enter' | 'buy' | 'exit' = 'enter'
+  private phase: 'enter' | 'buy' | 'machine' | 'exit' = 'enter'
   private nextVoice = 0
   private nextWave = 0
   private question = 0
@@ -161,6 +161,9 @@ export class Shop {
     this.cast = scene.add.container().setVisible(false)
     this.trader = scene.add.sprite(400, 497, 'Trader').setOrigin(0, 1).play('Traderstayleft')
     this.hero = scene.add.sprite(DWARF_START_X, 497, this.inv.name + 'Shop').setOrigin(0, 1)
+    this.hero
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.swap())
     this.arrow = scene.add.sprite(SPOT_X[0], SPOT_Y[0] + 20, 'ArrowUp', 0).setOrigin(0).setVisible(false)
     this.cast.add([this.trader, this.hero, this.arrow])
   }
@@ -188,6 +191,10 @@ export class Shop {
       this.close()
       return
     }
+    if (code === 'KeyC') {
+      this.swap()
+      return
+    }
     if (code === 'ArrowLeft') this.move(-1)
     else if (code === 'ArrowRight') this.move(1)
     else if (['Enter', 'Space', 'ControlLeft'].includes(code)) this.select()
@@ -198,6 +205,24 @@ export class Shop {
     this.counter = 0
     this.arrow.stop().setFrame(0)
     this.draw()
+  }
+  private swap() {
+    if (this.phase !== 'buy') return
+    this.inv.dwarf = 3 - this.inv.dwarf
+    this.inv.stockShelves()
+    this.counter = 0
+    this.arrow.stop().setFrame(0)
+    this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
+    this.refresh()
+    this.draw()
+    this.scene.sound.play('shop.chain')
+  }
+  resume() {
+    if (this.phase !== 'machine') return
+    this.phase = 'buy'
+    this.counter = 0
+    this.arrow.stop().setFrame(0)
+    this.updateArrow()
   }
   private close() {
     this.phase = 'exit'
@@ -212,6 +237,8 @@ export class Shop {
       return
     }
     if (this.cursor === 0) {
+      this.phase = 'machine'
+      this.arrow.setVisible(false)
       this.playMachine()
       return
     }
@@ -245,6 +272,7 @@ export class Shop {
         this.updateArrow()
         continue
       }
+      if (this.phase === 'machine') continue
       if (this.phase === 'exit') {
         this.arrow.setVisible(false)
         this.hero.x += 2
