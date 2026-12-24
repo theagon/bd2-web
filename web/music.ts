@@ -14,6 +14,7 @@ export class Music {
   private unlocked = false
   private focused = true
   private special = false
+  private volume = 0.2
 
   constructor(private tracks: Track[]) {
     const start = () => {
@@ -42,11 +43,17 @@ export class Music {
       })
   }
 
+  setVolume(percent: number) {
+    this.volume = Math.max(0, Math.min(1, percent / 100))
+    if (this.channel) this.channel.volume = this.volume * (this.fade / 100)
+  }
+
   private load(name: string) {
     this.channel?.pause()
     this.channel = new Audio('game/music/' + name + '.ogg')
     this.channel.loop = true
-    this.channel.volume = 0.5
+    this.fade = 100
+    this.channel.volume = this.volume
     this.play()
   }
 
@@ -60,7 +67,7 @@ export class Music {
 
   tick() {
     if (!this.channel || this.special || !this.focused || performance.now() <= this.deadline) return
-    this.channel.volume = 0.5 * (--this.fade / 100)
+    this.channel.volume = this.volume * (--this.fade / 100)
     if (!this.fade) {
       this.cursor = (this.cursor + 1) % this.tracks.length
       this.next()
@@ -79,6 +86,19 @@ export class Music {
     this.channel = saved?.channel
     this.remaining = saved?.remaining ?? 0
     this.special = this.stack.length > 0
+    if (saved) this.deadline = performance.now() + saved.remaining
+    if (this.channel) this.play()
+    else if (this.unlocked) this.next()
+  }
+
+  restore() {
+    if (!this.stack.length) return
+    const saved = this.stack[0]
+    this.stack = []
+    this.channel?.pause()
+    this.channel = saved.channel
+    this.remaining = saved.remaining
+    this.special = false
     if (saved) this.deadline = performance.now() + saved.remaining
     if (this.channel) this.play()
     else if (this.unlocked) this.next()

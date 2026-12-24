@@ -1,0 +1,20 @@
+<0xffff00>Characters<0xffffff>
+    Alex Morgalev
+    Marat Hafizov 
+<0xffff00>Items animation<0xffffff>
+    Marat Hafizov    
+<0xffff00>Elements design<0xffffff>
+    Sergey Krjanovsky
+<0xffff00>Interface design<0xffffff>
+    Alex Astankov
+<0xffff00>Music<0xffffff>
+    Valery Belozercev
+<0xffff00>Levels<0xffffff>
+    Andrew Bagatura
+    Dmitry Visotsky
+<0xffff00>Programming<0xffffff>
+    Yaroslav Klepikov
+    Andy Goncharoff
+<0xffff00>Producers<0xffffff>
+    Dmitry Visotsky
+    Andy Goncharoff

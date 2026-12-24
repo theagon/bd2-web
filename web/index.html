@@ -103,9 +103,9 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
   </button>
   <div id="switcher">
-    <button data-code="KeyZ" aria-label="Previous weapon">‹</button>
+    <button data-code="WeaponPrev" aria-label="Previous weapon">‹</button>
     <span>Weapon</span>
-    <button data-code="KeyX" aria-label="Next weapon">›</button>
+    <button data-code="WeaponNext" aria-label="Next weapon">›</button>
   </div>
   <div id="dpad" role="group" aria-label="Movement">
     <button data-code="ArrowUp" aria-label="Climb up"></button>
@@ -114,6 +114,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <button data-code="ArrowDown" aria-label="Climb down or enter portal"></button>
   </div>
   <div id="actions">
+    <button id="map" data-code="MapToggle" aria-label="Show map">Map</button>
     <button id="jump" data-code="Space">
       <svg viewBox="0 0 32 32"><path d="M3 16 16 2l13 14h-8v8H11v-8zM11 27h10v3H11z"/></svg>
       <span>Jump</span>

@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import loadingArt from './ui/loading.jpg'
 
 // Pin the link to the code in this build, even if main has advanced.
 const revision = import.meta.env.VITE_REVISION
@@ -19,6 +20,7 @@ const status = document.getElementById('status')!
 const fill = document.getElementById('fill')!
 const retry = document.getElementById('retry') as HTMLButtonElement
 const button = document.getElementById('fullscreen') as HTMLButtonElement
+overlay.style.backgroundImage = `url("${loadingArt}")`
 let label = ''
 export const loading = {
   show(text: string) {

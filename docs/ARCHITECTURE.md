@@ -6,25 +6,43 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 
 ## From the URL to the first room
 
-1. [main.ts](../web/main.ts) reads `episode` (1–26) and `hero` (1 for Fafnir, 2 for Thorvald). Without an `episode` parameter the first visit opens the New Game menu. Phaser loads `game/world.json` and the selected episode. JSON file numbers start at zero.
-2. [plan.ts](../web/plan.ts) builds the list of resources for the current room. [resources.ts](../web/resources.ts) loads missing textures and sounds. A room transition waits for its required resources.
+1. [main.ts](../web/main.ts) reads `episode` (1–26) and `hero` (1 for Fafnir, 2 for Thorvald). Without an `episode` parameter the first visit opens the main menu. Phaser loads `game/world.json` and the selected episode. JSON file numbers start at zero.
+2. [plan.ts](../web/plan.ts) builds the list of resources for the current room, help pages and results screen. [resources.ts](../web/resources.ts) loads missing textures and sounds. A room transition waits for its required resources.
 3. After 350 ms the loader can prefetch neighbours, portal destinations and the shop. The browser's data saver preference disables prefetch. Required assets take priority after the current batch finishes.
-4. [music.ts](../web/music.ts) starts the episode playlist after user interaction. Entering the shop pauses it and plays the shop theme; the shop slot machine plays Forest and restores the shop theme on exit.
+4. [music.ts](../web/music.ts) starts the episode playlist after user interaction and applies the music volume from settings. Entering the shop pauses it and plays the shop theme; the shop slot machine plays Forest and restores the shop theme on exit. The completion screen plays Shop, the final ending plays Bonus, and returning to the main menu restores the saved playlist. Help also borrows the Shop theme and restores it on return. Reloading the loading state shows `ui/loading.jpg`.
 
 ## Where to start editing
 
 | Area | Source |
 | --- | --- |
-| Scene, menu, transitions and fixed 16 ms ticks | [main.ts](../web/main.ts) |
+| Scene, screen state machine, transitions and fixed 16 ms ticks | [main.ts](../web/main.ts) |
+| Menus, help/credits text, UI images, loading art and previews | [ui.ts](../web/ui.ts), [draw.ts](../web/draw.ts), [ui/](../web/ui/) |
 | Movement and collisions | [movement.ts](../web/movement.ts), [blocks.ts](../web/blocks.ts) |
 | Map types, room drawing and lifts | [world.ts](../web/world.ts) |
-| Item motion and dig hints | [items.ts](../web/items.ts) |
+| Item motion, dig hints and completion item rules | [items.ts](../web/items.ts) |
 | Enemy behaviour and special bosses | [monsters.ts](../web/monsters.ts) |
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
 | Inventory, prices, shop and slot machine | [shop.ts](../web/shop.ts), [machine.ts](../web/machine.ts) |
 | Save slots and completed episodes | [saves.ts](../web/saves.ts) |
+| Options, key bindings and local top scores | [settings.ts](../web/settings.ts), [scores.ts](../web/scores.ts) |
+| Gamepad polling and action mapping | [gamepad.ts](../web/gamepad.ts) |
+| Episode borders, world map cells and map overlay data | [maps.ts](../web/maps.ts) |
 | Loading overlay, keyboard guide, fullscreen and touch | [screen.ts](../web/screen.ts), [touch.ts](../web/touch.ts), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
+
+## Deluxe screens and input
+
+A single 800 × 600 Phaser CanvasTexture (`ui-overlay`) draws the Deluxe screens over the game: main menu, episode/hero select, top scores, options, help, credits, episode completion, final ending, pause/exit menu, map and game over. The current screen is exposed as `data-screen` on the game canvas for tests and styling; the canvas also keeps `data-menu="new"`, `data-menu-load`, `data-room`, `data-episode`, `data-hero` and `data-storage-error`. The main menu keeps the selected episode playlist until an overlay changes it. The pause menu (`Esc` in a room) offers Return to the game, Options/Controls, Save, Load and Exit to main menu; Save and Load open the parchment slot dialog. `S`/`L` remain gameplay shortcuts. Exit to main menu reloads the page so nothing from the finished episode remains.
+
+Episode select shows portrait choices for the two dwarves, then episode titles, completion colouring, the original episode preview and selection frame. Only episode 1 and completed episodes can start from the menu; direct `?episode=` URLs are not gated. Loading preview images and help assets happens on demand and redraws the overlay when an image finishes loading. The nine help pages use the original text and images from `web/ui/text/` and `web/ui/`; credits uses the original credits art and text.
+
+Options are stored under `localStorage['bd2.settings']` and normalized on read. Defaults match the Deluxe settings: music 20, sound 40, detail 2 (high), parent mode off, gamepad off, keys `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `Space`, `ControlLeft`, `KeyZ` (next weapon) and `Tab` (map). Volume steps are 5 percent with the original 0/100 endpoints. Detail 0/1/2 renders room lighting at 1/4, 1/2 and full resolution. Parent mode brightens the ambient light by 50 and skips cages: legacy `tile172`, `tile97`, `tile173` tiles, names beginning with `Cage`, and future layer metadata (`terrific` or element name in the reserved trailing slots). The exporter writes that metadata for new packs; the current v1 pack predates it and relies on the legacy tile fallback. Key capture clears any duplicate binding, restores the previous key on `Esc`, and ignores gamepad confirm/back except Back cancelling capture.
+
+The map overlay (`Tab`, the touch Map button, or gamepad View/Select) draws `ui/cells.png` frames over `ui/gamemap.png`: open/closed walls, `cell_hasbeen`, `cell_current`, and optional `cell_key` and `cell_teleport` markers. Visited rooms are always shown; `ItemMap` reveals all rooms, `ItemCompass` reveals remaining `KeyMain` keys, and `ItemPendant` reveals non-kind-3 portals. Border coordinates come from the original episode INIs with a room-extent fallback for unknown episodes. Touch map controls remain outside the playfield in portrait and landscape and hide when `#pad.selecting` is active.
+
+Local top scores live under `localStorage['bd2.scores']`. Ten default reference entries (20000 down to 2000) fill an untouched table. A qualifying score is inserted in descending order, stable on ties, and the player types a name (up to 31 characters) before the table is saved. Game over opens top scores after a short delay; finishing an episode shows the completion summary with time, collected/total items, secret gems, gambling totals and score. Completion item totals and counts exclude `KeyMain`, `Teleport` and `Arrow*`, matching original `Items.ini` `NOT_TOUCH`/`ADD_EPISODE_KEY` rules; hidden gems have their own counter. Leaving completion opens top scores (unless the score qualifies, in which case name entry runs first). Finishing episode 26 instead plays the ending animation, then opens top scores after 60 ticks, and returns to the main menu.
+
+Gamepad support is off until enabled in Options. `gamepad.ts` polls standard-mapped pads, requires a neutral state before the first press, ignores input while the page is unfocused/hidden, and maps D-pad/stick and face/shoulder buttons to menu actions and gameplay movement/fire/next/map/pause. In gameplay, directions/jump/fire are polled as held actions, while View toggles the map, Start/Back opens the pause menu, and Y/LB/RB switches weapons. During options key capture only Back is forwarded, cancelling capture.
 
 ## Reproducing a room transition
 
@@ -38,7 +56,7 @@ The current room and its four orthogonal neighbours advance each tick. Creatures
 
 ## Equipment carryover
 
-Finishing an episode records the selected hero's six belt slots (weapon ammo and remaining item time) and owned permanent items (Compass, Pendant, Map) in `localStorage` under `bd2.carryover`, targeting the next episode and the same hero. Starting that episode consumes the record once. Score, lives, HP, keys, visited rooms and collected items reset for the new episode. Starting another episode or hero leaves it pending; finishing the final episode clears it. Loading a save restores that slot's own episode, hero, belt and progress. A reload after the handoff starts the episode from its default loadout unless it was saved.
+Finishing an episode records the selected hero's six belt slots (weapon ammo and remaining item time) and owned permanent items (Compass, Pendant, Map) in `localStorage` under `bd2.carryover`, targeting the next episode and the same hero. Starting that episode consumes the record once. Score, lives, HP, keys, visited rooms and collected items reset for the new episode. Starting another episode or hero leaves it pending; finishing the final episode clears it and leads into the ending. Loading a save restores that slot's own episode, hero, belt and progress. A reload after the handoff starts the episode from its default loadout unless it was saved.
 
 ## Hidden gems
 
@@ -52,6 +70,6 @@ The data reference is the English Deluxe 1.32 release. The 1.40 sources inform s
 
 The game imports 39 weapon definitions including enemy shots and secondary effects. Each dwarf has a separate belt. Shops draw six offers from 21 products. Six special bosses have custom behaviour. The boss health bar combines the health of enemies flagged as bosses. Clearing the final room starts a 600-tick countdown. The save/load dialog uses the original parchment, Zepplin font and animated ArrowRight cursor. The shop uses the original Zepplin text layout and ArrowUp cursor; spot 0 opens the slot machine with its original background, chain, reels, system Tahoma menu with an Arial or sans-serif fallback, betting limits and payouts. Pressing `C` or clicking the dwarf swaps the active hero without changing the shop layout; the shop hint shows `Change hero: C / click or tap dwarf`. Episode carryover is keyed to the next episode and hero; the original executable's exact reset rule could not be checked and the reference remakes reset each episode's loadout, so this browser rule remains an inferred extension to verify. Hidden gem positions are random in the original at episode load; the exporter precomputes stable positions so packed episode hashes stay reproducible. The Deluxe item animations `items/unknown.anm` (`DiamondPurple`) and `items/gempurple.anm` use black `COLORKEY 0` instead of the default magenta key. Runtime resource loading keys those sheets after RGB565 conversion so the v1 pack renders transparent backgrounds, while `tools/export.py` emits transparent pixels for regenerated packs.
 
-The music player follows the episode playlists and durations in music_list.ini, looping each theme until its 100-tick fade. The rendered tracks differ from the original BASS 2.1 mixer and surround output. See [asset conversion](ASSETS.md).
+The music player follows the episode playlists and durations in music_list.ini, loops each theme until its 100-tick fade, and scales playback by the Options music volume. The title/main menu continues the selected episode's playlist instead of switching to the root `Data/music_list.ini` (`Mines2`, `Mines2`, `Shop`) used by Deluxe, because the v1 web pack stores episode playlists only; the rendered tracks also differ from the original BASS 2.1 mixer and surround output. See [asset conversion](ASSETS.md). The keyboard next-weapon key defaults to `Z` with `X` also accepted while `Z` is unchanged, matching the original defaults; the touch previous button has no default keyboard binding. Deluxe features outside the web remake's scope (demo nag, registration, online score posting and the old editor) are intentionally omitted. `tools/export.py` emits layer element names and `TERRIFIC` flags when future packs are generated so parent mode can hide cages without tile ID fallbacks; until then the three known cage tiles are hidden by ID.
 
 On a loading error, Retry re-requests missing files. Failure to load the initial JSON requires a page reload. Fullscreen keeps the internal 800 × 600 resolution and the 4:3 aspect ratio. Touch tests emulate a phone in Chromium. Check Safari separately on an iPhone.

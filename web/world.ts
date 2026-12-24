@@ -5,7 +5,8 @@ export type Clip = { width: number; height: number; timeline: Record<string, [nu
 export type Item = { name: string; x: number; y: number; score: number; secret?: boolean }
 export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: number; boss: boolean }
 type Color = [number, number, number]
-export type Layer = [string, number, number, boolean, string, number?, number?, number?]
+export type Layer = [string, number, number, boolean, string, number?, number?, number?, string?, boolean?]
+const CAGE_TILES = new Set(['tile172', 'tile97', 'tile173'])
 export type Room = {
   clear: number
   hazards: Record<number, number>
@@ -69,13 +70,19 @@ export function paint(
   surface: Phaser.Textures.CanvasTexture,
   room: Room,
   opened?: string,
+  options: { detail?: 0 | 1 | 2; parentMode?: boolean } = {},
 ) {
   const ctx = surface.context
   const image = (id: string) => scene.textures.get(id).getSourceImage() as HTMLImageElement
   ctx.fillStyle = ctx.createPattern(image(room.background), 'repeat')!
   ctx.fillRect(0, 0, 800, 544)
-  for (const [id, x, y, flip, kind] of room.layers) {
+  for (const [id, x, y, flip, kind, , , , name, terrific] of room.layers) {
     if (kind === 'faith' || kind === 'broken') continue
+    // The current pack predates terrific export metadata, so its three cage
+    // scenery tiles remain as a name-free fallback. New exports carry the
+    // element name and TERRIFIC flag in the reserved trailing slots.
+    if (options.parentMode && (terrific || name?.toLowerCase().startsWith('cage') || CAGE_TILES.has(id)))
+      continue
     const tile = image(kind === 'gate' && opened ? opened : id)
     ctx.save()
     ctx.translate(x + (flip ? tile.width : 0), y)
@@ -84,13 +91,21 @@ export function paint(
     ctx.restore()
   }
   if (room.mode) {
+    const detail = options.detail ?? 2
+    const scale = detail === 0 ? 4 : detail === 1 ? 2 : 1
+    const width = Math.max(1, Math.floor(800 / scale))
+    const height = Math.max(1, Math.floor(544 / scale))
     const light = document.createElement('canvas')
-    light.width = 800
-    light.height = 544
+    light.width = width
+    light.height = height
     const map = light.getContext('2d')!
-    map.fillStyle = 'rgb(' + room.ambient.join(',') + ')'
-    map.fillRect(0, 0, 800, 544)
+    const ambient = room.ambient.map((value) =>
+      Math.min(255, value + (options.parentMode ? 50 : 0)),
+    )
+    map.fillStyle = 'rgb(' + ambient.join(',') + ')'
+    map.fillRect(0, 0, width, height)
     map.globalCompositeOperation = 'lighter'
+    map.scale(1 / scale, 1 / scale)
     for (const [x, y, r, color] of room.lights) {
       if (r <= 0) continue
       const g = map.createRadialGradient(x, y, 0, x, y, r)
@@ -101,7 +116,8 @@ export function paint(
     }
     ctx.save()
     ctx.globalCompositeOperation = room.mode === 1 ? 'multiply' : 'lighter'
-    ctx.drawImage(light, 0, 0)
+    ctx.imageSmoothingEnabled = detail === 2
+    ctx.drawImage(light, 0, 0, width, height, 0, 0, 800, 544)
     ctx.restore()
   }
   surface.refresh()

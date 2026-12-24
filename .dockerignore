@@ -5,6 +5,8 @@
 !tsconfig.json
 !web/*.ts
 !web/*.css
+!web/ui
+!web/ui/**
 !web/index.html
 !nginx.conf
 !LICENSE

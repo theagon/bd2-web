@@ -1,0 +1,9 @@
+There are some kinds of rings in my shop:
+
+                         <0xffffff>Ring of Fitness<0xffff00> - Increases your health  by 100% for five minutes. 
+                  
+
+
+
+
+                         <0xffffff>Fire Ring<0xffff00> - Gives you fire defense from your enemies.

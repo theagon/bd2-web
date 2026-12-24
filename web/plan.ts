@@ -27,6 +27,9 @@ const common = [
   'level.blockshow',
   'level.emptyblockhit',
   'level.emptyblockblow',
+  'weapon.fireball',
+  'ArrowLeft',
+  'ArrowUp',
 ]
 
 export class ResourcePlan {
@@ -89,6 +92,30 @@ export class ResourcePlan {
     this.addActor(ids, character)
     ids.add(character === 'Dwarf1' ? 'bt_chargeIcon' : 'bt_axeIcon')
     return ids
+  }
+
+  results() {
+    return new Set(['Trader'])
+  }
+
+  help() {
+    return new Set([
+      'Dwarf1',
+      'Dwarf2',
+      'Trader',
+      'KeyMain',
+      'Teleport',
+      'ItemPin',
+      'ItemBowl',
+      'ItemMap',
+      'ItemCompass',
+      'WeaponHammer',
+      'Ring1',
+      'Ring2',
+      'Ring3',
+      'Ring4',
+      'Ring5',
+    ])
   }
 
   shop() {

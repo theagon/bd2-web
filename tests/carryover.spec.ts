@@ -221,8 +221,18 @@ test('completing an episode carries belt and permanent items into the next episo
   }
   expect(carry.belt[5]).toEqual({ name: '', level: 0, ammo: 0, item: false })
 
-  // The completion menu already selects episode 2 for the same hero.
-  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  // The completion screen opens the score screen, which returns to the main menu.
+  await expect(canvas).toHaveAttribute('data-screen', 'completed')
+  await page.waitForTimeout(250)
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest', { timeout: 12000 })
   expect(page.url()).toContain('episode=2')
