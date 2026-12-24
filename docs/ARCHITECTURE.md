@@ -18,6 +18,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Scene, menu, transitions and fixed 16 ms ticks | [main.ts](../web/main.ts) |
 | Movement and collisions | [movement.ts](../web/movement.ts), [blocks.ts](../web/blocks.ts) |
 | Map types, room drawing and lifts | [world.ts](../web/world.ts) |
+| Item motion and dig hints | [items.ts](../web/items.ts) |
 | Enemy behaviour and special bosses | [monsters.ts](../web/monsters.ts) |
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
 | Inventory, prices, shop and slot machine | [shop.ts](../web/shop.ts), [machine.ts](../web/machine.ts) |
@@ -30,6 +31,10 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 12). Ride the lift up to room 884 (4, 11). The room origin changes as the camera crosses the boundary. That offset must be excluded from lift movement on the following tick.
 
 [The lift tests](../tests/lift.spec.ts) cover both riding back down and jumping off near the top. [Core tests](../tests/core.spec.ts) cover movement and collision rules. [Reference tests](../tests/reference.spec.ts) exercise enemy behaviour using game data. Full episode playthroughs still need human verification.
+
+## Background rooms
+
+The current room and its four orthogonal neighbours advance each tick. Creatures persist across room changes; away from the current room they regenerate 1 HP per tick, and dead non-boss creatures respawn after 180 seconds only while off-screen. Temporary summons expire and are removed everywhere. Only the current screen targets the player or fires shots, summons and explosions. Item motion runs on all five rooms: out-of-bounds items disappear, dig hints follow the last remaining breakable block and award their score when no breakable blocks remain, and targeted or popped items use the original trajectories.
 
 ## Fidelity notes
 
