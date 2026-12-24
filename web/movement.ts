@@ -67,18 +67,27 @@ export class Hero {
     this.riding = undefined
   }
 
+  private reanchor() {
+    // The original resets stair anchors to the wrapped hero position when the
+    // screen changes, so the diagonal keeps following the hero in the new room.
+    this.anchorX = this.x
+    this.anchorY = this.y
+  }
+
   private edges() {
     const { rooms } = this.level
     const dx = this.x < 0 ? -1 : this.x >= 800 ? 1 : 0
     if (dx && rooms[this.room + dx] && Math.floor(this.room / 80) === Math.floor((this.room + dx) / 80)) {
       this.room += dx
       this.x -= dx * 800
+      this.reanchor()
     }
     this.x = Math.max(0, Math.min(799, this.x))
     const dy = this.y < 0 ? -1 : this.y >= 544 ? 1 : 0
     if (dy && rooms[this.room + dy * 80]) {
       this.room += dy * 80
       this.y -= dy * 544
+      this.reanchor()
     } else if (dy < 0) {
       this.ascent = 0
       this.y = 0
