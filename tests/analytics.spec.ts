@@ -5,6 +5,10 @@ const local = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const origin = 'https://bravedwarves.com'
 type Recorded = { name: string; data: Record<string, string | number> }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // Serve the Docker build and a fake tracker entirely inside the test context.
 async function game(page: Page, mode: 'death' | 'finish' | 'shop') {
   const events: Recorded[] = []
