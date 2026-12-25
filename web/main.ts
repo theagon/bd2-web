@@ -111,6 +111,51 @@ interface Spark {
   counter: number
 }
 
+type ClipFrame = [number, number, string]
+
+const TRADER_ANIMATIONS = ['ask1left', 'ask2left', 'ask3left']
+
+// Plays an exported clip timeline. Each entry is [sheet frame, delay ms, event].
+class TimelinePlayer {
+  private sequence: ClipFrame[] = []
+  private followUp: ClipFrame[] = []
+  private index = 0
+  private elapsed = 0
+
+  play(sequence: ClipFrame[] | undefined, followUp?: ClipFrame[]) {
+    this.sequence = sequence ?? []
+    this.followUp = followUp ?? []
+    this.index = 0
+    this.elapsed = 0
+  }
+
+  advance(delta: number) {
+    if (!this.sequence.length || delta <= 0) return
+    this.elapsed += delta
+    let guard = 0
+    while (guard++ < 1000) {
+      const delay = Math.max(1, this.sequence[this.index]?.[1] ?? 0)
+      if (this.elapsed < delay) break
+      this.elapsed -= delay
+      this.index++
+      if (this.index >= this.sequence.length) {
+        if (this.followUp.length) {
+          this.sequence = this.followUp
+          this.followUp = []
+          this.index = 0
+          this.elapsed = 0
+          break
+        }
+        this.index = 0
+      }
+    }
+  }
+
+  get frame() {
+    return this.sequence[this.index]?.[0] ?? 0
+  }
+}
+
 const OPTION_ROWS: [string, string][] = [
   ['Option_Music', '#ffffff'],
   ['Option_Sound', '#ffffff'],
@@ -256,6 +301,27 @@ class Game extends Phaser.Scene {
   private sparks: Spark[] = []
   private endingTicks = 0
   private endingElapsed = 0
+  private endingClock = 0
+  private endingIdleIndex = 0
+  private endingNextIdle = 0
+  private endingTrader = new TimelinePlayer()
+  private endingHero = new TimelinePlayer()
+  private completedClock = 0
+  private completedIdleIndex = 0
+  private completedNextIdle = 0
+  private completedTrader = new TimelinePlayer()
+  private helpClock = 0
+  private helpIdleIndex = 0
+  private helpNextIdle = 0
+  private helpNextAmbient = 0
+  private helpAmbientCount = 0
+  private helpTrader = new TimelinePlayer()
+  private helpTeleport = new TimelinePlayer()
+  private helpKeyPlayer = new TimelinePlayer()
+  private helpHeroes: { player: TimelinePlayer; step: number; nextChange: number }[] = [
+    { player: new TimelinePlayer(), step: 0, nextChange: 0 },
+    { player: new TimelinePlayer(), step: 0, nextChange: 0 },
+  ]
   private uiTexture!: Phaser.Textures.CanvasTexture
   private uiImage!: Phaser.GameObjects.Image
   private pressed = new Set<string>()
@@ -805,9 +871,129 @@ class Game extends Phaser.Scene {
       touchMode(false)
       return
     }
+    if (screen === 'help') this.resetHelpAnimation()
+    else if (screen === 'completed') this.resetCompletedAnimation()
+    else if (screen === 'ending') this.resetEndingAnimation()
     this.game.canvas.dataset.screen = screen
     this.uiImage.setVisible(true)
     touchMode(screen !== 'map')
+    this.redrawOverlay()
+  }
+
+  private clipTimelines(key: string) {
+    const world: World | undefined = this.cache.json.get('world')
+    return world?.clips[key]?.timeline ?? {}
+  }
+
+  private heroTimeline(hero: number, name: string) {
+    return this.clipTimelines(hero === 1 ? 'Dwarf1' : 'Dwarf2')[name]
+  }
+
+  private playTraderAsk(player: TimelinePlayer, index: number) {
+    const timelines = this.clipTimelines('Trader')
+    const name = TRADER_ANIMATIONS[index % TRADER_ANIMATIONS.length]
+    player.play(timelines[name], timelines.stayleft)
+  }
+
+  private teleportTimeline() {
+    const timelines = this.clipTimelines('Teleport')
+    if (timelines.go_helpleft?.length) return timelines.go_helpleft
+    // Older packs only export GO; GO_HELP uses the same frames with shorter
+    // open and closed holds.
+    return (timelines.goleft ?? []).map(
+      ([frame, delay, event]) => [frame, delay > 1000 ? 3000 : delay, event] as ClipFrame,
+    )
+  }
+
+  private resetHelpAnimation() {
+    this.helpClock = 0
+    this.helpIdleIndex = 0
+    this.helpNextIdle = 0
+    this.helpNextAmbient = 0
+    this.helpAmbientCount = 0
+    this.helpTrader.play(this.clipTimelines('Trader').stayleft)
+    for (let i = 0; i < 2; i++) {
+      const hero = this.helpHeroes[i]
+      hero.step = 0
+      hero.nextChange = 0
+      hero.player.play(this.heroTimeline(i + 1, 'go1left'))
+    }
+    this.helpTeleport.play(this.teleportTimeline())
+    this.helpKeyPlayer.play(this.clipTimelines('KeyMain').goleft)
+  }
+
+  private resetCompletedAnimation() {
+    this.completedClock = 0
+    this.completedIdleIndex = 0
+    this.completedNextIdle = 0
+    this.completedTrader.play(this.clipTimelines('Trader').stayleft)
+  }
+
+  private resetEndingAnimation() {
+    this.endingClock = 0
+    this.endingIdleIndex = 0
+    this.endingNextIdle = 0
+    this.endingTrader.play(this.clipTimelines('Trader').stayleft)
+    this.endingHero.play(this.clipTimelines(this.inv.name).stay1left)
+  }
+
+  private playAmbient(key: string) {
+    if (!this.cache.audio.exists(key)) return
+    const volume = (randomInt() % 20) + 80
+    const pan = randomInt() % 100
+    const master = this.settings.data.soundVolume
+    try {
+      this.sound.play(key, {
+        volume: master > 0 ? Math.min(volume, master) / master : 0,
+        pan: pan / 100,
+      })
+    } catch {}
+  }
+
+  private advanceHelp(delta: number) {
+    const step = Math.min(Math.max(delta, 0), 100)
+    this.helpClock += step
+    const now = this.helpClock
+    if (this.helpNextIdle < now) {
+      this.helpIdleIndex++
+      this.helpNextIdle = now + (randomInt() % 3000) + 2000
+      this.playTraderAsk(this.helpTrader, this.helpIdleIndex)
+    } else {
+      this.helpTrader.advance(step)
+    }
+    const heroIndex = this.helpPage - 1
+    if (heroIndex === 0 || heroIndex === 1) {
+      const hero = this.helpHeroes[heroIndex]
+      if (hero.nextChange < now) {
+        hero.step = (hero.step + 1) & 1
+        hero.nextChange = now + (hero.step !== 0 ? 1000 : 6000)
+        hero.player.play(this.heroTimeline(heroIndex + 1, hero.step !== 0 ? 'strike1left' : 'go1left'))
+      } else {
+        hero.player.advance(step)
+      }
+    }
+    this.helpTeleport.advance(step)
+    this.helpKeyPlayer.advance(step)
+    if (this.helpNextAmbient < now) {
+      this.playAmbient('shop.wave')
+      this.helpAmbientCount++
+      this.helpNextAmbient = now + (randomInt() % 6000) + 1500
+      if (this.helpAmbientCount % 3 === 0) this.playAmbient('shop.gulls')
+    }
+    this.redrawOverlay()
+  }
+
+  private advanceCompleted(delta: number) {
+    const step = Math.min(Math.max(delta, 0), 100)
+    this.completedClock += step
+    const now = this.completedClock
+    if (this.completedNextIdle < now) {
+      this.completedIdleIndex++
+      this.completedNextIdle = now + (randomInt() % 3000) + 2000
+      this.playTraderAsk(this.completedTrader, this.completedIdleIndex)
+    } else {
+      this.completedTrader.advance(step)
+    }
     this.redrawOverlay()
   }
 
@@ -1515,11 +1701,17 @@ class Game extends Phaser.Scene {
     ctx.drawImage(source, 0, 0, source.width, source.height, x, y, source.width, source.height)
   }
 
-  private drawGameSprite(ctx: CanvasRenderingContext2D, key: string, x: number, bottom: number) {
-    const world: World = this.cache.json.get('world')
-    const clip = world.clips[key]
+  private drawClip(
+    ctx: CanvasRenderingContext2D,
+    key: string,
+    player: TimelinePlayer,
+    x: number,
+    bottom: number,
+  ) {
+    const world: World | undefined = this.cache.json.get('world')
+    const clip = world?.clips[key]
     if (!clip) return
-    this.drawGameFrame(ctx, key, 0, x, bottom - clip.height, clip.width, clip.height)
+    this.drawGameFrame(ctx, key, player.frame, x, bottom - clip.height, clip.width, clip.height)
   }
 
   private drawMenuFooter(ctx: CanvasRenderingContext2D) {
@@ -1786,7 +1978,13 @@ class Game extends Phaser.Scene {
       const img = image(UI.help1)
       if (img) ctx.drawImage(img, 200, 200, 356, 145)
     } else if (page === 1 || page === 2) {
-      this.drawGameSprite(ctx, page === 1 ? 'Dwarf1' : 'Dwarf2', 100, 200)
+      this.drawClip(
+        ctx,
+        page === 1 ? 'Dwarf1' : 'Dwarf2',
+        this.helpHeroes[page - 1].player,
+        100,
+        200,
+      )
     } else if (page === 3) {
       this.drawTexture(ctx, 'ItemPin', 50, 100)
       this.drawTexture(ctx, 'ItemBowl', 50, 280)
@@ -1804,15 +2002,15 @@ class Game extends Phaser.Scene {
     } else if (page === 7) {
       const img = image(UI.help8)
       if (img) ctx.drawImage(img, 50, 200, 190, 160)
-      this.drawGameFrame(ctx, 'Teleport', 0, 50, 400, 192, 128)
+      this.drawGameFrame(ctx, 'Teleport', this.helpTeleport.frame, 50, 400, 192, 128)
     } else if (page === 8) {
       const img = image(UI.help9)
       if (img) ctx.drawImage(img, 50, 200, 354, 228)
       for (let i = 0; i < 7; i++) {
-        this.drawGameFrame(ctx, 'KeyMain', 0, 50 + i * 40, 100, 32, 48)
+        this.drawGameFrame(ctx, 'KeyMain', this.helpKeyPlayer.frame, 50 + i * 40, 100, 32, 48)
       }
     }
-    this.drawGameSprite(ctx, 'Trader', 400, 547)
+    this.drawClip(ctx, 'Trader', this.helpTrader, 400, 547)
   }
 
   private drawCredits(ctx: CanvasRenderingContext2D) {
@@ -1835,7 +2033,7 @@ class Game extends Phaser.Scene {
     if (img) ctx.drawImage(img, 475, 275, 240, 180)
     const frame = image(UI.episodeframe)
     if (frame) ctx.drawImage(frame, 459, 259, 272, 212)
-    this.drawGameSprite(ctx, 'Trader', 380, 460)
+    this.drawClip(ctx, 'Trader', this.completedTrader, 380, 460)
     if (!stats) return
     const lines = [
       strings.Completed1 ?? '',
@@ -1876,8 +2074,8 @@ class Game extends Phaser.Scene {
       align: 'center',
       shadow: 0,
     })
-    this.drawGameSprite(ctx, 'Trader', 250, 583)
-    this.drawGameSprite(ctx, this.inv.name, 330, 583)
+    this.drawClip(ctx, 'Trader', this.endingTrader, 250, 583)
+    this.drawClip(ctx, this.inv.name, this.endingHero, 330, 583)
     const particles = this.gameSource('particles')
     if (!particles) return
     for (const spark of this.sparks) {
@@ -2075,7 +2273,18 @@ class Game extends Phaser.Scene {
   }
 
   private advanceEnding(delta: number) {
-    this.endingElapsed += Math.min(delta, 100)
+    const step = Math.min(Math.max(delta, 0), 100)
+    this.endingClock += step
+    const now = this.endingClock
+    this.endingHero.advance(step)
+    if (this.endingNextIdle < now) {
+      this.endingIdleIndex++
+      this.endingNextIdle = now + (randomInt() % 3000) + 2000
+      this.playTraderAsk(this.endingTrader, this.endingIdleIndex)
+    } else {
+      this.endingTrader.advance(step)
+    }
+    this.endingElapsed += step
     while (this.endingElapsed >= 16) {
       this.endingElapsed -= 16
       this.updateEnding()
@@ -2432,7 +2641,9 @@ class Game extends Phaser.Scene {
     if (this.screen !== 'none') {
       this.screenTicks++
       this.music.tick()
-      if (this.screen === 'ending') this.advanceEnding(delta)
+      if (this.screen === 'help') this.advanceHelp(delta)
+      else if (this.screen === 'completed') this.advanceCompleted(delta)
+      else if (this.screen === 'ending') this.advanceEnding(delta)
       if (this.screen === 'completed' && this.screenTicks > 11 && this.down('fire'))
         this.finishCompleted()
       else if (

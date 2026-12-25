@@ -115,6 +115,8 @@ export class ResourcePlan {
       'Ring3',
       'Ring4',
       'Ring5',
+      'shop.wave',
+      'shop.gulls',
     ])
   }
 
