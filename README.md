@@ -66,6 +66,8 @@ On a phone, turn the screen sideways. Slide a thumb across the directional pad a
 
 ![Deluxe main menu, options, map and episode completion screens](docs/screenshots/deluxe.jpg)
 
+[More Deluxe screens: hero and episode select, Help, Credits, Top scores, pause menu and ending](docs/screenshots/deluxe-screens.jpg)
+
 <p align="center">
   <a href="https://bravedwarves.com/support/"><img src="https://bravedwarves.com/support/tavern-preview/01.png" width="640" alt="Fafnir and Thorvald by the tavern fire"></a>
   <br>
