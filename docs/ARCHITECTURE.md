@@ -27,7 +27,8 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Options, key bindings and local top scores | [settings.ts](../web/settings.ts), [scores.ts](../web/scores.ts) |
 | Gamepad polling and action mapping | [gamepad.ts](../web/gamepad.ts) |
 | Episode borders, world map cells and map overlay data | [maps.ts](../web/maps.ts) |
-| Loading overlay, keyboard guide, fullscreen and touch | [screen.ts](../web/screen.ts), [touch.ts](../web/touch.ts), [index.html](../web/index.html) |
+| Held keys and touch controls | [controls.ts](../web/controls.ts), [touch.ts](../web/touch.ts) |
+| Loading overlay, keyboard guide and fullscreen | [screen.ts](../web/screen.ts), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
 
 ## Deluxe screens and input
