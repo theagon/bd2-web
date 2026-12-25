@@ -17,6 +17,7 @@ const SPOT_Y = [300, 100, 100, 100, 100, 100, 100, 300]
 const DWARF_START_X = 690
 const DWARF_STOP_X = 461
 const ARROW_IDLE = 21
+const LEAVE_TICKS = 10
 const SHOP_TITLE_COLOR = '#ff8f00'
 const LABEL_COLOR = '#ff8f00'
 
@@ -144,6 +145,7 @@ export class Shop {
   private question = 0
   private waves = 0
   private time = 0
+  private ticks = 0
   private counter = 0
   private cursor = 0
   private strings: Record<string, string>
@@ -176,6 +178,7 @@ export class Shop {
     this.counter = 0
     this.phase = 'enter'
     this.time = 0
+    this.ticks = 0
     this.nextVoice = this.scene.time.now + 2000 + Math.random() * 3000
     this.cast.setVisible(true)
     this.arrow.setVisible(false).stop().setFrame(0)
@@ -186,11 +189,12 @@ export class Shop {
     this.draw()
   }
   key(code: string) {
-    if (this.phase !== 'buy') return
+    if (this.phase === 'machine') return
     if (code === 'Escape') {
-      this.close()
+      if (this.ticks > LEAVE_TICKS) this.finishLeave()
       return
     }
+    if (this.phase !== 'buy') return
     if (code === 'KeyC') {
       this.swap()
       return
@@ -228,6 +232,11 @@ export class Shop {
     this.phase = 'exit'
     this.arrow.setVisible(false)
     this.hero.play(this.inv.name + 'Shopgo1right')
+  }
+  private finishLeave() {
+    this.cast.setVisible(false)
+    this.layer.setVisible(false)
+    this.leave()
   }
   private select() {
     if (this.phase !== 'buy') return
@@ -267,6 +276,7 @@ export class Shop {
     this.time += Math.min(100, delta)
     while (this.time >= 16) {
       this.time -= 16
+      this.ticks++
       if (this.phase === 'buy') {
         this.counter++
         this.updateArrow()
@@ -277,9 +287,7 @@ export class Shop {
         this.arrow.setVisible(false)
         this.hero.x += 2
         if (this.hero.x > 800) {
-          this.cast.setVisible(false)
-          this.layer.setVisible(false)
-          this.leave()
+          this.finishLeave()
           return
         }
         continue

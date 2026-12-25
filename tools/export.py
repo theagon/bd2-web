@@ -298,6 +298,12 @@ assert len(episodes) == 26 and sum(e['count'] for e in episodes) == 2738
 
 ini = resolve('Items/items.ini').read_text('cp1251')
 files = dict(re.findall(r'\*ITEM\s+(\w+)\s*\{\s*\*ANIMATION_FILE\s+(\w+)', ini))
+item_meta = {}
+for item_name, block in re.findall(r'\*ITEM\s+(\w+)\s*\{([^}]+)\}', ini):
+    def item_number(key):
+        match = re.search(r'\*' + key + r'\s+(\d+)', block, re.I)
+        return int(match.group(1)) if match else 0
+    item_meta[item_name.lower()] = dict(fly=item_number('FLY'), shine=item_number('SHINE'))
 arsenal = {}
 for name, data in weapons.load_weapons(str(DATA)).items():
     path = f'Weapon/Images/{name}.anm'
@@ -357,9 +363,12 @@ for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
 bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')
 bitmap('Fonts/Digits.pcx').crop((0, 0, 100, 20)).save(OUT / 'digits.png')
 bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
-(OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes,clips=clips,goods=goods,
-                                    arsenal=arsenal,defaults=defaults,samples=samples,
-                                    strings={k: v.strip() for k, v in strings.items()})), 'utf8')
+(OUT / 'world.json').write_text(json.dumps(dict(
+            menuPlaylist=[(n.lower(),int(d)) for n,d in re.findall(
+                r'\*TRACK\s+([\w]+)[, ]+(\d+)', resolve('music_list.ini').read_text('cp1251'), re.I)],
+            episodes=episodes,clips=clips,goods=goods,items=item_meta,
+            arsenal=arsenal,defaults=defaults,samples=samples,
+            strings={k: v.strip() for k, v in strings.items()})), 'utf8')
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'

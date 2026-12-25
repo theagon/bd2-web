@@ -15,6 +15,7 @@ export class Effects implements ProjectileEffects {
     if (this.pool.length >= 300) return
     const sprite = this.scene.add.image(x, y, size ? 'explode' + size : 'particles', size ? 0 : row * 20 + 2)
     if (!size) sprite.setOrigin(0)
+    else sprite.setVisible(false)
     this.group.add(sprite)
     this.pool.push({ sprite, dx, dy, row, age: 0 })
   }
@@ -53,11 +54,13 @@ export class Effects implements ProjectileEffects {
       const s = p.sprite
       s.x += p.dx
       s.y += p.dy
-      const frame = p.row < 0 ? Math.max(0, 5 - Math.floor((48 - 2 * p.age) / 8)) : 2 + Math.ceil(p.age / 2)
+      const frame =
+        p.row < 0 ? Math.max(0, 5 - Math.floor((50 - 2 * p.age) / 8)) : 2 + Math.ceil(p.age / 2)
       if ((p.row < 0 ? p.age >= 24 : frame >= 20) || s.x < 0 || s.x >= 800 || s.y < 0 || s.y >= 544) {
         s.destroy()
         return false
       }
+      if (p.row < 0) s.setVisible(frame > 0)
       s.setFrame(p.row < 0 ? frame : p.row * 20 + frame)
       return true
     })

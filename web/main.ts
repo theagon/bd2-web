@@ -13,7 +13,9 @@ import { hitBlock, reveal } from './blocks'
 import {
   countCollectibleItems,
   countHiddenGems,
-  countsTowardItemTotal,
+  countsTowardCollected,
+  itemBob,
+  itemDefinition,
   revealHiddenItems,
   updateRoomItems,
 } from './items'
@@ -191,6 +193,9 @@ async function loadFonts(world: World) {
 }
 
 class Game extends Phaser.Scene {
+  private world!: World
+  private frameCounter = 0
+  private gameNow = 0
   private hero!: Hero
   private combat!: Combat
   private player!: Phaser.GameObjects.Sprite
@@ -259,6 +264,13 @@ class Game extends Phaser.Scene {
   private uiTexture!: Phaser.Textures.CanvasTexture
   private uiImage!: Phaser.GameObjects.Image
   private pressed = new Set<string>()
+  private menuTracks: import('./music').Track[] = [
+    ['mines2', 120],
+    ['mines2', 120],
+    ['shop', 180],
+  ]
+  private repeatCode?: string
+  private repeatTicks = 0
 
   preload() {
     this.load.setPath('game/')
@@ -295,7 +307,18 @@ class Game extends Phaser.Scene {
   }
 
   private startGame(world: World, carry: CarryData | null) {
+    this.world = world
+    this.frameCounter = 0
+    this.gameNow = 0
     const e = this.episode
+    for (const room of Object.values(e.rooms)) {
+      room.items.forEach((item, index) => {
+        if (item.slot === undefined) item.slot = index
+      })
+      room.hiddenItems?.forEach((item, index) => {
+        if (item.slot === undefined) item.slot = index
+      })
+    }
     this.itemsTotal = countCollectibleItems(e.rooms)
     this.secretsTotal = countHiddenGems(e.rooms)
     this.progress = new Progress()
@@ -311,14 +334,10 @@ class Game extends Phaser.Scene {
       if (applied) this.applyCarry(applied)
     }
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
-    this.music = new Music(e.playlist)
+    // v1 packs predate menuPlaylist; the root tracks are part of the pack.
+    this.menuTracks = world.menuPlaylist ?? this.menuTracks
+    this.music = new Music(this.atTitle ? this.menuTracks : e.playlist)
     this.applySettings()
-    const candidates = Object.values(e.rooms).flatMap((room) =>
-      room.items.filter((i) => i.name === 'KeyMain'),
-    )
-    Phaser.Utils.Array.Shuffle(candidates)
-      .slice(e.keys)
-      .forEach((item) => this.picked.add(item))
     this.surface = this.textures.createCanvas('room', 800, 544)!
     this.add.image(0, 0, 'room').setOrigin(0)
     this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
@@ -387,6 +406,7 @@ class Game extends Phaser.Scene {
     }
     const handleKeyUp = (event: KeyboardEvent) => {
       this.pressed.delete(event.code)
+      if (this.repeatCode === event.code) this.repeatCode = undefined
     }
     const clearPressed = () => this.pressed.clear()
     bindTouch(action)
@@ -426,7 +446,6 @@ class Game extends Phaser.Scene {
         this.showHud()
       },
       () => {
-        this.portalTime = this.time.now + 5000
         touchMode(false)
         this.music.resume()
       },
@@ -436,6 +455,7 @@ class Game extends Phaser.Scene {
 
     this.music.interrupt('shop')
     touchMode(true)
+    this.repeatCode = undefined
     this.shop.open()
   }
 
@@ -446,6 +466,7 @@ class Game extends Phaser.Scene {
     })
     this.music.interrupt('forest')
     touchMode(true)
+    this.repeatCode = undefined
     this.machine.open()
   }
 
@@ -456,6 +477,7 @@ class Game extends Phaser.Scene {
   }
 
   private openDialog(mode: 'save' | 'load') {
+    this.repeatCode = undefined
     this.dialogMode = mode
     this.dialogSlot = 0
     this.dialogOpened = this.time.now
@@ -479,6 +501,7 @@ class Game extends Phaser.Scene {
   }
 
   private dialogKey(code: string) {
+    code = this.screenCode(code)
     if (code === 'Escape') {
       this.closeDialog()
       return
@@ -676,6 +699,7 @@ class Game extends Phaser.Scene {
     this.completionStats = null
     this.victory = 0
     this.portalTime = 0
+    this.gameNow = 0
     this.combat.immune = 0
     this.dialogMode = null
     this.dialogArrow = undefined
@@ -797,6 +821,8 @@ class Game extends Phaser.Scene {
   }
 
   private showScreen(screen: Screen) {
+    this.repeatCode = undefined
+    this.repeatTicks = 0
     this.screen = screen
     this.screenTicks = 0
     if (screen === 'none') {
@@ -820,7 +846,7 @@ class Game extends Phaser.Scene {
 
   private openMainMenu() {
     this.atTitle = true
-    this.music?.restore()
+    this.music?.setTracks(this.menuTracks)
     this.game.canvas.dataset.menu = 'new'
     this.menuSelection = 0
     this.menuLoadMode = false
@@ -881,15 +907,67 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private screenCode(code: string) {
+    const keys = this.settings.data.keys
+    if (keys.up && code === keys.up) return 'ArrowUp'
+    if (keys.down && code === keys.down) return 'ArrowDown'
+    if (keys.left && code === keys.left) return 'ArrowLeft'
+    if (keys.right && code === keys.right) return 'ArrowRight'
+    return code
+  }
+
+  private modalCode(code: string) {
+    const keys = this.settings.data.keys
+    if (keys.fire && code === keys.fire) return 'ControlLeft'
+    if (keys.jump && code === keys.jump) return 'Space'
+    return this.screenCode(code)
+  }
+
+  private trackScreenRepeat(code: string) {
+    const modal = this.machine?.active || this.shop?.active || !!this.dialogMode
+    const screens = ['menu', 'episodes', 'options', 'exit']
+    if (
+      !modal &&
+      (this.screen === 'none' || !screens.includes(this.screen))
+    ) {
+      this.repeatCode = undefined
+      return
+    }
+    if (this.screen === 'options' && this.optionsWaiting >= 0) {
+      this.repeatCode = undefined
+      return
+    }
+    const direction = this.screenCode(code)
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(direction)) {
+      this.repeatCode = undefined
+      return
+    }
+    this.repeatCode = code
+    this.repeatTicks = 0
+  }
+
+  private tickScreenRepeat() {
+    if (!this.repeatCode) return
+    const code = this.repeatCode
+    if (!this.pressed.has(code)) {
+      this.repeatCode = undefined
+      return
+    }
+    if (this.repeatTicks++ < 9) return
+    this.repeatTicks = 0
+    this.action(code)
+  }
+
   private action(code: string, key?: string) {
     if (this.assets.waiting) return
     if (this.sound.locked) this.sound.unlock()
+    this.trackScreenRepeat(code)
     if (this.machine?.active) {
-      this.machine.key(code)
+      this.machine.key(this.modalCode(code))
       return
     }
     if (this.shop?.active) {
-      this.shop.key(code)
+      this.shop.key(this.modalCode(code))
       return
     }
     if (this.dialogMode) {
@@ -980,7 +1058,12 @@ class Game extends Phaser.Scene {
     )
   }
 
+  private exitConfirmCode(code: string) {
+    return code === 'Enter' || (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
+  }
+
   private menuKey(code: string, _key?: string) {
+    code = this.screenCode(code)
     if (this.menuLoadMode) {
       if (code === 'Escape') {
         this.menuLoadMode = false
@@ -1059,6 +1142,7 @@ class Game extends Phaser.Scene {
   }
 
   private episodesKey(code: string) {
+    code = this.screenCode(code)
     if (code === 'Escape') {
       this.menuSelection = 0
       this.showScreen('menu')
@@ -1151,6 +1235,7 @@ class Game extends Phaser.Scene {
       }
       return
     }
+    code = this.screenCode(code)
     if (code === 'ArrowUp') {
       this.optionsSelection = (this.optionsSelection + OPTION_ROWS.length - 1) % OPTION_ROWS.length
       this.redrawOverlay()
@@ -1178,7 +1263,7 @@ class Game extends Phaser.Scene {
       return
     }
     const decrease = code === 'ArrowLeft'
-    const change = this.confirmCode(code) || code === 'ArrowLeft' || code === 'ArrowRight'
+    const change = code === 'Enter' || code === 'ArrowLeft' || code === 'ArrowRight'
     if (!change) return
     let repaint = false
     switch (this.optionsSelection) {
@@ -1269,6 +1354,7 @@ class Game extends Phaser.Scene {
   }
 
   private exitKey(code: string) {
+    code = this.screenCode(code)
     if (code === 'Escape') {
       this.resumeGame()
       return
@@ -1291,7 +1377,7 @@ class Game extends Phaser.Scene {
       this.openDialog('load')
       return
     }
-    if (!this.confirmCode(code)) return
+    if (!this.exitConfirmCode(code)) return
     switch (this.exitSelection) {
       case 0:
         this.resumeGame()
@@ -1331,8 +1417,6 @@ class Game extends Phaser.Scene {
   private mapKey(code: string) {
     if (
       code === 'MapToggle' ||
-      code === 'Escape' ||
-      code === 'Enter' ||
       (!!this.settings.data.keys.map && code === this.settings.data.keys.map)
     ) {
       this.resumeGame()
@@ -2145,6 +2229,7 @@ class Game extends Phaser.Scene {
       if (this.picked.has(item)) continue
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
       this.itemSprites.set(item, sprite)
+      this.placeItem(room, item, sprite)
       if (item.name === 'ArrowJump') this.arrows.set(item, sprite)
       if (item.name === 'Teleport') {
         sprite.stop()
@@ -2174,6 +2259,12 @@ class Game extends Phaser.Scene {
     return ids
   }
 
+  private placeItem(room: import('./world').Room, item: Item, sprite: Phaser.GameObjects.Sprite) {
+    const { fly } = itemDefinition(this.world, item.name)
+    const slot = item.slot ?? Math.max(0, room.items.indexOf(item))
+    sprite.setPosition(Math.trunc(item.x), Math.trunc(item.y) - itemBob(this.frameCounter, slot, fly))
+  }
+
   private tickItems() {
     const id = this.hero.room
     let scored = false
@@ -2184,7 +2275,7 @@ class Game extends Phaser.Scene {
         room,
         this.itemStates,
         this.picked,
-        this.time.now,
+        this.gameNow,
       )
       if (score) {
         this.inv.score += score
@@ -2201,7 +2292,7 @@ class Game extends Phaser.Scene {
       }
       if (roomId === id) {
         for (const [item, sprite] of this.itemSprites) {
-          if (!this.picked.has(item)) sprite.setPosition(item.x, item.y)
+          if (!this.picked.has(item)) this.placeItem(room, item, sprite)
         }
       }
     }
@@ -2216,11 +2307,12 @@ class Game extends Phaser.Scene {
       x,
       y,
       radius,
-      this.time.now,
+      this.gameNow,
     )
     for (const item of popped) {
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
       this.itemSprites.set(item, sprite)
+      this.placeItem(room, item, sprite)
       this.objects.add(sprite)
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport')
         this.pickups.set(item, sprite)
@@ -2251,7 +2343,7 @@ class Game extends Phaser.Scene {
       if (sound) this.sound.play(sound)
       this.inv.score += item.score + (this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0)
       if (item.secret) this.inv.secretGemsCollected++
-      else if (countsTowardItemTotal(name)) this.inv.itemsCollected++
+      else if (countsTowardCollected(name)) this.inv.itemsCollected++
       this.picked.add(item)
       this.pickups.delete(item)
       this.itemSprites.delete(item)
@@ -2285,7 +2377,7 @@ class Game extends Phaser.Scene {
       state.time += 16
       this.portalFrames.set(item, state)
     }
-    if (this.time.now < this.portalTime) return
+    if (this.gameNow < this.portalTime) return
     const h = this.hero
     const portals = this.episode.portals
     const p = portals.find(
@@ -2294,13 +2386,15 @@ class Game extends Phaser.Scene {
     if (!p || (p.kind !== 1 && !this.down('down'))) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
+      this.sound.play('TeleportSound')
+      this.portalTime = this.gameNow + 5000
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
       return
     }
     const dest = portals.find((t) => t.id === p.dest)
     if (!dest || !this.episode.rooms[dest.room]) return
     this.sound.play('TeleportSound')
-    this.portalTime = this.time.now + 5000
+    this.portalTime = this.gameNow + 5000
     Object.assign(h, {
       x: dest.x + 32,
       y: dest.y + 62,
@@ -2312,6 +2406,8 @@ class Game extends Phaser.Scene {
   }
 
   private tick() {
+    this.frameCounter++
+    this.gameNow += 16
     const h = this.hero
     const before = h.room
     for (const lift of this.lifts) {
@@ -2344,10 +2440,11 @@ class Game extends Phaser.Scene {
         )
       this.sound.play('level.blockshow')
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
-      const dist = (i: Item) => Math.hypot(i.x - block[1] - (block[5] || 0) / 2, i.y - block[2] - 100)
-      const arrow = Array.from(this.arrows.keys()).sort((a, b) => dist(a) - dist(b))[0]
-      if (arrow && dist(arrow) < 100) {
-        this.arrows.get(arrow)?.destroy()
+      const centerX = block[1] + (block[5] || 0) / 2
+      for (const [arrow, sprite] of [...this.arrows]) {
+        if (Math.abs(arrow.x - centerX) >= 100 || Math.abs(arrow.y - block[2] - 100) >= 100)
+          continue
+        sprite.destroy()
         this.arrows.delete(arrow)
         this.itemSprites.delete(arrow)
         this.picked.add(arrow)
@@ -2417,6 +2514,7 @@ class Game extends Phaser.Scene {
   update(_: number, delta: number) {
     if (!this.started || this.assets.waiting) return
     this.pollGamepad()
+    this.tickScreenRepeat()
     if (this.dialogMode) {
       this.tickDialogArrow()
       return

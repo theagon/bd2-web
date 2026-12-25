@@ -266,7 +266,7 @@ test('game state round-trips through slots and loads across episode and hero', a
     map: false,
     moneyBet: 0,
     moneyWon: 0,
-    items: 1,
+    items: 2,
     secretItems: 0,
     visited: ['5_12'],
     taken: ['5_12_480_390'],

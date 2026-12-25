@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { Level } from './movement'
 
 export type Clip = { width: number; height: number; timeline: Record<string, [number, number, string][]> }
-export type Item = { name: string; x: number; y: number; score: number; secret?: boolean }
+export type Item = { name: string; x: number; y: number; score: number; slot?: number; secret?: boolean }
 export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: number; boss: boolean }
 type Color = [number, number, number]
 export type Layer = [string, number, number, boolean, string, number?, number?, number?, string?, boolean?]
@@ -54,8 +54,10 @@ export type Weapon = {
 export type World = {
   assets: Record<string, [string, number]>
   episodes: { name: string; title?: string; count: number }[]
+  menuPlaylist?: import('./music').Track[]
   clips: Record<string, Clip>
   goods: import('./shop').Product[]
+  items?: Record<string, import('./items').ItemDefinition>
   samples: Record<string, string>
   strings?: Record<string, string>
   arsenal: Record<string, { size: [number, number]; levels: Weapon[] }>

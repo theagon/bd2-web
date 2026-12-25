@@ -147,7 +147,7 @@ export class Hero {
       this.action = 'jump'
     } else {
       this.action = 'fall'
-      for (let dy = -10; dy <= (slowed ? 2 : 5); dy++) {
+      for (let dy = -10; dy <= (slowed ? 3 : 5); dy++) {
         const y = this.y + dy
         if ((y + 1) % 16 === 0 && this.floor(y)) {
           this.y = y
@@ -155,7 +155,7 @@ export class Hero {
           return
         }
       }
-      this.y += slowed ? 2 : 5
+      this.y += slowed ? 3 : 5
     }
     this.edges()
   }

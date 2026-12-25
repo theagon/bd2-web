@@ -37,7 +37,7 @@ export class Combat {
         : this.hero.action
   }
   get cleared() {
-    return !this.units.some((u) => u.hostile && u.targetable)
+    return !this.units.some((u) => u.hostile && u.data.hp > 0)
   }
   constructor(
     private scene: Phaser.Scene,
@@ -342,14 +342,25 @@ export class Combat {
       damage: (power, hit) => this.hurt(power, hit),
     }
     const pin = this.inv.has('ItemPin')
-    const alarms = new Set<string>()
+    const proximity = new Set<string>()
+    const hurt = new Map<string, Monster[]>()
+    const team = (unit: Monster) => `${unit.hostile ? 'enemy' : 'ally'}:${unit.type}`
     for (const u of this.units) {
       if (
         (u.type === 'Bee' || u.type === 'Bat') &&
         !pin &&
         Math.hypot(u.body.x - player.x, u.body.y - player.y) < 200
       )
-        alarms.add(u.type)
+        proximity.add(team(u))
+      if (u.hurtAlarm) {
+        if (!pin) {
+          const key = team(u)
+          const list = hurt.get(key) ?? []
+          list.push(u)
+          hurt.set(key, list)
+        }
+        u.hurtAlarm = false
+      }
     }
     for (const u of this.units.slice()) {
       if (u.expires <= this.now) {
@@ -363,11 +374,14 @@ export class Combat {
             Math.hypot(a.body.x - u.body.x, a.body.y - u.body.y) -
             Math.hypot(b.body.x - u.body.x, b.body.y - u.body.y),
         )[0]
-      if (!u.hostile && !nearest) {
-        u.data.hp = 0
-        continue
-      }
-      u.tick(nearest?.body ?? player, alarms.has(u.type), pin)
+      const key = team(u)
+      const alarm =
+        proximity.has(key) || (hurt.get(key)?.some((source) => source !== u) ?? false)
+      u.tick(
+        nearest?.body ?? (u.hostile ? player : null),
+        alarm,
+        pin,
+      )
     }
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {
