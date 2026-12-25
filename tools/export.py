@@ -351,6 +351,8 @@ export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
 bitmap('Map/message.bmp').save(OUT / 'message.png')
+# Sprites/sprites.frm: message rectsx = 0,0,48,50
+bitmap('Sprites/sprites.bmp').crop((0, 0, 48, 50)).save(OUT / 'scroll.png')
 bitmap('particles.pcx').save(OUT/'particles.png')
 for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
     bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')

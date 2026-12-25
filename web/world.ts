@@ -14,7 +14,7 @@ export type Room = {
   items: Item[]
   hiddenItems?: Item[]
   enemies: Enemy[]
-  messages: { x: number; y: number; text: string }[]
+  messages: { x: number; y: number; text: string; active?: boolean }[]
   layers: Layer[]
   background: string
   ambient: Color
