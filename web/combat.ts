@@ -118,7 +118,10 @@ export class Combat {
       grid,
       (name) => {
         if (this.current !== roomId) return
-        this.scene.sound.play('creatures.' + name, { pan: unit.body.x / 400 - 1 })
+        const key = 'creatures.' + name
+        const file = this.world.samples?.[key]
+        if (!file || !this.world.assets?.[file]) return
+        this.scene.sound.play(key, { pan: unit.body.x / 400 - 1 })
       },
     )
     return unit

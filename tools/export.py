@@ -104,6 +104,50 @@ def level_elements(path):
         offset += 60
 
 
+def level_sounds(path):
+    data = path.read_bytes()
+    if data[:3] != b'LVL':
+        raise ValueError(f'Not a LVL file: {path}')
+    lights = struct.unpack_from('<I', data, 0x04)[0]
+    creatures = struct.unpack_from('<I', data, 0x10)[0]
+    elements = struct.unpack_from('<I', data, 0x14)[0]
+    items = struct.unpack_from('<I', data, 0x38)[0]
+    objects = struct.unpack_from('<I', data, 0x3c)[0]
+    link_count = struct.unpack_from('<I', data, 0x40)[0]
+    offset = 0x58 + lights * 24 + elements * 60 + creatures * 10 + items * 26
+    sounds = []
+    for _ in range(objects):
+        name = data[offset:offset + 64].split(b'\0', 1)[0].decode('latin1')
+        x, y, param, a, b = struct.unpack_from('<hhHii', data, offset + 64)
+        sounds.append([name, x, y, param, a, b])
+        offset += 78
+    links = []
+    for _ in range(link_count):
+        links.append(struct.unpack_from('<i', data, offset)[0])
+        offset += 4
+    if offset != len(data):
+        raise ValueError(f'Parsed {offset} bytes of {len(data)}: {path}')
+    return sounds, links
+
+
+def parse_ini(path):
+    sections = {}
+    current = None
+    for raw_line in path.read_text('cp1251').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(';'):
+            continue
+        section = re.fullmatch(r'\[(.+)\]', line)
+        if section:
+            current = sections.setdefault(section[1].strip(), {})
+            continue
+        if current is None or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        current[key.strip()] = value.strip()
+    return sections
+
+
 def export_episode(index, name):
     title = episode_titles.get(('episode_' + name).lower(), name)
     folder = 'Levels/' + name + '/'
@@ -126,6 +170,7 @@ def export_episode(index, name):
             continue
         x, y = map(int, match.groups())
         room = level.load_level_file(str(path))
+        sounds, links = level_sounds(path)
         hidden_items = []
         for element_name, element_x, element_y, flags in level_elements(path):
             if flags & 64:
@@ -174,12 +219,12 @@ def export_episode(index, name):
             layer = [tile, obj['x'], obj['y'], obj['flip_x'], kind]
             if kind in ('faith','break'):
                 layer.extend([obj['sx'],obj['sy'],5])
-            name = obj.get('name', '')
+            element = obj.get('name', '')
             terrific = bool(obj.get('terrific'))
-            if terrific or name.lower().startswith('cage'):
+            if terrific or element.lower().startswith('cage'):
                 while len(layer) < 8:
                     layer.append(None)
-                layer.append(name or None)
+                layer.append(element or None)
                 if terrific:
                     layer.append(True)
             layers.append(layer)
@@ -195,7 +240,8 @@ def export_episode(index, name):
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
             clear=head['on_clear_event'],mode=head['light_mode'], lights=[[i['x'],i['y'],i['radius'],rgb(i['color'])]
-                                             for i in room['lights']])
+                                             for i in room['lights']],
+            sounds=sounds, links=links)
         if hidden_items:
             data['hiddenItems'] = hidden_items
         rooms[str(x + y*80)] = data
@@ -222,10 +268,12 @@ def export_episode(index, name):
                 resolve(folder+'music_list.ini').read_text('cp1251'), re.I)]
     hp = {k.strip().replace('\\','_'):int(v) for k,v in re.findall(r'(?m)^([^=\n]+)=\s*(\d+)',
           resolve(folder+'CreaturesHP.ini').read_text('cp1251'))}
+    global_path = folder + 'global_sounds.ini'
+    global_sounds = parse_ini(resolve(global_path)) if global_path.lower() in paths else {}
     payload = dict(name=name, title=title, playlist=playlist,hp=hp,rooms=rooms, start=x+y*80, player=pair('Player start'),
                    routes=[r for r in routes if r],lift=lift,portals=portals,
                    head=bool(int(setting('Check head'))), keys=int(setting('Main keys')),
-                   opened=texture(lib, opened))
+                   opened=texture(lib, opened), globalSounds=global_sounds)
     (OUT / f'episode{index}.json').write_text(json.dumps(payload,separators=(',',':')), 'utf8')
     return dict(name=name, title=title, count=len(rooms))
 
@@ -329,15 +377,14 @@ bitmap('Shop/SlotMachine/chain.bmp').save(OUT / 'chain.png')
 for i in range(1, 7):
     bitmap(f'Shop/SlotMachine/pic0{i}.bmp').save(OUT / f'pic0{i}.png')
 samples = {}
-for group in ('Weapon','Shop','Creatures','Level'):
-    for name,file in re.findall(r'\*SOUND\s+(\w+)\s*\{\s*\*FILE\s+([^\s]+)',resolve('Sound/'+group+'.ini').read_text('cp1251')):
-        key = (group+'.'+name).lower()
-        if group=='Level' and key not in ('level.blockshow','level.emptyblockhit','level.emptyblockblow'):
+for ini in sorted((DATA / 'Sound').glob('*.ini')):
+    group = ini.stem
+    for name, file in re.findall(r'\*SOUND\s+(\w+)\s*\{\s*\*FILE\s+([^\s]+)', ini.read_text('cp1251')):
+        key = (group + '.' + name).lower()
+        if key in samples:
             continue
-        if group=='Creatures' and key not in ('creatures.frog','creatures.bat','creatures.spider','creatures.skel_archer'):
-            continue
-        samples[key] = key+'.ogg'
-        (OUT/samples[key]).write_bytes(resolve('Sound/'+file).read_bytes())
+        samples[key] = key + '.ogg'
+        (OUT / samples[key]).write_bytes(resolve('Sound/' + file).read_bytes())
 for name in sorted(items):
     export_clips(name, 'Items/' + files[name] + '.anm')
 for name in sorted(enemies | {'Helicopter'}):

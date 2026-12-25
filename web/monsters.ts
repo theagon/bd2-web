@@ -336,6 +336,7 @@ export class Monster implements Shooter {
     if (this.event === 'end_eye_look' && this.state === 'eye_look' && ++this.phase >= 2)
       this.state = 'eye_down'
     if (this.event === 'end_rise') {
+      this.playSound('ghost')
       this.state = 'go1'
       this.startFlight(3, this.goal ?? undefined)
     }
@@ -417,7 +418,10 @@ export class Monster implements Shooter {
           this.playSound('skel_archer')
         }
         if (this.event === 'riseend') this.state = 'stay1'
-        if (this.state === 'stay1' && !this.use && !this.attack) this.state = 'down'
+        if (this.state === 'stay1' && !this.use && !this.attack) {
+          this.state = 'down'
+          this.playSound('skel_down')
+        }
         if (this.event === 'downend') this.state = 'wait'
         this.vulnerable = this.state !== 'wait'
         if (this.state !== 'stay1') {

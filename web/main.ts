@@ -7,6 +7,7 @@ import Phaser from 'phaser'
 import { Hero } from './movement'
 import { Combat } from './combat'
 import { Music } from './music'
+import { AmbientSounds } from './ambient'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
@@ -216,6 +217,8 @@ class Game extends Phaser.Scene {
   private progress!: Progress
   private inv!: Inventory
   private music!: Music
+  private ambient!: AmbientSounds
+  private ambientTime = 0
   private shop?: Shop
   private machine?: Machine
   private assets!: Resources
@@ -312,6 +315,12 @@ class Game extends Phaser.Scene {
     }
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     this.music = new Music(e.playlist)
+    this.ambient = new AmbientSounds({
+      has: (name) => !!this.sampleFile(name),
+      play: (name, volume, pan) => this.playSample(name, volume, pan),
+    })
+    this.ambient.loadEpisode(e)
+    this.ambientTime = 0
     this.applySettings()
     const candidates = Object.values(e.rooms).flatMap((room) =>
       room.items.filter((i) => i.name === 'KeyMain'),
@@ -634,6 +643,7 @@ class Game extends Phaser.Scene {
       action: 'fall',
       ladder: false,
       riding: undefined,
+      inWater: false,
     })
 
     const inv = this.inv
@@ -696,6 +706,8 @@ class Game extends Phaser.Scene {
       this.combat.silentKill()
       this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
     }
+    this.ambientTime = 0
+    this.ambient.loadEpisode(this.episode)
     const ids = new Set([
       ...this.assets.plan.room(room),
       ...this.assets.plan.addBelt(inv.belt.slots.filter((slot) => !!slot)),
@@ -821,6 +833,7 @@ class Game extends Phaser.Scene {
   private openMainMenu() {
     this.atTitle = true
     this.music?.restore()
+    this.ambient?.reset()
     this.game.canvas.dataset.menu = 'new'
     this.menuSelection = 0
     this.menuLoadMode = false
@@ -2128,6 +2141,23 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private sampleFile(name: string) {
+    const world: World | undefined = this.cache.json.get('world')
+    const id = name.toLowerCase()
+    const file = world?.samples?.[id]
+    return file && world?.assets?.[file] ? { id, file } : null
+  }
+
+  private playSample(name: string, volume = 100, pan = 0) {
+    const sample = this.sampleFile(name)
+    if (!sample || !this.cache.audio.exists(sample.id)) return
+    const setting = this.settings.data.soundVolume
+    if (setting <= 0 || volume <= 0) return
+    const level = Math.min(volume, setting) / setting
+    const position = Math.max(-1, Math.min(1, pan / 100))
+    this.sound.play(sample.id, { volume: level, pan: position })
+  }
+
   private showRoom() {
     this.combat.leave()
     this.objects.removeAll(true)
@@ -2154,6 +2184,7 @@ class Game extends Phaser.Scene {
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport') this.pickups.set(item, sprite)
     }
     this.combat.enter(room.enemies, this.objects)
+    this.ambient.enterScreen(String(id), room.sounds, room.links)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
     document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
@@ -2313,6 +2344,7 @@ class Game extends Phaser.Scene {
 
   private tick() {
     const h = this.hero
+    this.ambientTime += 16
     const before = h.room
     for (const lift of this.lifts) {
       const { x, y } = lift.sprite
@@ -2323,6 +2355,10 @@ class Game extends Phaser.Scene {
       }
     }
     h.platforms = this.lifts.map((l) => l.sprite)
+    const inWater = h.waterAt()
+    if (inWater && !h.inWater)
+      this.playSample('level.watersplash', this.settings.data.musicVolume, 50)
+    h.inWater = inWater
     h.tick(
       +this.down('right') - +this.down('left'),
       this.down('jump'),
@@ -2365,6 +2401,7 @@ class Game extends Phaser.Scene {
     const old = state()
     const lives = this.inv.lives
     this.combat.tick(this.down('fire'))
+    this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
