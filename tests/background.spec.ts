@@ -29,6 +29,9 @@ function fakeScene() {
     setOrigin() {
       return this
     },
+    setDepth() {
+      return this
+    },
     setPosition(nx: number, ny: number) {
       this.x = nx
       this.y = ny

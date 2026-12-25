@@ -61,8 +61,8 @@ export class Combat {
         if (Math.hypot(p.x - hero.x, p.y - hero.y) < 50) inv.score -= Math.trunc(inv.score / 100)
       },
     )
-    this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0)
-    this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0)
+    this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0).setDepth(-3)
+    this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0).setDepth(-3)
   }
 
   private wall = (x: number, y: number) => {
@@ -309,8 +309,11 @@ export class Combat {
       }
       this.attackUntil = this.now + duration
     }
-    if (this.strike && slot.ready < this.now && this.shots.fire(owner, slot, slot.name)) {
-      if (!this.world.arsenal[slot.name].levels[0].unlimited) slot.remaining--
+    const level = Math.max(1, Math.trunc(slot.level || 1))
+    if (this.strike && slot.ready < this.now && this.shots.fire(owner, slot, slot.name, level)) {
+      const rules = this.world.arsenal[slot.name].levels
+      const rule = rules[level - 1] ?? rules[0]
+      if (!rule.unlimited) slot.remaining--
     }
   }
 

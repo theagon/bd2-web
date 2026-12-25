@@ -196,6 +196,7 @@ class Game extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite
   private episode!: Episode
   private objects!: Phaser.GameObjects.Container
+  private units!: Phaser.GameObjects.Container
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
   private arrows = new Map<Item, Phaser.GameObjects.Sprite>()
   private portalItems = new Map<Item, Phaser.GameObjects.Sprite>()
@@ -277,7 +278,9 @@ class Game extends Phaser.Scene {
     this.assets = new Resources(this, plan)
     preloadBase()
     onImageLoad(() => {
-      if (this.started && this.screen !== 'none') this.redrawOverlay()
+      if (!this.started) return
+      if (this.screen !== 'none') this.redrawOverlay()
+      else this.showHud()
     })
     const pending = readCarry()
     const carry = pending && pending.to === index && pending.hero === heroNumber ? pending : null
@@ -320,9 +323,12 @@ class Game extends Phaser.Scene {
       .slice(e.keys)
       .forEach((item) => this.picked.add(item))
     this.surface = this.textures.createCanvas('room', 800, 544)!
-    this.add.image(0, 0, 'room').setOrigin(0)
-    this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
-    this.objects = this.add.container()
+    this.add.image(0, 0, 'room').setOrigin(0).setDepth(-6)
+    this.lifts = e.routes.map((r) =>
+      new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0).setDepth(-4)),
+    )
+    this.objects = this.add.container().setDepth(-5)
+    this.units = this.add.container().setDepth(-2)
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
     this.add.image(0, 486, 'panel').setOrigin(0)
     this.combat = new Combat(this, this.hero, this.inv, world, e)
@@ -581,7 +587,7 @@ class Game extends Phaser.Scene {
   private beltData(): BeltSlotData[] {
     return this.inv.belt.slots.map((slot) => ({
       name: slot?.name ?? '',
-      level: slot ? 1 : 0,
+      level: slot ? slot.level : 0,
       ammo: slot ? Math.trunc(slot.remaining) : 0,
       item: !!slot?.item,
     }))
@@ -590,21 +596,23 @@ class Game extends Phaser.Scene {
   private restoreBelt(belt: BeltSlotData[]) {
     const world: World = this.cache.json.get('world')
     const inv = this.inv
-    const slots = Array<{ name: string; remaining: number; item: boolean; ready: number } | undefined>(
-      6,
-    ).fill(undefined)
+    const slots = Array<
+      { name: string; remaining: number; item: boolean; ready: number; level: number } | undefined
+    >(6).fill(undefined)
     validBeltSlots(world, belt).forEach((slot, i) => {
       if (i >= slots.length || !slot.name) return
+      const maxLevel = slot.item ? 1 : (world.arsenal[slot.name]?.levels.length ?? 1)
       slots[i] = {
         name: slot.name,
         item: slot.item,
         remaining: Math.max(0, Math.trunc(slot.ammo)),
         ready: 0,
+        level: Math.min(Math.max(1, Math.trunc(slot.level) || 1), maxLevel),
       }
     })
     if (!slots[0]) {
       const name = inv.dwarf === 1 ? 'bt_charge' : 'bt_axe'
-      slots[0] = { name, item: false, remaining: 500, ready: 0 }
+      slots[0] = { name, item: false, remaining: 500, ready: 0, level: 1 }
     }
     inv.belt.slots = slots
     inv.belt.current = 0
@@ -2109,28 +2117,84 @@ class Game extends Phaser.Scene {
           this.hud.add(this.add.image(x + 2 + k * 9, 577, 'smallDigits', Number(n)).setOrigin(0))
         })
     })
-    const map = this.add.graphics()
-    this.hud.add(map)
     const id = this.hero.room
-    for (const n of Object.keys(this.episode.rooms).map(Number)) {
-      const x = (n % 80) - (id % 80),
-        y = Math.floor(n / 80) - Math.floor(id / 80)
-      if (x < -5 || x >= 5 || Math.abs(y) > 2) continue
-      if (this.visited.has(n) || this.inv.owned.has('ItemMap'))
-        map.fillStyle(n === id ? 0xb42714 : 0x80552d).fillRect(210 + x * 9, 563 + y * 9, 8, 8)
-      if (
-        this.inv.owned.has('ItemCompass') &&
-        this.episode.rooms[n].items.some((i) => i.name === 'KeyMain' && !this.picked.has(i))
+    const column = id % 80
+    const row = Math.floor(id / 80)
+    const inside = (c: number, r: number) => c >= 0 && c < 80 && r >= 0 && r < 40
+    const visited = (c: number, r: number) => inside(c, r) && this.visited.has(c + r * 80)
+    const hasKey = (c: number, r: number) =>
+      !!this.episode.rooms[c + r * 80]?.items.some(
+        (item) => item.name === 'KeyMain' && !this.picked.has(item),
       )
-        map.fillStyle(0xffcc00).fillCircle(214 + x * 9, 567 + y * 9, 3)
-      if (this.inv.owned.has('ItemPendant') && this.episode.portals.some((p) => p.room === n && p.kind !== 3))
-        map.fillStyle(0x2873ae).fillCircle(214 + x * 9, 567 + y * 9, 3)
+    const hasTeleport = (c: number, r: number) =>
+      this.episode.portals.some((portal) => portal.room === c + r * 80 && portal.kind !== 3)
+    const showAll = this.inv.owned.has('ItemMap')
+    const showKeys = this.inv.owned.has('ItemCompass')
+    const showTeleports = this.inv.owned.has('ItemPendant')
+    const cells = image(UI.cells)
+    if (this.textures.exists('hud-map')) this.textures.remove('hud-map')
+    const map = this.textures.createCanvas('hud-map', 91, 46)!
+    const ctx = map.context
+    ctx.imageSmoothingEnabled = false
+    const picture = (frame: number, x: number, y: number) => {
+      if (cells) ctx.drawImage(cells, frame * 10, 0, 10, 10, x, y, 10, 10)
     }
+    const openWalls: [number, number][] = [
+      [WorldCell.WallLeft, 0],
+      [WorldCell.WallRight, 1],
+      [WorldCell.WallTop, 2],
+      [WorldCell.WallBottom, 3],
+    ]
+    const closedWalls: [number, number][] = [
+      [WorldCell.WallLeft, 4],
+      [WorldCell.WallRight, 5],
+      [WorldCell.WallTop, 6],
+      [WorldCell.WallBottom, 7],
+    ]
+    for (let j = 0; j < 5; j++) {
+      for (let i = 0; i < 10; i++) {
+        const c = column - 5 + i
+        const r = row - 2 + j
+        if (!inside(c, r)) continue
+        const flags = this.episodeMap.at(c, r)
+        if (!(flags & WorldCell.Exists)) continue
+        const realVisit = visited(c, r)
+        const seen = realVisit || visited(i, j)
+        if (!seen && !showAll) continue
+        const x = i * 9
+        const y = j * 9
+        picture(realVisit ? 8 : 11, x, y)
+        if (c === column && r === row) picture(9, x, y)
+        if (showKeys && hasKey(c, r)) picture(10, x, y)
+        if (showTeleports && hasTeleport(c, r)) picture(12, x, y)
+        for (const [flag, frame] of openWalls) {
+          if ((flags & flag) === 0) picture(frame, x, y)
+        }
+      }
+    }
+    for (let j = 0; j < 5; j++) {
+      for (let i = 0; i < 10; i++) {
+        const c = column - 5 + i
+        const r = row - 2 + j
+        if (!inside(c, r)) continue
+        const flags = this.episodeMap.at(c, r)
+        if (!(flags & WorldCell.Exists)) continue
+        if (!showAll && !visited(c, r)) continue
+        const x = i * 9
+        const y = j * 9
+        for (const [flag, frame] of closedWalls) {
+          if ((flags & flag) !== 0) picture(frame, x, y)
+        }
+      }
+    }
+    map.refresh()
+    this.hud.add(this.add.image(165, 545, 'hud-map').setOrigin(0))
   }
 
   private showRoom() {
     this.combat.leave()
     this.objects.removeAll(true)
+    this.units.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
     this.portalItems.clear()
@@ -2153,7 +2217,7 @@ class Game extends Phaser.Scene {
       this.objects.add(sprite)
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport') this.pickups.set(item, sprite)
     }
-    this.combat.enter(room.enemies, this.objects)
+    this.combat.enter(room.enemies, this.units)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
     document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
