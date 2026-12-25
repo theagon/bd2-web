@@ -86,10 +86,8 @@ export class Monster implements Shooter {
   damage(power: number) {
     if (!this.targetable) return
     this.wasHit = true
-    if (this.type === '-bb-_Knight') {
-      if (this.guard > this.now) power /= 10
-      if (!this.jump && !this.falling && !this.attack) this.guard = this.now + 1000
-    }
+    if (this.type === '-bb-_Knight' && !this.jump && !this.falling && !this.attack)
+      this.guard = this.now + 1000
     this.data.hp -= power
   }
   private play(name: string) {

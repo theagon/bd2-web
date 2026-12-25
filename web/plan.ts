@@ -87,6 +87,7 @@ export class ResourcePlan {
   initial(character: string) {
     const ids = this.room(this.episode.start)
     for (const id of common) ids.add(id)
+    if (this.world.assets['digitsRed.png']) ids.add('digitsRed')
     ids.add(this.episode.opened)
     ids.add(this.episode.lift)
     this.addActor(ids, character)
@@ -147,7 +148,6 @@ export class ResourcePlan {
       if (p.weapon) this.addWeapon(ids, p.weapon)
       if (p.weapon || p.time) ids.add((p.weapon || p.name) + 'Icon')
     }
-    this.addWeapon(ids, 'bt_stardance')
     for (const s in this.world.samples) if (s.startsWith('shop.')) ids.add(s)
     return ids
   }
@@ -157,7 +157,6 @@ export class ResourcePlan {
     for (const slot of slots) {
       if (!slot.name) continue
       ids.add(slot.name + 'Icon')
-      if (slot.name === 'Ring5') this.addWeapon(ids, 'bt_stardance')
       if (!slot.item && this.world.arsenal[slot.name]) this.addWeapon(ids, slot.name)
     }
     return ids
