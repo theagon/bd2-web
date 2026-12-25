@@ -102,14 +102,7 @@ const keys = document.querySelectorAll<HTMLElement>('.keys kbd')
 for (const key of keys) {
   if ('←→↑↓'.includes(key.innerText)) key.dataset.arrow = ''
 }
-function highlight(event: KeyboardEvent) {
-  if (event.repeat) return
-  const label = labels[event.code]
-  if (!label) return
-  for (const key of keys) {
-    if (key.textContent === label) key.classList.toggle('pressed', event.type === 'keydown')
-  }
+export function highlightKeys(pressed: ReadonlySet<string>) {
+  const active = new Set(Array.from(pressed, (code) => labels[code]))
+  for (const key of keys) key.classList.toggle('pressed', active.has(key.textContent ?? ''))
 }
-window.addEventListener('keydown', highlight)
-window.addEventListener('keyup', highlight)
-window.addEventListener('blur', () => keys.forEach((key) => key.classList.remove('pressed')))

@@ -1,5 +1,6 @@
-import { touchEnabled, bindTouch, held, touchMode, finishInputTick } from './touch'
-import { loading } from './screen'
+import { bindControls } from './controls'
+import { touchEnabled, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
+import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
@@ -139,6 +140,12 @@ const TOUCH_CODES: Record<Action, string> = {
   next: 'KeyX',
   map: 'MapToggle',
 }
+const NUMPAD_CODES: Partial<Record<Action, string>> = {
+  left: 'Numpad4',
+  right: 'Numpad6',
+  up: 'Numpad8',
+  down: 'Numpad2',
+}
 const randomInt = () => Math.floor(Math.random() * 32768)
 const padCode = (action: PadAction): string => {
   if (action === 'confirm' || action === 'jump') return 'Enter'
@@ -194,6 +201,7 @@ class Game extends Phaser.Scene {
   private hero!: Hero
   private combat!: Combat
   private player!: Phaser.GameObjects.Sprite
+  private controls!: ReturnType<typeof bindControls>
   private episode!: Episode
   private objects!: Phaser.GameObjects.Container
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
@@ -258,7 +266,37 @@ class Game extends Phaser.Scene {
   private endingElapsed = 0
   private uiTexture!: Phaser.Textures.CanvasTexture
   private uiImage!: Phaser.GameObjects.Image
-  private pressed = new Set<string>()
+
+  init() {
+    this.controls = bindControls(touchHeld, highlightKeys, {
+      isBound: (code) => ACTIONS.some((action) => this.settings.data.keys[action] === code),
+      ignore: (event) =>
+        event.target instanceof HTMLButtonElement ||
+        event.target instanceof HTMLAnchorElement ||
+        event.target instanceof HTMLInputElement,
+      onKeyDown: (event, fresh) => {
+        if (!this.started) return
+        if (
+          [
+            'ArrowLeft',
+            'ArrowRight',
+            'ArrowUp',
+            'ArrowDown',
+            'Space',
+            'Tab',
+            'Enter',
+            'Escape',
+            'Backspace',
+            'PageUp',
+            'PageDown',
+          ].includes(event.code)
+        )
+          event.preventDefault()
+        if (fresh) this.action(event.code, event.key)
+      },
+    })
+    this.events.once('shutdown', this.controls.destroy)
+  }
 
   preload() {
     this.load.setPath('game/')
@@ -319,6 +357,8 @@ class Game extends Phaser.Scene {
     Phaser.Utils.Array.Shuffle(candidates)
       .slice(e.keys)
       .forEach((item) => this.picked.add(item))
+    this.input.keyboard!.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,CTRL')
+    this.controls.clear()
     this.surface = this.textures.createCanvas('room', 800, 544)!
     this.add.image(0, 0, 'room').setOrigin(0)
     this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
@@ -358,46 +398,7 @@ class Game extends Phaser.Scene {
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
     const action = (code: string) => this.action(code)
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof HTMLButtonElement ||
-        event.target instanceof HTMLAnchorElement ||
-        event.target instanceof HTMLInputElement
-      )
-        return
-      if (event.code) this.pressed.add(event.code)
-      if (
-        [
-          'ArrowLeft',
-          'ArrowRight',
-          'ArrowUp',
-          'ArrowDown',
-          'Space',
-          'Tab',
-          'Enter',
-          'Escape',
-          'Backspace',
-          'PageUp',
-          'PageDown',
-        ].includes(event.code)
-      )
-        event.preventDefault()
-      if (event.repeat) return
-      this.action(event.code, event.key)
-    }
-    const handleKeyUp = (event: KeyboardEvent) => {
-      this.pressed.delete(event.code)
-    }
-    const clearPressed = () => this.pressed.clear()
     bindTouch(action)
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    window.addEventListener('blur', clearPressed)
-    this.events.once('shutdown', () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-      window.removeEventListener('blur', clearPressed)
-    })
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
       this.pointerDown(pointer.x, pointer.y),
     )
@@ -685,7 +686,7 @@ class Game extends Phaser.Scene {
     this.screen = 'none'
     delete this.game.canvas.dataset.screen
     this.uiImage?.setVisible(false)
-    this.pressed.clear()
+    this.controls.clear()
     this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
     touchMode(false)
@@ -1414,9 +1415,11 @@ class Game extends Phaser.Scene {
 
   private down(action: Action) {
     const code = this.settings.data.keys[action]
+    const numpad = NUMPAD_CODES[action]
     return (
-      (!!code && this.pressed.has(code)) ||
-      held(TOUCH_CODES[action]) ||
+      (!!code && this.controls.isPressed(code)) ||
+      (!!numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) ||
+      touchHeld(TOUCH_CODES[action]) ||
       this.gamepad.isDown(action)
     )
   }
