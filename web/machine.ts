@@ -91,7 +91,7 @@ export class Machine {
   ) {
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
-    this.layer = scene.add.container().setVisible(false)
+    this.layer = scene.add.container().setDepth(200).setVisible(false)
     this.menu = scene.add.container()
     this.digits = scene.add.container()
     const image = (x: number, y: number, key: string) =>
