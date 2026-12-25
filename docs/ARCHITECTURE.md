@@ -23,7 +23,8 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
 | Inventory, prices, shop and slot machine | [shop.ts](../web/shop.ts), [machine.ts](../web/machine.ts) |
 | Save slots and completed episodes | [saves.ts](../web/saves.ts) |
-| Loading overlay, keyboard guide, fullscreen and touch | [screen.ts](../web/screen.ts), [touch.ts](../web/touch.ts), [index.html](../web/index.html) |
+| Held keys and touch controls | [controls.ts](../web/controls.ts), [touch.ts](../web/touch.ts) |
+| Loading overlay, keyboard guide and fullscreen | [screen.ts](../web/screen.ts), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
 
 ## Reproducing a room transition

@@ -1,5 +1,6 @@
-import { touchEnabled, bindTouch, held, touchMode, finishInputTick } from './touch'
-import { loading } from './screen'
+import { bindControls } from './controls'
+import { touchEnabled, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
+import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
@@ -95,8 +96,7 @@ class Game extends Phaser.Scene {
   private hero!: Hero
   private combat!: Combat
   private player!: Phaser.GameObjects.Sprite
-  private keys!: Phaser.Types.Input.Keyboard.CursorKeys
-  private fire!: Phaser.Input.Keyboard.Key
+  private controls!: ReturnType<typeof bindControls>
   private episode!: Episode
   private objects!: Phaser.GameObjects.Container
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
@@ -134,6 +134,11 @@ class Game extends Phaser.Scene {
   private message!: Phaser.GameObjects.Text
   private over = false
   private stats!: GameStats
+
+  init() {
+    this.controls = bindControls(touchHeld, highlightKeys)
+    this.events.once('shutdown', this.controls.destroy)
+  }
 
   preload() {
     this.load.setPath('game/')
@@ -186,9 +191,8 @@ class Game extends Phaser.Scene {
     Phaser.Utils.Array.Shuffle(candidates)
       .slice(e.keys)
       .forEach((item) => this.picked.add(item))
-    const keyboard = this.input.keyboard!
-    this.keys = keyboard.createCursorKeys()
-    this.fire = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.CTRL)
+    this.input.keyboard!.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,CTRL')
+    this.controls.clear()
     this.surface = this.textures.createCanvas('room', 800, 544)!
     this.add.image(0, 0, 'room').setOrigin(0)
     this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
@@ -914,7 +918,7 @@ class Game extends Phaser.Scene {
     const p = portals.find(
       (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
     )
-    if (!p || (p.kind !== 1 && !this.keys.down.isDown && !held('ArrowDown'))) return
+    if (!p || (p.kind !== 1 && !this.controls.down)) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
@@ -946,11 +950,11 @@ class Game extends Phaser.Scene {
       }
     }
     h.platforms = this.lifts.map((l) => l.sprite)
-    const k = this.keys
+    const controls = this.controls
     h.tick(
-      +(k.right.isDown || held('ArrowRight')) - +(k.left.isDown || held('ArrowLeft')),
-      k.space.isDown || held('Space'),
-      +(k.down.isDown || held('ArrowDown')) - +(k.up.isDown || held('ArrowUp')),
+      +controls.right - +controls.left,
+      controls.jump,
+      +controls.down - +controls.up,
       this.combat.strike,
     )
     this.teleport()
@@ -989,7 +993,7 @@ class Game extends Phaser.Scene {
       ].join()
     const old = state()
     const lives = this.inv.lives
-    this.combat.tick(this.fire.isDown || held('ControlLeft'))
+    this.combat.tick(controls.attack)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
@@ -1039,12 +1043,7 @@ class Game extends Phaser.Scene {
     }
     if (this.menu.visible || this.dialogMode) return
     if (!this.over && !document.hidden && document.hasFocus()) {
-      const k = this.keys
-      const input =
-        k.left.isDown || k.right.isDown || k.up.isDown || k.down.isDown || k.space.isDown ||
-        this.fire.isDown || held('ArrowLeft') || held('ArrowRight') || held('ArrowUp') ||
-        held('ArrowDown') || held('Space') || held('ControlLeft')
-      this.stats.clock.tick(Math.min(delta, 250), input)
+      this.stats.clock.tick(Math.min(delta, 250), this.controls.active)
     }
     this.elapsed += Math.min(delta, 100)
     while (this.elapsed >= 16 && !this.over && !this.shop?.active && !this.assets.waiting) {
