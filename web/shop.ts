@@ -10,7 +10,7 @@ export type Product = {
   quantity: number
   time: number
 }
-export type Slot = { name: string; remaining: number; item: boolean; ready: number }
+export type Slot = { name: string; remaining: number; item: boolean; ready: number; level: number }
 
 const SPOT_X = [40, 70, 180, 290, 400, 510, 620, 680]
 const SPOT_Y = [300, 100, 100, 100, 100, 100, 100, 300]
@@ -32,7 +32,7 @@ function cycleTime(time: number, cycle: number) {
 
 function belt(name: string) {
   const slots = Array<Slot | undefined>(6).fill(undefined)
-  slots[0] = { name, remaining: 500, item: false, ready: 0 }
+  slots[0] = { name, remaining: 500, item: false, ready: 0, level: 1 }
   return { slots, current: 0 }
 }
 
@@ -132,7 +132,13 @@ export class Inventory {
       else {
         const free = slots.findIndex((s) => !s)
         if (free < 0) return false
-        slots[free] = { name, item: !p.weapon, remaining: p.weapon ? p.quantity : p.time * 60, ready: 0 }
+        slots[free] = {
+          name,
+          item: !p.weapon,
+          remaining: p.weapon ? p.quantity : p.time * 60,
+          ready: 0,
+          level: 1,
+        }
       }
     } else if (p.name === 'ItemLife') this.lives++
     else this.owned.add(p.name)

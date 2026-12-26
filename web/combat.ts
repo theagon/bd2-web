@@ -61,8 +61,8 @@ export class Combat {
       },
       (p, limit) => this.drainGold(p, limit),
     )
-    this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0)
-    this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0)
+    this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0).setDepth(-3)
+    this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0).setDepth(-3)
   }
 
   private drainGold(p: Point, limit: number) {
@@ -312,8 +312,11 @@ export class Combat {
     owner: { body: Body; dir: number; type: string; hostile: boolean },
     slot: import('./shop').Slot,
   ) {
-    if (!this.shots.fire(owner, slot, slot.name)) return false
-    if (!this.world.arsenal[slot.name].levels[0].unlimited) slot.remaining--
+    const level = Math.max(1, Math.trunc(slot.level || 1))
+    if (!this.shots.fire(owner, slot, slot.name, level)) return false
+    const rules = this.world.arsenal[slot.name].levels
+    const rule = rules[level - 1] ?? rules[0]
+    if (!rule.unlimited) slot.remaining--
     return true
   }
 
