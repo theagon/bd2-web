@@ -14,6 +14,9 @@ import portrait2 from './ui/portrait2.jpg'
 import score from './ui/score.jpg'
 import theend from './ui/theend.jpg'
 import title from './ui/title1.jpg'
+import aileron400 from './ui/fonts/aileron-latin-400-normal.woff2?url'
+import aileron700 from './ui/fonts/aileron-latin-700-normal.woff2?url'
+import { UI_FONT } from './draw'
 import creditsText from './ui/text/credits_eng.txt?raw'
 import hp1 from './ui/text/hp1.txt?raw'
 import hp2 from './ui/text/hp2.txt?raw'
@@ -25,6 +28,11 @@ import hp7 from './ui/text/hp7.txt?raw'
 import hp8 from './ui/text/hp8.txt?raw'
 import hp9 from './ui/text/hp9.txt?raw'
 import type { World } from './world'
+
+export const UI_FONTS = [
+  { family: UI_FONT, url: aileron400, weight: '400' },
+  { family: UI_FONT, url: aileron700, weight: '700' },
+] as const
 
 export const UI = {
   cells,

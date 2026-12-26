@@ -28,8 +28,8 @@ import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from 
 import { HighScores } from './scores'
 import { GamepadInput, PadAction } from './gamepad'
 import { EpisodeMap, WorldCell } from './maps'
-import { UI, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
-import { drawText, drawSheetFrame, measureText, formatText, stripColorTags } from './draw'
+import { UI, UI_FONTS, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
+import { UI_FONT, drawText, drawSheetFrame, measureText, formatText, stripColorTags } from './draw'
 import {
   BeltSlotData,
   CarryData,
@@ -227,24 +227,28 @@ function stashPendingLoad(slot: number) {
   }
 }
 
-const FONTS = [
-  ['Zepplin', 'zepplin.ttf'],
-  ['Tahoma', 'tahoma.ttf'],
-] as const
+const PACK_FONTS = [['Zepplin', 'zepplin.ttf']] as const
 
 async function loadFonts(world: World) {
-  await Promise.all(
-    FONTS.map(async ([family, file]) => {
+  await Promise.all([
+    ...UI_FONTS.map(async ({ family, url, weight }) => {
+      try {
+        const face = new FontFace(family, `url(${url})`, { weight })
+        await face.load()
+        document.fonts.add(face)
+      } catch {}
+    }),
+    ...PACK_FONTS.map(async ([family, file]) => {
       try {
         const version = world.assets?.[file]?.[0]
-        if (!version) return // Use the system font when the pack omits it.
+        if (!version) return // Keep the original face optional in older packs.
         const url = 'game/' + file + '?v=' + version
         const face = new FontFace(family, `url(${url})`)
         await face.load()
         document.fonts.add(face)
       } catch {}
     }),
-  )
+  ])
 }
 
 class Game extends Phaser.Scene {
@@ -845,7 +849,7 @@ class Game extends Phaser.Scene {
     }
     if (error) {
       this.game.canvas.dataset.storageError = error
-      ctx.font = 'bold 14px Arial, sans-serif'
+      ctx.font = `bold 14px "${UI_FONT}", Arial, sans-serif`
       ctx.textAlign = 'center'
       ctx.fillStyle = '#781800'
       ctx.fillText(error, 178, 330, 276)
@@ -1780,7 +1784,7 @@ class Game extends Phaser.Scene {
     } = {},
   ) {
     drawText(ctx, text, x, y, {
-      family: options.family ?? 'Tahoma',
+      family: options.family ?? UI_FONT,
       size,
       color: options.color ?? '#ffffff',
       align: options.align ?? 'left',
@@ -1836,7 +1840,7 @@ class Game extends Phaser.Scene {
     ctx.fillStyle = '#000000'
     ctx.fillRect(144, 582, 512, 18)
     ctx.fillStyle = '#ffffff'
-    ctx.font = 'bold 12px Arial, sans-serif'
+    ctx.font = `bold 12px "${UI_FONT}", Arial, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(credit.textContent ?? '', 400, 591)
@@ -2004,7 +2008,7 @@ class Game extends Phaser.Scene {
       const name = editing ? `${this.scoreTyped}_` : entry.name
       const score = String(entry.score)
       this.overlayText(ctx, name, 100, y + 3, 24, { color, shadow: 2 })
-      const width = measureText(ctx, score, 24, 'Tahoma')
+      const width = measureText(ctx, score, 24)
       this.overlayText(ctx, score, 700 - width, y, 24, { color, shadow: 2 })
     })
     if (this.scoreState === 'showing') {
@@ -2035,7 +2039,7 @@ class Game extends Phaser.Scene {
       const text = strings[label] ?? label
       const value = valueOf(i)
       const valueColor = i >= 5 && i <= 12 ? '#ffffff' : color
-      const width = measureText(ctx, text, 22, 'Tahoma')
+      const width = measureText(ctx, text, 22)
       this.overlayText(ctx, text, 560 - width, y, 22, { color, shadow: 1 })
       if (value !== null)
         this.overlayText(ctx, value, 640, y, 22, { color: valueColor, shadow: 1 })
