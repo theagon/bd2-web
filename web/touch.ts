@@ -55,6 +55,48 @@ export function bindTouch(action: (code: string) => void) {
 }
 if (touchEnabled) {
   pad.addEventListener('contextmenu', (e) => e.preventDefault())
+  const stopGesture = (event: Event) => event.preventDefault()
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+    document.addEventListener(type, stopGesture, { passive: false })
+  document.addEventListener('dblclick', stopGesture, { passive: false })
+  document.addEventListener(
+    'touchmove',
+    (event) => {
+      if (event.touches.length > 1) event.preventDefault()
+    },
+    { passive: false },
+  )
+  const keepsClick = (target: EventTarget | null) =>
+    target instanceof Element && !!target.closest('a, #fullscreen, #loading, #fullscreen-help')
+  let multiTouch = false
+  let lastTouchEnd = -1
+  document.addEventListener(
+    'touchstart',
+    (event) => {
+      if (event.touches.length > 1) multiTouch = true
+    },
+    { passive: true },
+  )
+  document.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.touches.length) return
+      const single = !multiTouch && event.changedTouches.length === 1 && !keepsClick(event.target)
+      multiTouch = false
+      const now = event.timeStamp
+      if (single && lastTouchEnd >= 0 && now - lastTouchEnd <= 300) event.preventDefault()
+      lastTouchEnd = single ? now : -1
+    },
+    { passive: false },
+  )
+  document.addEventListener(
+    'touchcancel',
+    () => {
+      multiTouch = false
+      lastTouchEnd = -1
+    },
+    { passive: true },
+  )
   pad.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     const target = e.target as HTMLElement
@@ -76,5 +118,8 @@ if (touchEnabled) {
   pad.addEventListener('lostpointercapture', release)
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
-  window.addEventListener('orientationchange', clear)
+  window.addEventListener('orientationchange', () => {
+    clear()
+    window.scrollTo(0, 0)
+  })
 }
