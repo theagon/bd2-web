@@ -19,6 +19,7 @@ import {
   updateRoomItems,
 } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
+import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
 import { HighScores } from './scores'
@@ -235,7 +236,9 @@ class Game extends Phaser.Scene {
   private found = 0
   private elapsed = 0
   private portalTime = 0
-  private message!: Phaser.GameObjects.Text
+  private openMessage: string | null = null
+  private frameCounter = 0
+  private scrollSprites: { message: RoomMessage; sprite: Phaser.GameObjects.Image }[] = []
   private over = false
   private stats!: GameStats
   private settings = new Settings()
@@ -337,6 +340,10 @@ class Game extends Phaser.Scene {
     this.itemsTotal = countCollectibleItems(e.rooms)
     this.secretsTotal = countHiddenGems(e.rooms)
     this.progress = new Progress()
+    resetMessages(e.rooms)
+    this.frameCounter = 0
+    this.openMessage = null
+    delete this.game.canvas.dataset.message
     this.hero = new Hero(e)
     this.episodeMap = new EpisodeMap(e)
     this.inv = new Inventory(heroNumber, world.goods)
@@ -360,7 +367,7 @@ class Game extends Phaser.Scene {
     this.input.keyboard!.addCapture('LEFT,RIGHT,UP,DOWN,SPACE,CTRL')
     this.controls.clear()
     this.surface = this.textures.createCanvas('room', 800, 544)!
-    this.add.image(0, 0, 'room').setOrigin(0)
+    this.add.image(0, 0, 'room').setOrigin(0).setDepth(-2)
     this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
     this.objects = this.add.container()
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
@@ -382,19 +389,7 @@ class Game extends Phaser.Scene {
       return !!result
     }
     this.hud = this.add.container()
-    this.message = this.add
-      .text(400, 60, '', {
-        fontFamily: 'Georgia',
-        fontSize: '19px',
-        align: 'center',
-        color: '#ffe5ac',
-        backgroundColor: '#22140cec',
-        padding: { x: 18, y: 8 },
-      })
-      .setOrigin(0.5, 0)
-      .setVisible(false)
     this.dialog = this.add.container().setVisible(false).setDepth(2000)
-    this.message.setDepth(1200)
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
     const action = (code: string) => this.action(code)
@@ -682,7 +677,8 @@ class Game extends Phaser.Scene {
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
-    this.message.setVisible(false)
+    this.closeMessageOverlay()
+    resetMessages(episode.rooms)
     this.screen = 'none'
     delete this.game.canvas.dataset.screen
     this.uiImage?.setVisible(false)
@@ -885,6 +881,17 @@ class Game extends Phaser.Scene {
   private action(code: string, key?: string) {
     if (this.assets.waiting) return
     if (this.sound.locked) this.sound.unlock()
+    if (this.openMessage !== null) {
+      const fire = this.settings.data.keys.fire
+      if (
+        code === 'Escape' ||
+        code === 'Enter' ||
+        code === 'ControlLeft' ||
+        (!!fire && code === fire)
+      )
+        this.closeMessageOverlay()
+      return
+    }
     if (this.machine?.active) {
       this.machine.key(code)
       return
@@ -1430,7 +1437,7 @@ class Game extends Phaser.Scene {
     } catch {
       this.gamepad.poll([])
     }
-    const modal = this.machine?.active || this.shop?.active
+    const modal = this.machine?.active || this.shop?.active || this.openMessage !== null
     const seen = new Set<string>()
     const dispatch = (code: string) => {
       if (!code || seen.has(code)) return
@@ -2133,6 +2140,8 @@ class Game extends Phaser.Scene {
 
   private showRoom() {
     this.combat.leave()
+    for (const { sprite } of this.scrollSprites) sprite.destroy()
+    this.scrollSprites = []
     this.objects.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
@@ -2144,6 +2153,17 @@ class Game extends Phaser.Scene {
     for (const lift of this.lifts) lift.project(id)
     const room = this.episode.rooms[id]
     this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
+    if (this.textures.exists('scroll')) {
+      for (const message of room.messages) {
+        if (!messageActive(message)) continue
+        const sprite = this.add
+          .image(message.x - 24, message.y - 60, 'scroll')
+          .setOrigin(0)
+          .setDepth(-1)
+        this.scrollSprites.push({ message, sprite })
+      }
+    }
+    this.updateScrollSprites()
     for (const item of room.items) {
       if (this.picked.has(item)) continue
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
@@ -2314,9 +2334,64 @@ class Game extends Phaser.Scene {
     })
   }
 
+  private openMessageOverlay(message: RoomMessage) {
+    message.active = false
+    const index = this.scrollSprites.findIndex((entry) => entry.message === message)
+    if (index >= 0) {
+      this.scrollSprites[index].sprite.destroy()
+      this.scrollSprites.splice(index, 1)
+    }
+    this.openMessage = message.text
+    this.game.canvas.dataset.message = 'open'
+    this.drawMessageOverlay()
+  }
+
+  private closeMessageOverlay() {
+    if (this.openMessage === null) return
+    this.openMessage = null
+    delete this.game.canvas.dataset.message
+    const ctx = this.uiTexture.context
+    ctx.clearRect(0, 0, 800, 600)
+    this.uiTexture.refresh()
+    if (this.screen === 'none') this.uiImage.setVisible(false)
+  }
+
+  private drawMessageOverlay() {
+    if (this.openMessage === null) return
+    const ctx = this.uiTexture.context
+    ctx.clearRect(0, 0, 800, 600)
+    const parchment = this.gameSource('message')
+    const left = Math.trunc((800 - 356) / 2)
+    if (parchment) ctx.drawImage(parchment, 0, 0, 356, 495, left, 0, 356, 495)
+    drawText(ctx, this.openMessage, left + 64, 100, {
+      family: 'Zepplin',
+      size: 20,
+      color: '#af7000',
+      shadow: 0,
+      lineHeight: 22,
+    })
+    drawText(ctx, 'P.S. Press fire to continue', left + 64, 400, {
+      family: 'Zepplin',
+      size: 16,
+      color: '#af7000',
+      shadow: 0,
+      lineHeight: 18,
+    })
+    this.uiTexture.refresh()
+    this.uiImage.setVisible(true)
+  }
+
+  private updateScrollSprites() {
+    const bob = triangleWave(this.frameCounter)
+    for (const { message, sprite } of this.scrollSprites) {
+      sprite.setPosition(message.x - 24, message.y - 60 + bob)
+    }
+  }
+
   private tick() {
     const h = this.hero
     const before = h.room
+    this.frameCounter++
     for (const lift of this.lifts) {
       const { x, y } = lift.sprite
       lift.move(h.room)
@@ -2370,6 +2445,11 @@ class Game extends Phaser.Scene {
     this.combat.tick(this.down('fire'))
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
+    const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
+    if (message) {
+      this.openMessageOverlay(message)
+      return
+    }
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completed = true
@@ -2410,16 +2490,15 @@ class Game extends Phaser.Scene {
       this.showScreen('gameover')
       return
     }
-    const msg = this.episode.rooms[h.room].messages.find(
-      (m) => Math.abs(m.x - h.x) < 32 && Math.abs(m.y - h.y + 32) < 48,
-    )
-    this.message.setVisible(!!msg)
-    if (msg) this.message.setText(msg.text.trim())
   }
 
   update(_: number, delta: number) {
     if (!this.started || this.assets.waiting) return
     this.pollGamepad()
+    if (this.openMessage !== null) {
+      if (this.down('fire')) this.closeMessageOverlay()
+      return
+    }
     if (this.dialogMode) {
       this.tickDialogArrow()
       return
@@ -2477,7 +2556,8 @@ class Game extends Phaser.Scene {
       !this.over &&
       !this.shop?.active &&
       !this.assets.waiting &&
-      this.screen === 'none'
+      this.screen === 'none' &&
+      this.openMessage === null
     ) {
       this.elapsed -= 16
       this.music.tick()
@@ -2486,6 +2566,7 @@ class Game extends Phaser.Scene {
     }
     const h = this.hero
     if (this.assets.waiting) return
+    this.updateScrollSprites()
     const action = this.inv.name + this.combat.motion + h.direction
     this.player
       .setPosition(h.x, h.y)

@@ -38,6 +38,10 @@ export class ResourcePlan {
     private episode: Episode,
   ) {}
 
+  private hasScroll() {
+    return !!(this.world.assets?.['scroll.png'] || this.world.assets?.['scroll.jpg'])
+  }
+
   private addActor(ids: Set<string>, name: string) {
     if (ids.has(name)) return
     ids.add(name)
@@ -81,6 +85,7 @@ export class ResourcePlan {
     }
     for (const item of room.hiddenItems ?? []) ids.add(item.name)
     for (const enemy of room.enemies) this.addActor(ids, enemy.type_name)
+    if (room.messages.length && this.hasScroll()) ids.add('scroll')
     return ids
   }
 
@@ -88,6 +93,7 @@ export class ResourcePlan {
     const ids = this.room(this.episode.start)
     for (const id of common) ids.add(id)
     if (this.world.assets['digitsRed.png']) ids.add('digitsRed')
+    if (this.hasScroll()) ids.add('scroll')
     ids.add(this.episode.opened)
     ids.add(this.episode.lift)
     this.addActor(ids, character)

@@ -45,6 +45,12 @@ Local top scores live under `localStorage['bd2.scores']`. Ten default reference 
 
 Gamepad support is off until enabled in Options. `gamepad.ts` polls standard-mapped pads, requires a neutral state before the first press, ignores input while the page is unfocused/hidden, and maps D-pad/stick and face/shoulder buttons to menu actions and gameplay movement/fire/next/map/pause. In gameplay, directions/jump/fire are polled as held actions, while View toggles the map, Start/Back opens the pause menu, and Y/LB/RB switches weapons. During options key capture only Back is forwarded, cancelling capture.
 
+## Room messages
+
+Up to five messages per room from the episode JSON scroll in place: the exporter saves the `sprites.frm` `message` frame as `scroll.png` (`0,0,48,50`), and `ResourcePlan` includes it in the initial and room resource sets when the pack provides it. Older packs without `scroll.png` skip the sprite without failing. While a message is active, `scroll` is drawn at `(x - 24, y - 60 + triangleWave(frameCounter, 20))`, bobbing on the simulation tick and hidden once consumed. The loader tolerates the asset missing from `world.json`.
+
+Touching the player's position within `[x - 32, x + 32)` and `[y - 32, y + 32)` consumes a message, pauses simulation and the game clock, and opens the centred `message.png` parchment on the `ui-overlay` CanvasTexture. Message text is drawn in Zepplin 20 at `(parchmentX + 64, 100)` and `P.S. Press fire to continue` in Zepplin 16 at `(parchmentX + 64, 400)`, both colour `#af7000`, with colour tags and newlines handled by `draw.ts`. While open, the canvas exposes `data-message="open"`; `Esc`, the fire action, or `Enter` closes it and resumes play. Other keys are ignored. Consumed messages stay consumed for the session; loading a save restores all room messages from fresh episode data, matching the original loader. The exporter writes `scroll.png` and the manifest includes it automatically.
+
 ## Reproducing a room transition
 
 A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 12). Ride the lift up to room 884 (4, 11). The room origin changes as the camera crosses the boundary. That offset must be excluded from lift movement on the following tick.
