@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { touchEnabled } from './touch'
+import loadingArt from './ui/loading.jpg'
 
 // Pin the link to the code in this build, even if main has advanced.
 const revision = import.meta.env.VITE_REVISION
@@ -39,6 +40,7 @@ const fullscreenElement = () =>
 const canFullscreen =
   !!(document.fullscreenEnabled || webkitDocument.webkitFullscreenEnabled) &&
   !!(root.requestFullscreen || webkitRoot.webkitRequestFullscreen)
+overlay.style.backgroundImage = `url("${loadingArt}")`
 let label = ''
 export const loading = {
   show(text: string) {

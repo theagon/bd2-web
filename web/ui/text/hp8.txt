@@ -1,0 +1,16 @@
+Controls:
+
+Use either the arrow keys or a gamepad to control your hero through the different episodes.
+
+To go up/down stairs you need to stand next to the footstep and push either the up arrow to
+go upstairs or the down arrow to go downstairs.
+
+
+
+
+
+
+
+
+
+You can also use the down arrow to activate main doors,  teleport or enter the shop

@@ -132,10 +132,29 @@ test('two fingers, independent release, room transition, cancel and menu', async
   await page.locator('#jump').tap()
   await expect(support).toBeHidden()
   await expect(page.locator('#attack')).toHaveText('Attack')
+  await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
+
+  // Pause returns to the game, then Exit to main menu reloads the menu.
   await page.locator('#pause').tap()
-  await page.locator('[data-code="ArrowRight"]').tap()
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.locator('#attack').tap()
-  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
+  await page.locator('#pause').tap()
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  for (let i = 0; i < 4; i++) await page.locator('#dpad [data-code="ArrowDown"]').tap()
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  expect(new URL(page.url()).searchParams.get('touch')).toBe('1')
+
+  await page.locator('#attack').tap()
+  await page.locator('#dpad [data-code="ArrowRight"]').tap()
+  await page.locator('#attack').tap()
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest2', { timeout: 12000 })
+  expect(page.url()).toContain('episode=1')
+  expect(page.url()).toContain('hero=2')
+  expect(page.url()).toContain('touch=1')
   expect(errors).toEqual([])
 })
 
@@ -144,9 +163,14 @@ test('canceling Load Game on a phone returns to the title menu', async ({ page }
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   const box = (await canvas.boundingBox())!
-  await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 404 / 600)
+  await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 335 / 600)
+  await expect(canvas).toHaveAttribute('data-menu-load', 'true')
   await page.locator('#jump').tap()
+  await expect(canvas).not.toHaveAttribute('data-menu-load')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(page.locator('#attack')).toHaveText('OK')
+  await page.locator('#attack').tap()
+  await page.locator('#attack').tap()
   await page.locator('#attack').tap()
   await expect(page).toHaveURL(/[?]episode=1&hero=1/)
 })
@@ -156,10 +180,13 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(page.locator('#attack')).toHaveText('OK')
+  await expect(page.locator('#map')).toBeHidden()
+  await page.locator('#attack').tap()
   await page.locator('[data-code="ArrowRight"]').tap()
   await page.locator('#attack').tap()
-  await expect(page).toHaveURL(/[?]episode=2&hero=1&touch=1/)
-  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await page.locator('#attack').tap()
+  await expect(page).toHaveURL(/[?]episode=1&hero=2&touch=1/)
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
 })
 
@@ -198,4 +225,46 @@ test('touch full screen without Fullscreen API shows Home Screen help', async ({
   await expect(help).toContainText('Add to Home Screen')
   await page.locator('#fullscreen-help-close').tap()
   await expect(help).toBeHidden()
+})
+
+test('touch map button stays outside the playfield, hides in menus and toggles the map', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(url + '?touch=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  const map = page.locator('#map')
+  await expect(map).toBeHidden()
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await expect(map).toBeHidden()
+  await page.locator('#dpad [data-code="ArrowRight"]').tap()
+  await page.locator('#attack').tap()
+  await page.locator('#attack').tap()
+  await expect(page).toHaveURL(/episode=1&hero=2&touch=1/)
+  await expect(canvas).toHaveAttribute('data-room', '965', { timeout: 12000 })
+  await expect(map).toBeVisible()
+  await expect(map).toHaveAttribute('aria-label', 'Show map')
+  const game = (await canvas.boundingBox())!
+  const box = (await map.boundingBox())!
+  expect(
+    box.x + box.width <= game.x - 6 ||
+      box.x >= game.x + game.width + 6 ||
+      box.y + box.height <= game.y - 6 ||
+      box.y >= game.y + game.height + 6,
+  ).toBe(true)
+  await map.tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'map')
+  await expect(map).toBeVisible()
+  await map.tap()
+  await expect(canvas).not.toHaveAttribute('data-screen')
+  await page.locator('#pause').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await expect(map).toBeHidden()
+  await page.locator('#attack').tap()
+  await expect(canvas).not.toHaveAttribute('data-screen')
+  await expect(map).toBeVisible()
+  expect(errors).toEqual([])
 })

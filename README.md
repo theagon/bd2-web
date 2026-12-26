@@ -17,7 +17,7 @@
 
 Pick **Fafnir** or **Thorvald**, hunt for keys and gems, and spend your treasure at the shop. The first adventure begins outside a little house under a very big moon.
 
-More than twenty years after GameOver-Games released Brave Dwarves 2, its original creator is bringing the English Deluxe 1.32 edition back to the browser. The port uses the original artwork, maps, sounds and music, with the gameplay rebuilt in TypeScript and Phaser 3.
+More than twenty years after GameOver-Games released Brave Dwarves 2, its original creator is bringing the English Deluxe 1.32 edition back to the browser. The port uses the original artwork, maps, sounds and music, with the gameplay rebuilt in TypeScript and Phaser 3. The Deluxe menu, options, nine-page illustrated help, credits, local top scores, map overlay, completion summary and final ending are included.
 
 **26 episodes** · **2,738 rooms** · **20 music tracks** · **800 × 600** · **Keyboard and touch**
 
@@ -48,18 +48,25 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 | --- | --- |
 | Walk · climb | ← → · ↑ ↓ |
 | Jump · attack | Space · Left Ctrl |
-| Previous · next weapon | Z · X |
+| Next weapon | Z or X |
 | Use a door, portal or shop | ↓ |
+| Show or close the map | Tab |
 | Pause or resume · leave the shop | Esc |
 | Change hero in the shop | C · click or tap the dwarf |
 | Save / load in the pause menu | S / L |
-| Select episode · select dwarf in the menu | ← → · ↑ ↓ |
+| Select episode or dwarf in the menu | ← → · ↑ ↓ |
 | Start a new game · confirm a purchase | Enter |
 | Toggle fullscreen | F |
 
-On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. Use the fullscreen button beside Pause where the browser supports fullscreen; iPhone and iPad Safari keep their toolbar on web pages, so the button shows how to add the game to your Home Screen and open it without the toolbar. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
+Choose **Begin play**, **Load game**, **Top scores**, **Options**, **How to play**, **Credits** or **Exit** from the main menu. Episode select starts with the hero choice and remembers completed episodes; each episode shows a preview image. Options hold music and sound volume, detail level, parent mode, gamepad input and rebindable keys. Settings and the top-ten score table stay in the browser. Parents can turn on parent mode to hide the cage scenery and brighten the room lighting. The map overlay shows visited rooms, while the Compass, Pendant and Map permanent items reveal remaining keys, portals and every room. Esc in a room opens a pause menu with Return, Options, Save, Load and Exit to main menu.
+
+On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. Use the fullscreen button beside Pause where the browser supports fullscreen; iPhone and iPad Safari keep their toolbar on web pages, so the button shows how to add the game to your Home Screen and open it without the toolbar. The Map button sits outside the playfield and hides while a menu is open. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
 
 ![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
+
+![Deluxe main menu, options, map and episode completion screens](docs/screenshots/deluxe.jpg)
+
+[More Deluxe screens: hero and episode select, Help, Credits, Top scores, pause menu and ending](docs/screenshots/deluxe-screens.jpg)
 
 <p align="center">
   <a href="https://bravedwarves.com/support/"><img src="https://bravedwarves.com/support/tavern-preview/01.png" width="640" alt="Fafnir and Thorvald by the tavern fire"></a>
@@ -79,7 +86,7 @@ docker compose up -d --build --wait dev
 
 Save CSS to see changes during play. Saving TypeScript or HTML reloads the page and restarts the episode. See the [development guide](docs/DEVELOPMENT.md) for tests and the [code map](docs/ARCHITECTURE.md) for game systems.
 
-**Port status** · All episodes load in the browser. Five save slots and completed-episode progress persist in the browser. Completing an episode carries that hero's belt and owned permanent items into the next episode; score, lives, HP and map progress start fresh. Full playthroughs and exact behaviour against the original executable still need verification. The current room and its four neighbours simulate creatures and item motion in the background. Hidden gems inside mine and snow blocks pop out when revealed by crescent or exploding projectiles.
+**Port status** · All episodes load in the browser. Five save slots, settings, top scores and completed-episode progress persist in the browser. Completing an episode shows the original completion summary and carries that hero's belt and owned permanent items into the next episode; score, lives, HP and map progress start fresh. Finishing episode 26 plays the ending, then returns through top scores to the main menu. Full playthroughs, physical devices, gamepads and exact behaviour against the original executable still need verification. The current room and its four neighbours simulate creatures and item motion in the background. Hidden gems inside mine and snow blocks pop out when revealed by crescent or exploding projectiles.
 
 Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new/choose) with your dwarf, episode, room number and steps to reproduce it. Share memories, questions and ideas in [Discussions](https://github.com/theagon/bd2-web/discussions). Pull requests are closed for now. You can still fork the project and [test changes locally](CONTRIBUTING.md).
 

@@ -245,6 +245,15 @@ html.touch #fullscreen.quiet:not(:focus-visible):not(:hover) {
 #actions svg {
   width: 26px;
 }
+#actions #map {
+  width: 43%;
+  height: 43%;
+  top: 2%;
+  left: 0;
+  border-radius: 12px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
 #actions #jump {
   top: -3%;
   right: 0;
@@ -262,6 +271,9 @@ html.touch #fullscreen.quiet:not(:focus-visible):not(:hover) {
 }
 #pad.selecting #actions button {
   font-size: 15px;
+}
+#pad.selecting #actions #map {
+  display: none;
 }
 #pad .support { display: none }
 #pad .revision { display: none }

@@ -7,17 +7,29 @@ test.beforeAll(async ({ request }) => {
   level = await (await request.get(url + 'game/episode0.json')).json()
 })
 
-test('first visit opens the New Game menu before entering an episode', async ({ page }) => {
+test('first visit opens the main menu, selects a hero and starts episode one', async ({ page }) => {
   await page.goto(url)
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
   await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(150)
+  // The second episode stays locked until the first one is completed.
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/[?]episode=2&hero=2/)
-  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await page.waitForTimeout(150)
+  expect(page.url()).not.toContain('episode=')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/[?]episode=1&hero=2/)
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
 })
 
@@ -41,7 +53,7 @@ test('cross both room boundaries and return', () => {
   }
 })
 
-test('framing, pickup, combat and episode menu', async ({ page }, info) => {
+test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
@@ -81,12 +93,29 @@ test('framing, pickup, combat and episode menu', async ({ page }, info) => {
   await page.keyboard.up('Space')
   await page.keyboard.up('ArrowRight')
   await page.keyboard.up('Control')
+
+  // Pause opens the exit menu; Options returns to it and Exit reloads the main menu.
   await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowRight')
-  await page.screenshot({ path: info.outputPath('menu.png') })
   await page.keyboard.press('Enter')
-  await expect(canvas).toHaveAttribute('data-episode', 'Forest')
+  await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await page.screenshot({ path: info.outputPath('menu.png') })
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  expect(page.url()).not.toContain('episode=')
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-episode', 'Forest2', { timeout: 12000 })
+  expect(page.url()).toContain('episode=1')
   expect(page.url()).toContain('hero=2')
   expect(errors).toEqual([])
 })

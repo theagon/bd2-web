@@ -1,7 +1,17 @@
 // Read DOM events directly. Phaser can replay earlier keydowns from the same frame after a blur.
+export interface ControlOptions {
+  // Allow a non-arrow keypad key to be held when the user bound that code.
+  isBound?: (code: string) => boolean
+  // Ignore an event aimed at a focused form control or link.
+  ignore?: (event: KeyboardEvent) => boolean
+  // Called for every non-ignored keydown; fresh is false for repeats or unfocused input.
+  onKeyDown?: (event: KeyboardEvent, fresh: boolean) => void
+}
+
 export function bindControls(
   touchHeld: (code: string) => boolean = () => false,
   highlight?: (pressed: ReadonlySet<string>) => void,
+  options: ControlOptions = {},
 ) {
   const pressed = new Set<string>()
   const held = (code: string) => pressed.has(code) || touchHeld(code)
@@ -25,13 +35,20 @@ export function bindControls(
     releaseStaleCtrl(event)
     if (event.type === 'keyup') {
       if (!pressed.delete(event.code)) return
-    } else {
-      if (event.repeat || document.hidden || !document.hasFocus()) return
-      // Keep keypad arrows separate so releasing one doesn't cancel the other.
-      if (event.code.startsWith('Numpad') && !event.key.startsWith('Arrow')) return
-      pressed.add(event.code)
+      highlight?.(pressed)
+      return
     }
-    highlight?.(pressed)
+    if (options.ignore?.(event)) return
+    const fresh = !event.repeat && !document.hidden && document.hasFocus()
+    if (fresh) {
+      // Keep keypad arrows separate so releasing one doesn't cancel the other.
+      const keypad = event.code.startsWith('Numpad') && !event.key.startsWith('Arrow')
+      if (!keypad || options.isBound?.(event.code)) {
+        pressed.add(event.code)
+        highlight?.(pressed)
+      }
+    }
+    options.onKeyDown?.(event, fresh)
   }
 
   const listeners = new AbortController()
@@ -53,6 +70,8 @@ export function bindControls(
     get jump() { return held('Space') },
     get attack() { return held('ControlLeft') || pressed.has('ControlRight') },
     get active() { return this.left || this.right || this.up || this.down || this.jump || this.attack },
+    isPressed(code: string) { return pressed.has(code) },
+    isHeld(code: string) { return held(code) },
     clear,
     destroy() {
       listeners.abort()

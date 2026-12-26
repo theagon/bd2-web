@@ -11,9 +11,21 @@ import { Music } from './music'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlock, reveal } from './blocks'
-import { revealHiddenItems, updateRoomItems } from './items'
+import {
+  countCollectibleItems,
+  countHiddenGems,
+  countsTowardItemTotal,
+  revealHiddenItems,
+  updateRoomItems,
+} from './items'
 import { Episode, Item, Lift, World, paint } from './world'
 import { episodeTitle } from './titles'
+import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
+import { HighScores } from './scores'
+import { GamepadInput, PadAction } from './gamepad'
+import { EpisodeMap, WorldCell } from './maps'
+import { UI, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
+import { drawText, drawSheetFrame, measureText, formatText, stripColorTags } from './draw'
 import {
   BeltSlotData,
   CarryData,
@@ -53,6 +65,98 @@ function episodeUrl(episode: number, hero: number) {
   return '?' + next.toString()
 }
 
+type Screen =
+  | 'none'
+  | 'menu'
+  | 'episodes'
+  | 'scores'
+  | 'options'
+  | 'help'
+  | 'credits'
+  | 'completed'
+  | 'ending'
+  | 'exit'
+  | 'map'
+  | 'gameover'
+
+interface CompletionStats {
+  episodePath: string
+  episodeTitle: string
+  seconds: number
+  itemsCollected: number
+  itemsTotal: number
+  secretsCollected: number
+  secretsTotal: number
+  score: number
+  moneyBet: number
+  moneyWon: number
+}
+
+interface Rocket {
+  fuse: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  type: number
+  burn: number
+}
+
+interface Spark {
+  type: number
+  frame: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  counter: number
+}
+
+const OPTION_ROWS: [string, string][] = [
+  ['Option_Music', '#ffffff'],
+  ['Option_Sound', '#ffffff'],
+  ['Option_Detail', '#00ff00'],
+  ['Option_Child', '#00afff'],
+  ['Control_Pad', '#ff80ff'],
+  ['Control_Left', '#ffdf00'],
+  ['Control_Right', '#ffdf00'],
+  ['Control_Up', '#ffdf00'],
+  ['Control_Down', '#ffdf00'],
+  ['Control_Jump', '#ffdf00'],
+  ['Control_Fire', '#ffdf00'],
+  ['Control_Next', '#ffdf00'],
+  ['Control_Map', '#ffdf00'],
+  ['Control_back', '#ff0000'],
+]
+const KEY_ROWS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'fire', 'next', 'map']
+const DETAIL_NAMES = ['Detail_Low', 'Detail_Medium', 'Detail_High']
+const TOUCH_CODES: Record<Action, string> = {
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  jump: 'Space',
+  fire: 'ControlLeft',
+  next: 'KeyX',
+  map: 'MapToggle',
+}
+const NUMPAD_CODES: Partial<Record<Action, string>> = {
+  left: 'Numpad4',
+  right: 'Numpad6',
+  up: 'Numpad8',
+  down: 'Numpad2',
+}
+const randomInt = () => Math.floor(Math.random() * 32768)
+const padCode = (action: PadAction): string => {
+  if (action === 'confirm' || action === 'jump') return 'Enter'
+  if (action === 'back') return 'Escape'
+  if (action === 'fire') return 'Enter'
+  if (action === 'map') return 'MapToggle'
+  if (action === 'next') return 'KeyX'
+  return 'Arrow' + action[0].toUpperCase() + action.slice(1)
+}
+const hex = (value: number) => '#' + value.toString(16).padStart(6, '0')
+
 function takePendingLoad() {
   try {
     const value = sessionStorage.getItem(PENDING_LOAD)
@@ -76,6 +180,7 @@ function stashPendingLoad(slot: number) {
 
 const FONTS = [
   ['Zepplin', 'zepplin.ttf'],
+  ['Tahoma', 'tahoma.ttf'],
 ] as const
 
 async function loadFonts(world: World) {
@@ -110,7 +215,6 @@ class Game extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Container
   private surface!: Phaser.Textures.CanvasTexture
   private lifts: Lift[] = []
-  private menu!: Phaser.GameObjects.Container
   private atTitle = !params.has('episode')
   private dialog!: Phaser.GameObjects.Container
   private dialogMode: 'save' | 'load' | null = null
@@ -118,8 +222,6 @@ class Game extends Phaser.Scene {
   private dialogOpened = 0
   private dialogArrow?: Phaser.GameObjects.Image
   private progress!: Progress
-  private choice = index
-  private dwarf = character
   private inv!: Inventory
   private music!: Music
   private shop?: Shop
@@ -128,15 +230,71 @@ class Game extends Phaser.Scene {
   private started = false
   private victory = 0
   private completed = false
+  private itemsTotal = 0
+  private secretsTotal = 0
   private found = 0
   private elapsed = 0
   private portalTime = 0
   private message!: Phaser.GameObjects.Text
   private over = false
   private stats!: GameStats
+  private settings = new Settings()
+  private scores = new HighScores()
+  private gamepad = new GamepadInput()
+  private episodeMap!: EpisodeMap
+  private screen: Screen = 'none'
+  private screenTicks = 0
+  private menuSelection = 0
+  private menuLoadMode = false
+  private episodeHeroStep = false
+  private episodeHero = 0
+  private episodeSelection = 0
+  private helpPage = 0
+  private optionsSelection = 0
+  private optionsWaiting = -1
+  private optionsOldKey = ''
+  private optionsBack: Screen = 'menu'
+  private detailOnEnter: DetailLevel = 2
+  private scoreState: 'showing' | 'entering' = 'showing'
+  private scoreHighlight = -1
+  private scoreTyped = ''
+  private completionStats: CompletionStats | null = null
+  private exitSelection = 0
+  private rockets: Rocket[] = []
+  private sparks: Spark[] = []
+  private endingTicks = 0
+  private endingElapsed = 0
+  private uiTexture!: Phaser.Textures.CanvasTexture
+  private uiImage!: Phaser.GameObjects.Image
 
   init() {
-    this.controls = bindControls(touchHeld, highlightKeys)
+    this.controls = bindControls(touchHeld, highlightKeys, {
+      isBound: (code) => ACTIONS.some((action) => this.settings.data.keys[action] === code),
+      ignore: (event) =>
+        event.target instanceof HTMLButtonElement ||
+        event.target instanceof HTMLAnchorElement ||
+        event.target instanceof HTMLInputElement,
+      onKeyDown: (event, fresh) => {
+        if (!this.started) return
+        if (
+          [
+            'ArrowLeft',
+            'ArrowRight',
+            'ArrowUp',
+            'ArrowDown',
+            'Space',
+            'Tab',
+            'Enter',
+            'Escape',
+            'Backspace',
+            'PageUp',
+            'PageDown',
+          ].includes(event.code)
+        )
+          event.preventDefault()
+        if (fresh) this.action(event.code, event.key)
+      },
+    })
     this.events.once('shutdown', this.controls.destroy)
   }
 
@@ -155,6 +313,10 @@ class Game extends Phaser.Scene {
     }
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
+    preloadBase()
+    onImageLoad(() => {
+      if (this.started && this.screen !== 'none') this.redrawOverlay()
+    })
     const pending = readCarry()
     const carry = pending && pending.to === index && pending.hero === heroNumber ? pending : null
     const initial = plan.initial(character)
@@ -172,8 +334,11 @@ class Game extends Phaser.Scene {
 
   private startGame(world: World, carry: CarryData | null) {
     const e = this.episode
+    this.itemsTotal = countCollectibleItems(e.rooms)
+    this.secretsTotal = countHiddenGems(e.rooms)
     this.progress = new Progress()
     this.hero = new Hero(e)
+    this.episodeMap = new EpisodeMap(e)
     this.inv = new Inventory(heroNumber, world.goods)
     this.game.canvas.dataset.hero = this.inv.name
     const slot = takePendingLoad()
@@ -185,6 +350,7 @@ class Game extends Phaser.Scene {
     }
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     this.music = new Music(e.playlist)
+    this.applySettings()
     const candidates = Object.values(e.rooms).flatMap((room) =>
       room.items.filter((i) => i.name === 'KeyMain'),
     )
@@ -207,7 +373,7 @@ class Game extends Phaser.Scene {
       if (result === 'broken') {
         this.combat.effects.explode(body.x, body.y)
         this.inv.score += 50
-        paint(this, this.surface, room, this.found >= e.keys ? e.opened : undefined)
+        this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
         this.sound.play('level.emptyblockblow')
       } else if (result) {
         this.sound.play('level.emptyblockhit')
@@ -227,67 +393,25 @@ class Game extends Phaser.Scene {
       })
       .setOrigin(0.5, 0)
       .setVisible(false)
-    this.menu = this.add.container().setVisible(false)
-    this.dialog = this.add.container().setVisible(false)
-    const action = (code: string) => {
-      if (this.assets.waiting) return
-      if (this.sound.locked) this.sound.unlock()
-      if (this.machine?.active) {
-        this.machine.key(code)
-        return
-      }
-      if (this.shop?.active) {
-        this.shop.key(code)
-        return
-      }
-      if (this.dialogMode) {
-        this.dialogKey(code)
-        return
-      }
-      if (!this.menu.visible && ['KeyX', 'KeyZ'].includes(code)) {
-        if (!this.combat.strike) this.inv.change(code === 'KeyX' ? 1 : -1)
-        this.showHud()
-        return
-      }
-      if (code === 'Escape' && !this.over) {
-        if (this.atTitle) return
-        this.menu.setVisible(!this.menu.visible)
-        if (this.menu.visible) this.drawMenu()
-        else touchMode(false)
-        return
-      }
-      if (!this.menu.visible) return
-      if (code === 'ArrowLeft') this.choice = (this.choice + 25) % 26
-      if (code === 'ArrowRight') this.choice = (this.choice + 1) % 26
-      if (['ArrowUp', 'ArrowDown'].includes(code)) this.dwarf = this.dwarf === 'Dwarf1' ? 'Dwarf2' : 'Dwarf1'
-      if (code === 'KeyS') {
-        if (!this.atTitle) this.openDialog('save')
-        return
-      }
-      if (code === 'KeyL') {
-        this.openDialog('load')
-        return
-      }
-      if (code === 'Enter' && this.canStartEpisode(this.choice))
-        location.search = episodeUrl(this.choice, Number(this.dwarf.slice(-1)))
-      this.drawMenu()
-    }
-    const handleMenu = (event: KeyboardEvent) => {
-      if (event.repeat || event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) return
-      action(event.code)
-    }
+    this.dialog = this.add.container().setVisible(false).setDepth(2000)
+    this.message.setDepth(1200)
+    this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
+    this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
+    const action = (code: string) => this.action(code)
     bindTouch(action)
-    window.addEventListener('keydown', handleMenu)
-    this.events.once('shutdown', () => window.removeEventListener('keydown', handleMenu))
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
+      this.pointerDown(pointer.x, pointer.y),
+    )
     this.started = true
     this.game.canvas.dataset.episode = e.name
     if (save) this.applySave(save)
     else {
       this.showRoom()
       if (this.atTitle) {
-        this.menu.setVisible(true)
-        this.drawMenu()
+        this.menuSelection = 0
+        this.menuLoadMode = false
         this.game.canvas.dataset.menu = 'new'
+        this.showScreen('menu')
       }
     }
   }
@@ -298,7 +422,6 @@ class Game extends Phaser.Scene {
       this,
       this.inv,
       () => {
-        this.dwarf = this.inv.name
         this.game.canvas.dataset.hero = this.inv.name
         this.player.stop().setTexture(this.inv.name)
         this.showHud()
@@ -328,7 +451,6 @@ class Game extends Phaser.Scene {
   }
 
   private canStartEpisode(choice: number) {
-    if (!this.progress.hasAny) return true
     const world: World = this.cache.json.get('world')
     const names = world.episodes.map((episode) => episode.name)
     return choice === 0 || this.progress.isCompleted(names[choice - 1])
@@ -338,7 +460,6 @@ class Game extends Phaser.Scene {
     this.dialogMode = mode
     this.dialogSlot = 0
     this.dialogOpened = this.time.now
-    this.menu.setVisible(false)
     touchMode(true)
     this.drawDialog()
   }
@@ -349,12 +470,12 @@ class Game extends Phaser.Scene {
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
-    if (this.over || this.atTitle) {
-      this.menu.setVisible(true)
-      this.drawMenu()
-    } else {
-      this.menu.setVisible(false)
+    if (this.screen === 'none') {
       touchMode(false)
+      this.uiImage?.setVisible(false)
+    } else {
+      touchMode(true)
+      this.redrawOverlay()
     }
   }
 
@@ -385,6 +506,8 @@ class Game extends Phaser.Scene {
         return
       }
       this.closeDialog()
+      // Saving from the pause menu returns straight to the game.
+      if (this.screen === 'exit') this.resumeGame()
       return
     }
     if (!this.loadSlot(slot)) {
@@ -496,6 +619,7 @@ class Game extends Phaser.Scene {
   private applySave(save: SaveData) {
     this.atTitle = false
     delete this.game.canvas.dataset.menu
+    delete this.game.canvas.dataset.menuLoad
     delete this.game.canvas.dataset.storageError
     const episode = this.episode
     const savedRoom = save.levelX + save.levelY * 80
@@ -550,6 +674,7 @@ class Game extends Phaser.Scene {
 
     this.completed = false
     this.over = false
+    this.completionStats = null
     this.victory = 0
     this.portalTime = 0
     this.combat.immune = 0
@@ -557,12 +682,15 @@ class Game extends Phaser.Scene {
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
-    this.menu.setVisible(false)
     this.message.setVisible(false)
-    this.dwarf = inv.name
+    this.screen = 'none'
+    delete this.game.canvas.dataset.screen
+    this.uiImage?.setVisible(false)
+    this.controls.clear()
     this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
     touchMode(false)
+    this.applySettings()
 
     const show = () => {
       this.showRoom()
@@ -647,67 +775,1315 @@ class Game extends Phaser.Scene {
     this.dialogArrow.setFrame(frame)
   }
 
-  private drawMenu() {
-    const world: World = this.cache.json.get('world')
-    touchMode(true)
-    this.menu.removeAll(true)
-    this.menu.add(this.add.image(0, 0, 'menu').setOrigin(0))
-    const credit = document.querySelector<HTMLAnchorElement>('#copyright')!
-    // Both original backgrounds have the former site printed in their footer.
-    this.menu.add(this.add.rectangle(400, 591, 512, 18, 0x000000))
-    this.menu.add(
-      this.add
-        .text(400, 591, credit.textContent!, {
-          fontFamily: 'Arial, sans-serif',
-          fontStyle: 'bold',
-          fontSize: '12px',
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => credit.click()),
-    )
-    const line = (y: number, text: string, size: number, color = '#ffe6ad') =>
-      this.menu.add(
-        this.add
-          .text(413, y, text, {
-            fontFamily: 'Georgia',
-            fontStyle: 'bold',
-            fontSize: size + 'px',
-            color,
-            stroke: '#341807',
-            strokeThickness: 5,
-          })
-          .setOrigin(0.5),
-      )
-    const row = (y: number, text: string, run: () => void) => {
-      const label = this.add
-        .text(413, y, text, {
-          fontFamily: 'Georgia',
-          fontStyle: 'bold',
-          fontSize: '19px',
-          color: '#ffe6ad',
-          stroke: '#341807',
-          strokeThickness: 5,
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerup', run)
-      this.menu.add(label)
+  private strings() {
+    return ((this.cache.json.get('world') as World | undefined)?.strings ?? {}) as Record<string, string>
+  }
+
+  private applySettings(repaint = false) {
+    const data = this.settings.data
+    this.music?.setVolume(data.musicVolume)
+    if (this.sound) this.sound.volume = data.soundVolume / 100
+    this.gamepad.setEnabled(data.gamepad)
+    if (repaint && this.surface && this.episode && this.hero) {
+      const room = this.episode.rooms[this.hero.room]
+      if (room) this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
     }
-    const name = world.episodes[this.choice].name
-    const completed = this.progress.isCompleted(name)
-    const locked = !this.canStartEpisode(this.choice)
-    line(168, this.completed ? 'Episode Complete' : this.over ? 'Game Over' : 'New Game', 32)
-    line(234, '◀   Episode ' + (this.choice + 1) + '   ▶', 22)
-    line(266, episodeTitle(world.episodes[this.choice]), 18, completed ? '#ffe6ad' : locked ? '#a99b86' : '#9ee37d')
-    if (locked) line(294, 'Complete the previous episode first', 14, '#cdb58d')
-    line(326, '▲   ' + (this.dwarf === 'Dwarf1' ? 'Fafnir' : 'Thorvald') + '   ▼', 23)
-    if (!this.atTitle)
-      row(376, touchEnabled ? 'Save Game' : 'S   ·   Save Game', () => this.openDialog('save'))
-    row(404, touchEnabled ? 'Load Game' : 'L   ·   Load Game', () => this.openDialog('load'))
-    line(450, touchEnabled ? 'OK   ·   Start' : 'Enter   ·   Start', 19)
-    if (!this.over && !this.atTitle)
-      line(480, touchEnabled ? 'Back   ·   Resume' : 'Esc   ·   Resume', 17)
+  }
+
+  private paintRoom(room: import('./world').Room, opened?: string) {
+    paint(this, this.surface, room, opened, {
+      detail: this.settings.data.detail,
+      parentMode: this.settings.data.parentMode,
+    })
+  }
+
+  private showScreen(screen: Screen) {
+    this.screen = screen
+    this.screenTicks = 0
+    if (screen === 'none') {
+      delete this.game.canvas.dataset.screen
+      this.uiImage?.setVisible(false)
+      touchMode(false)
+      return
+    }
+    this.game.canvas.dataset.screen = screen
+    this.uiImage.setVisible(true)
+    touchMode(screen !== 'map')
+    this.redrawOverlay()
+  }
+
+  private resumeGame() {
+    delete this.game.canvas.dataset.storageError
+    this.dialog.removeAll(true)
+    this.dialog.setVisible(false)
+    this.showScreen('none')
+  }
+
+  private openMainMenu() {
+    this.atTitle = true
+    this.music?.restore()
+    this.game.canvas.dataset.menu = 'new'
+    this.menuSelection = 0
+    this.menuLoadMode = false
+    this.showScreen('menu')
+  }
+
+  private exitToMainMenu() {
+    location.assign(location.pathname + (touchEnabled ? '?touch=1' : ''))
+  }
+
+  private toggleMap() {
+    if (this.over) return
+    if (this.screen === 'map') this.resumeGame()
+    else if (this.screen === 'none') this.showScreen('map')
+  }
+
+  private openScores(score: number) {
+    this.scoreTyped = ''
+    this.scoreHighlight = -1
+    this.scoreState = 'showing'
+    if (this.scores.qualifies(score)) {
+      this.scoreHighlight = this.scores.insert(score)
+      this.scoreState = 'entering'
+    }
+    this.showScreen('scores')
+  }
+
+  private openExit() {
+    if (this.over) return
+    this.exitSelection = 0
+    this.showScreen('exit')
+  }
+
+  private finalizeScoreName() {
+    if (this.scoreHighlight >= 0 && this.scoreHighlight < this.scores.entries.length) {
+      this.scores.entries[this.scoreHighlight].name = (this.scoreTyped || 'Player').slice(0, 31)
+      this.scores.save()
+    }
+    this.scoreState = 'showing'
+    this.redrawOverlay()
+  }
+
+  private leaveScores() {
+    this.openMainMenu()
+  }
+
+  private finishCompleted() {
+    if (!this.completionStats) return
+    if (index === 25) {
+      this.rockets = []
+      this.sparks = []
+      this.endingTicks = 0
+      this.endingElapsed = 0
+      this.music.interrupt('bonus')
+      this.showScreen('ending')
+    } else {
+      this.openScores(this.completionStats.score)
+    }
+  }
+
+  private action(code: string, key?: string) {
+    if (this.assets.waiting) return
+    if (this.sound.locked) this.sound.unlock()
+    if (this.machine?.active) {
+      this.machine.key(code)
+      return
+    }
+    if (this.shop?.active) {
+      this.shop.key(code)
+      return
+    }
+    if (this.dialogMode) {
+      this.dialogKey(code)
+      return
+    }
+    switch (this.screen) {
+      case 'menu':
+        this.menuKey(code, key)
+        return
+      case 'episodes':
+        this.episodesKey(code)
+        return
+      case 'scores':
+        this.scoresKey(code, key)
+        return
+      case 'options':
+        this.optionsKey(code, key)
+        return
+      case 'help':
+        this.helpKey(code)
+        return
+      case 'credits':
+        this.creditsKey(code)
+        return
+      case 'completed':
+        this.completedKey(code)
+        return
+      case 'ending':
+        this.endingKey(code)
+        return
+      case 'exit':
+        this.exitKey(code)
+        return
+      case 'map':
+        this.mapKey(code)
+        return
+      case 'gameover':
+        this.gameOverKey(code)
+        return
+      case 'none':
+        this.gameplayKey(code)
+        return
+    }
+  }
+
+  private gameplayKey(code: string) {
+    if (
+      code === 'MapToggle' ||
+      (!!this.settings.data.keys.map && code === this.settings.data.keys.map)
+    ) {
+      this.toggleMap()
+      return
+    }
+    if (code === 'Escape') {
+      this.openExit()
+      return
+    }
+    if (code === 'KeyS') {
+      if (!this.over) this.openDialog('save')
+      return
+    }
+    if (code === 'KeyL') {
+      this.openDialog('load')
+      return
+    }
+    if (code === 'WeaponPrev') {
+      if (!this.combat.strike) this.inv.change(-1)
+      this.showHud()
+      return
+    }
+    const nextKey = this.settings.data.keys.next
+    if (
+      code === 'WeaponNext' ||
+      (!!nextKey && code === nextKey) ||
+      (nextKey === DEFAULT_KEYS.next && code === 'KeyX')
+    ) {
+      if (!this.combat.strike) this.inv.change(1)
+      this.showHud()
+    }
+  }
+
+  private confirmCode(code: string) {
+    return (
+      code === 'Enter' ||
+      code === 'Space' ||
+      (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
+    )
+  }
+
+  private menuKey(code: string, _key?: string) {
+    if (this.menuLoadMode) {
+      if (code === 'Escape') {
+        this.menuLoadMode = false
+        this.menuSelection = 0
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'ArrowUp') {
+        this.menuSelection = (this.menuSelection + SAVE_SLOTS - 1) % SAVE_SLOTS
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'ArrowDown') {
+        this.menuSelection = (this.menuSelection + 1) % SAVE_SLOTS
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'Enter') {
+        this.loadSlot(this.menuSelection + 1)
+      }
+      return
+    }
+    if (code === 'KeyL') {
+      this.menuLoadMode = true
+      this.menuSelection = 0
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowUp') {
+      this.menuSelection = (this.menuSelection + 6) % 7
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.menuSelection = (this.menuSelection + 1) % 7
+      this.redrawOverlay()
+      return
+    }
+    if (!this.confirmCode(code)) return
+    switch (this.menuSelection) {
+      case 0:
+        this.episodeHeroStep = true
+        this.episodeHero = 0
+        this.episodeSelection = 0
+        this.showScreen('episodes')
+        break
+      case 1:
+        this.menuLoadMode = true
+        this.menuSelection = 0
+        this.redrawOverlay()
+        break
+      case 2:
+        this.openScores(0)
+        break
+      case 3:
+        this.optionsBack = 'menu'
+        this.optionsSelection = 0
+        this.optionsWaiting = -1
+        this.detailOnEnter = this.settings.data.detail
+        this.showScreen('options')
+        break
+      case 4:
+        this.helpPage = 0
+        this.music.interrupt('shop')
+        this.assets.require(this.assets.plan.help(), 'Loading help', () =>
+          this.showScreen('help'),
+        )
+        break
+      case 5:
+        this.showScreen('credits')
+        break
+      case 6:
+        this.exitToMainMenu()
+        break
+    }
+  }
+
+  private episodesKey(code: string) {
+    if (code === 'Escape') {
+      this.menuSelection = 0
+      this.showScreen('menu')
+      return
+    }
+    if (this.episodeHeroStep) {
+      if (code === 'ArrowLeft') {
+        this.episodeHero = 0
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'ArrowRight') {
+        this.episodeHero = 1
+        this.redrawOverlay()
+        return
+      }
+      if (this.confirmCode(code)) {
+        this.episodeHeroStep = false
+        this.episodeSelection = 0
+        this.redrawOverlay()
+      }
+      return
+    }
+    const world: World = this.cache.json.get('world')
+    const count = world.episodes.length + 1
+    if (code === 'ArrowUp') {
+      this.episodeSelection = (this.episodeSelection + count - 1) % count
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.episodeSelection = (this.episodeSelection + 1) % count
+      this.redrawOverlay()
+      return
+    }
+    if (!this.confirmCode(code)) return
+    if (this.episodeSelection === world.episodes.length) {
+      this.menuSelection = 0
+      this.showScreen('menu')
+      return
+    }
+    if (this.canStartEpisode(this.episodeSelection)) {
+      location.search = episodeUrl(this.episodeSelection, this.episodeHero === 0 ? 1 : 2)
+    }
+  }
+
+  private scoresKey(code: string, key?: string) {
+    if (this.scoreState === 'entering') {
+      if (code === 'Escape') {
+        this.finalizeScoreName()
+        return
+      }
+      if (code === 'Backspace') {
+        this.scoreTyped = this.scoreTyped.slice(0, -1)
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'Enter') {
+        if (this.screenTicks > 30) this.finalizeScoreName()
+        return
+      }
+      if (key && key.length === 1 && key >= ' ' && this.scoreTyped.length < 31) {
+        this.scoreTyped += key
+        this.redrawOverlay()
+      }
+      return
+    }
+    if (this.screenTicks > 5) this.leaveScores()
+  }
+
+  private optionsKey(code: string, _key?: string) {
+    const data = this.settings.data
+    if (this.optionsWaiting >= 0) {
+      if (code === 'Escape') {
+        const action = KEY_ROWS[this.optionsWaiting - 5]
+        data.keys[action] = this.optionsOldKey
+        this.optionsWaiting = -1
+        this.redrawOverlay()
+        return
+      }
+      if (code) {
+        const action = KEY_ROWS[this.optionsWaiting - 5]
+        for (const other of KEY_ROWS) {
+          if (data.keys[other] === code) data.keys[other] = ''
+        }
+        data.keys[action] = code
+        this.optionsWaiting = -1
+        this.applySettings()
+        this.redrawOverlay()
+      }
+      return
+    }
+    if (code === 'ArrowUp') {
+      this.optionsSelection = (this.optionsSelection + OPTION_ROWS.length - 1) % OPTION_ROWS.length
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.optionsSelection = (this.optionsSelection + 1) % OPTION_ROWS.length
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'Escape') {
+      data.detail = this.detailOnEnter
+      this.leaveOptions()
+      return
+    }
+    const isKeyRow = this.optionsSelection >= 5 && this.optionsSelection <= 12
+    if (isKeyRow) {
+      if (code === 'Enter') {
+        const action = KEY_ROWS[this.optionsSelection - 5]
+        this.optionsOldKey = data.keys[action]
+        data.keys[action] = ''
+        this.optionsWaiting = this.optionsSelection
+        this.redrawOverlay()
+      }
+      return
+    }
+    const decrease = code === 'ArrowLeft'
+    const change = this.confirmCode(code) || code === 'ArrowLeft' || code === 'ArrowRight'
+    if (!change) return
+    let repaint = false
+    switch (this.optionsSelection) {
+      case 0:
+        data.musicVolume = decrease
+          ? Math.max(0, data.musicVolume - (data.musicVolume !== 0 ? 5 : 0))
+          : data.musicVolume < 100
+            ? data.musicVolume + 5
+            : data.musicVolume
+        break
+      case 1:
+        data.soundVolume = decrease
+          ? Math.max(0, data.soundVolume - (data.soundVolume !== 0 ? 5 : 0))
+          : data.soundVolume < 100
+            ? data.soundVolume + 5
+            : data.soundVolume
+        break
+      case 2:
+        data.detail = ((data.detail + 1) % 3) as DetailLevel
+        repaint = true
+        break
+      case 3:
+        data.parentMode = !data.parentMode
+        repaint = true
+        break
+      case 4:
+        data.gamepad = !data.gamepad
+        break
+      case 13:
+        this.leaveOptions()
+        return
+    }
+    this.applySettings(repaint)
+    if (this.optionsSelection === 1) {
+      try {
+        this.sound.play('weapon.fireball', { volume: 1 })
+      } catch {}
+    }
+    this.redrawOverlay()
+  }
+
+  private leaveOptions() {
+    this.settings.save()
+    this.applySettings(true)
+    if (this.optionsBack === 'exit') {
+      this.exitSelection = 1
+      this.showScreen('exit')
+    } else {
+      this.menuSelection = 3
+      this.showScreen('menu')
+    }
+  }
+
+  private helpKey(code: string) {
+    if (this.screenTicks > 9) {
+      const fire =
+        !!this.settings.data.keys.fire && code === this.settings.data.keys.fire
+      const next =
+        fire ||
+        code === 'Enter' ||
+        code === 'PageDown' ||
+        code === 'Space' ||
+        code === 'ArrowDown'
+      const previous = code === 'PageUp' || code === 'Backspace' || code === 'ArrowUp'
+      if (next && this.helpPage < 8) {
+        this.helpPage++
+        this.redrawOverlay()
+      } else if (previous && this.helpPage > 0) {
+        this.helpPage--
+        this.redrawOverlay()
+      }
+    }
+    if (this.screenTicks > 10 && code === 'Escape') {
+      this.music.resume()
+      this.menuSelection = 4
+      this.showScreen('menu')
+    }
+  }
+
+  private creditsKey(code: string) {
+    if (
+      this.screenTicks > 10 &&
+      (this.confirmCode(code) || code === 'Escape')
+    ) {
+      this.menuSelection = 5
+      this.showScreen('menu')
+    }
+  }
+
+  private exitKey(code: string) {
+    if (code === 'Escape') {
+      this.resumeGame()
+      return
+    }
+    if (code === 'ArrowUp') {
+      this.exitSelection = (this.exitSelection + 4) % 5
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.exitSelection = (this.exitSelection + 1) % 5
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'KeyS') {
+      this.openDialog('save')
+      return
+    }
+    if (code === 'KeyL') {
+      this.openDialog('load')
+      return
+    }
+    if (!this.confirmCode(code)) return
+    switch (this.exitSelection) {
+      case 0:
+        this.resumeGame()
+        break
+      case 1:
+        this.optionsBack = 'exit'
+        this.optionsSelection = 0
+        this.optionsWaiting = -1
+        this.detailOnEnter = this.settings.data.detail
+        this.showScreen('options')
+        break
+      case 2:
+        this.openDialog('save')
+        break
+      case 3:
+        this.openDialog('load')
+        break
+      case 4:
+        this.exitToMainMenu()
+        break
+    }
+  }
+
+  private completedKey(code: string) {
+    if (this.screenTicks > 11 && (!!code || this.down('fire'))) this.finishCompleted()
+  }
+
+  private endingKey(code: string) {
+    if (
+      this.endingTicks > 60 &&
+      (this.confirmCode(code) || code === 'Escape')
+    ) {
+      this.openScores(this.completionStats?.score ?? 0)
+    }
+  }
+
+  private mapKey(code: string) {
+    if (
+      code === 'MapToggle' ||
+      code === 'Escape' ||
+      code === 'Enter' ||
+      (!!this.settings.data.keys.map && code === this.settings.data.keys.map)
+    ) {
+      this.resumeGame()
+    }
+  }
+
+  private gameOverKey(code: string) {
+    if (this.screenTicks > 5 && (this.confirmCode(code) || code === 'Escape')) {
+      this.openScores(this.inv.score)
+    }
+  }
+
+  private pointerDown(x: number, y: number) {
+    if (this.dialogMode) return
+    if (this.screen === 'menu') {
+      if (this.menuLoadMode) {
+        if (y >= 292 && y < 472) {
+          const row = Math.max(0, Math.min(SAVE_SLOTS - 1, Math.floor((y - 297) / 35)))
+          this.menuSelection = row
+          this.redrawOverlay()
+          this.loadSlot(row + 1)
+        }
+      } else if (y >= 270 && y < 530 && x < 700) {
+        const row = Math.max(0, Math.min(6, Math.floor((y - 273) / 35)))
+        this.menuSelection = row
+        this.redrawOverlay()
+        this.menuKey('Enter')
+      }
+      return
+    }
+    if (this.screen === 'episodes') {
+      if (this.episodeHeroStep) {
+        if (x >= 180 && x <= 370) this.episodeHero = 0
+        else if (x >= 430 && x <= 620) this.episodeHero = 1
+        this.redrawOverlay()
+      } else {
+        const world: World = this.cache.json.get('world')
+        if (x >= 430 && y >= 30 && y < 50 + world.episodes.length * 20) {
+          this.episodeSelection = Math.max(0, Math.min(world.episodes.length, Math.floor((y - 35) / 20)))
+          this.redrawOverlay()
+          this.episodesKey('Enter')
+        }
+      }
+      return
+    }
+    if (this.screen === 'options') {
+      const row = Math.floor((y - 94) / 30)
+      if (row >= 0 && row < OPTION_ROWS.length) {
+        this.optionsSelection = row
+        this.redrawOverlay()
+        if (x >= 620) this.optionsKey('Enter')
+      }
+      return
+    }
+    if (this.screen === 'exit') {
+      if (y >= 122 && y < 372) {
+        const row = Math.max(0, Math.min(4, Math.floor((y - 127) / 50)))
+        this.exitSelection = row
+        this.redrawOverlay()
+        this.exitKey('Enter')
+      }
+      return
+    }
+    if (this.screen === 'scores') {
+      this.action('Enter')
+      return
+    }
+    if (this.screen === 'completed' || this.screen === 'ending' || this.screen === 'credits') {
+      this.action('Enter')
+      return
+    }
+    if (this.screen === 'help') {
+      if (this.screenTicks > 9 && y >= 540) {
+        this.helpPage = x >= 400 ? Math.min(8, this.helpPage + 1) : Math.max(0, this.helpPage - 1)
+        this.redrawOverlay()
+      }
+    }
+  }
+
+  private down(action: Action) {
+    const code = this.settings.data.keys[action]
+    const numpad = NUMPAD_CODES[action]
+    return (
+      (!!code && this.controls.isPressed(code)) ||
+      (!!numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) ||
+      touchHeld(TOUCH_CODES[action]) ||
+      this.gamepad.isDown(action)
+    )
+  }
+
+  private pollGamepad() {
+    try {
+      this.gamepad.poll(navigator.getGamepads?.() ?? [], !document.hidden && document.hasFocus())
+    } catch {
+      this.gamepad.poll([])
+    }
+    const modal = this.machine?.active || this.shop?.active
+    const seen = new Set<string>()
+    const dispatch = (code: string) => {
+      if (!code || seen.has(code)) return
+      seen.add(code)
+      this.action(code)
+    }
+    const waitingForOptionsKey = this.screen === 'options' && this.optionsWaiting >= 0
+    for (const action of [
+      'left',
+      'right',
+      'up',
+      'down',
+      'jump',
+      'fire',
+      'next',
+      'map',
+      'confirm',
+      'back',
+    ] as PadAction[]) {
+      if (!this.gamepad.wasPressed(action)) continue
+      if (waitingForOptionsKey) {
+        if (action === 'back') dispatch('Escape')
+        continue
+      }
+      if (modal) dispatch(padCode(action))
+      else if (this.screen === 'none' && !this.dialogMode) {
+        if (action === 'map') this.toggleMap()
+        else if (action === 'back') this.openExit()
+        else if (action === 'next') dispatch(this.settings.data.keys.next || 'KeyX')
+      } else {
+        dispatch(padCode(action))
+      }
+    }
+  }
+
+  private overlayText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    options: {
+      family?: string
+      color?: string
+      align?: 'left' | 'center' | 'right'
+      shadow?: number
+      shadowColor?: string
+    } = {},
+  ) {
+    drawText(ctx, text, x, y, {
+      family: options.family ?? 'Tahoma',
+      size,
+      color: options.color ?? '#ffffff',
+      align: options.align ?? 'left',
+      shadow: options.shadow ?? 1,
+      shadowColor: options.shadowColor ?? '#000000',
+      lineHeight: size + 2,
+    })
+  }
+
+  private gameSource(key: string) {
+    if (!this.textures.exists(key)) return null
+    const source = this.textures.get(key).getSourceImage()
+    return source instanceof HTMLImageElement || source instanceof HTMLCanvasElement ? source : null
+  }
+
+  private drawGameFrame(
+    ctx: CanvasRenderingContext2D,
+    key: string,
+    frame: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) {
+    const source = this.gameSource(key)
+    if (!source) return
+    const columns = Math.max(1, Math.floor(source.width / width))
+    drawSheetFrame(ctx, source as HTMLImageElement, width, height, x, y, { frame, columns })
+  }
+
+  private drawTexture(ctx: CanvasRenderingContext2D, key: string, x: number, y: number) {
+    const source = this.gameSource(key)
+    if (!source) return
+    ctx.drawImage(source, 0, 0, source.width, source.height, x, y, source.width, source.height)
+  }
+
+  private drawGameSprite(ctx: CanvasRenderingContext2D, key: string, x: number, bottom: number) {
+    const world: World = this.cache.json.get('world')
+    const clip = world.clips[key]
+    if (!clip) return
+    this.drawGameFrame(ctx, key, 0, x, bottom - clip.height, clip.width, clip.height)
+  }
+
+  private drawMenuFooter(ctx: CanvasRenderingContext2D) {
+    const credit = document.querySelector<HTMLAnchorElement>('#copyright')
+    if (!credit) return
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(144, 582, 512, 18)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 12px Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(credit.textContent ?? '', 400, 591)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'alphabetic'
+  }
+
+  private redrawOverlay() {
+    if (this.screen === 'none') return
+    const ctx = this.uiTexture.context
+    ctx.clearRect(0, 0, 800, 600)
+    switch (this.screen) {
+      case 'menu':
+        this.drawMainMenu(ctx)
+        break
+      case 'episodes':
+        this.drawEpisodes(ctx)
+        break
+      case 'scores':
+        this.drawScores(ctx)
+        break
+      case 'options':
+        this.drawOptions(ctx)
+        break
+      case 'help':
+        this.drawHelp(ctx)
+        break
+      case 'credits':
+        this.drawCredits(ctx)
+        break
+      case 'completed':
+        this.drawCompleted(ctx)
+        break
+      case 'ending':
+        this.drawEnding(ctx)
+        break
+      case 'exit':
+        this.drawExitMenu(ctx)
+        break
+      case 'map':
+        this.drawMap(ctx)
+        break
+      case 'gameover':
+        this.drawGameOver(ctx)
+        break
+    }
+    this.uiTexture.refresh()
+  }
+
+  private background(ctx: CanvasRenderingContext2D, url: string | null) {
+    const img = image(url)
+    if (img) {
+      ctx.drawImage(img, 0, 0, 800, 600)
+      return
+    }
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, 800, 600)
+  }
+
+  private drawMainMenu(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.menu)
+    const strings = this.strings()
+    if (this.menuLoadMode) {
+      this.game.canvas.dataset.menuLoad = 'true'
+      const title = strings.ExitMenu_Load ?? 'Load the game'
+      const world: World = this.cache.json.get('world')
+      const names = world.episodes.map((episode) => episode.name)
+      this.overlayText(ctx, title, 400, 230, 32, { align: 'center', shadow: 1 })
+      for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
+        const label = `${slot}. ${slotLabel(slot, names) || '.....'}`
+        this.overlayText(ctx, label, 250, 300 + (slot - 1) * 35, 20, { shadow: 1 })
+      }
+      this.overlayText(ctx, strings.Help_Esc ?? 'ESCAPE - exit.', 400, 580, 18, {
+        align: 'center',
+        shadow: 1,
+      })
+      this.drawGameFrame(ctx, 'ArrowRight', 0, 250 - 80, this.menuSelection * 35 + 258, 80, 64)
+      return
+    }
+    delete this.game.canvas.dataset.menuLoad
+    const entries = [
+      'Menu_Begin',
+      'Menu_Load',
+      'Menu_Score',
+      'Menu_Options',
+      'Menu_Help',
+      'Menu_Credits',
+      'Menu_ExitGame',
+    ]
+    entries.forEach((entry, i) => {
+      this.overlayText(ctx, strings[entry] ?? entry, 300, 300 + i * 35, 32, {
+        family: 'Zepplin',
+        color: '#ffff00',
+        shadow: 1,
+      })
+    })
+    this.drawGameFrame(
+      ctx,
+      'ArrowRight',
+      0,
+      300 - 80,
+      this.menuSelection * 35 + 258,
+      80,
+      64,
+    )
+    this.drawMenuFooter(ctx)
+  }
+
+  private drawEpisodes(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.menu)
+    const world: World = this.cache.json.get('world')
+    const strings = this.strings()
+    if (this.episodeHeroStep) {
+      const title = strings.Character_Select ?? 'Select your hero'
+      this.overlayText(ctx, title, 400, 560, 26, { align: 'center', shadow: 2 })
+      const p1 = image(UI.portrait1)
+      const p2 = image(UI.portrait2)
+      if (p1) ctx.drawImage(p1, 200, 300, 150, 150)
+      if (p2) ctx.drawImage(p2, 450, 300, 150, 150)
+      this.drawGameFrame(ctx, 'ArrowUp', 0, this.episodeHero * 250 + 230, 450, 80, 80)
+      return
+    }
+    this.overlayText(ctx, strings.Episode_Select ?? 'Select episode to play', 120, 500, 26, {
+      shadow: 1,
+    })
+    world.episodes.forEach((episode, i) => {
+      this.overlayText(ctx, episodeTitle(episode), 450, 50 + i * 20, 18, {
+        color: this.progress.isCompleted(episode.name) ? '#ffff00' : '#00ff00',
+        shadow: 1,
+      })
+    })
+    this.overlayText(ctx, strings.Back ?? 'Back to main menu', 450, 50 + world.episodes.length * 20, 18, {
+      color: '#ff8aff',
+      shadow: 1,
+    })
+    if (this.episodeSelection < world.episodes.length) {
+      const img = image(previewUrl(world.episodes[this.episodeSelection].name))
+      if (img) ctx.drawImage(img, 100, 250, 240, 180)
+      const frame = image(UI.episodeframe)
+      if (frame) ctx.drawImage(frame, 84, 234, 272, 212)
+    }
+    this.drawGameFrame(
+      ctx,
+      'ArrowRight',
+      0,
+      450 - 80,
+      this.episodeSelection * 20 + 15,
+      80,
+      64,
+    )
+  }
+
+  private drawScores(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.score)
+    const strings = this.strings()
+    this.overlayText(ctx, strings.BestPlayers ?? 'Top Scores', 400, 80, 30, {
+      align: 'center',
+      shadow: 2,
+    })
+    this.scores.entries.forEach((entry, i) => {
+      const y = 150 + i * 32
+      const color =
+        i === this.scoreHighlight ? '#ffffff' : i % 2 === 0 ? '#ffff00' : '#00ff00'
+      const editing = i === this.scoreHighlight && this.scoreState === 'entering'
+      const name = editing ? `${this.scoreTyped}_` : entry.name
+      const score = String(entry.score)
+      this.overlayText(ctx, name, 100, y + 3, 24, { color, shadow: 2 })
+      const width = measureText(ctx, score, 24, 'Tahoma')
+      this.overlayText(ctx, score, 700 - width, y, 24, { color, shadow: 2 })
+    })
+    if (this.scoreState === 'showing') {
+      this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 570, 20, {
+        align: 'center',
+        shadow: 2,
+      })
+    }
+  }
+
+  private drawOptions(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.menu)
+    const strings = this.strings()
+    const data = this.settings.data
+    const valueOf = (index: number): string | null => {
+      if (index === 0) return `${data.musicVolume} %`
+      if (index === 1) return `${data.soundVolume} %`
+      if (index === 2) return strings[DETAIL_NAMES[data.detail]] ?? ''
+      if (index === 3) return strings[data.parentMode ? 'Child_ON' : 'Child_OFF'] ?? ''
+      if (index === 4) return strings[data.gamepad ? 'GamePadOn' : 'GamePadOff'] ?? ''
+      if (index === 13) return null
+      const action = KEY_ROWS[index - 5]
+      const code = data.keys[action]
+      return code ? (KEY_NAMES[code] ?? '.....') : '.....'
+    }
+    OPTION_ROWS.forEach(([label, color], i) => {
+      const y = (i + 4) * 30
+      const text = strings[label] ?? label
+      const value = valueOf(i)
+      const valueColor = i >= 5 && i <= 12 ? '#ffffff' : color
+      const width = measureText(ctx, text, 22, 'Tahoma')
+      this.overlayText(ctx, text, 560 - width, y, 22, { color, shadow: 1 })
+      if (value !== null)
+        this.overlayText(ctx, value, 640, y, 22, { color: valueColor, shadow: 1 })
+    })
+    if (this.optionsSelection === 4) {
+      const help1 = 'Stick / D-pad: move   A: jump / OK   X / RT: fire   Y / LB / RB: weapon'
+      const help2 = 'View / Select: map   B / Start: back / pause'
+      this.overlayText(ctx, help1, 400, 548, 18, { align: 'center', shadow: 1 })
+      this.overlayText(ctx, help2, 400, 570, 18, { align: 'center', shadow: 1 })
+    } else {
+      const key = `${OPTION_ROWS[this.optionsSelection][0]}_TXT`
+      this.overlayText(ctx, strings[key] ?? '', 400, 570, 18, {
+        align: 'center',
+        shadow: 1,
+      })
+    }
+    const arrow = this.optionsWaiting >= 0 ? 'ArrowRight' : 'ArrowLeft'
+    this.drawGameFrame(ctx, arrow, 0, 560, this.optionsSelection * 30 + 84, 80, 64)
+  }
+
+  private drawHelp(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.howtoplay)
+    const strings = this.strings()
+    const page = this.helpPage
+    const content = HELP_TEXTS[page] ?? ''
+    const shadowed = stripColorTags(content)
+    this.overlayText(ctx, shadowed, 51, 51, 21, {
+      family: 'Zepplin',
+      color: '#808000',
+      shadow: 0,
+    })
+    this.overlayText(ctx, content, 50, 50, 21, {
+      family: 'Zepplin',
+      color: '#ffff00',
+      shadow: 0,
+    })
+    this.overlayText(
+      ctx,
+      formatText(strings.Help_Page ?? 'Page %d/%d', page + 1, 9),
+      680,
+      20,
+      20,
+      { family: 'Zepplin', color: '#00ff00', shadow: 0 },
+    )
+    const parts: string[] = []
+    if (page !== 0) parts.push(`${strings.Help_Prev ?? ''}    `)
+    if (page !== 8) parts.push(strings.Help_Next ?? '')
+    parts.push(`    ${strings.Help_Esc ?? ''}`)
+    this.overlayText(ctx, parts.join(''), 400, 580, 18, {
+      family: 'Zepplin',
+      color: '#ffffff',
+      align: 'center',
+      shadow: 0,
+    })
+    if (page === 0) {
+      const img = image(UI.help1)
+      if (img) ctx.drawImage(img, 200, 200, 356, 145)
+    } else if (page === 1 || page === 2) {
+      this.drawGameSprite(ctx, page === 1 ? 'Dwarf1' : 'Dwarf2', 100, 200)
+    } else if (page === 3) {
+      this.drawTexture(ctx, 'ItemPin', 50, 100)
+      this.drawTexture(ctx, 'ItemBowl', 50, 280)
+    } else if (page === 4) {
+      this.drawTexture(ctx, 'WeaponHammer', 50, 70)
+      this.drawTexture(ctx, 'ItemCompass', 50, 200)
+      this.drawTexture(ctx, 'ItemMap', 50, 330)
+    } else if (page === 5) {
+      this.drawTexture(ctx, 'Ring1', 50, 70)
+      this.drawTexture(ctx, 'Ring2', 50, 200)
+      this.drawTexture(ctx, 'Ring3', 50, 330)
+    } else if (page === 6) {
+      this.drawTexture(ctx, 'Ring4', 50, 70)
+      this.drawTexture(ctx, 'Ring5', 50, 200)
+    } else if (page === 7) {
+      const img = image(UI.help8)
+      if (img) ctx.drawImage(img, 50, 200, 190, 160)
+      this.drawGameFrame(ctx, 'Teleport', 0, 50, 400, 192, 128)
+    } else if (page === 8) {
+      const img = image(UI.help9)
+      if (img) ctx.drawImage(img, 50, 200, 354, 228)
+      for (let i = 0; i < 7; i++) {
+        this.drawGameFrame(ctx, 'KeyMain', 0, 50 + i * 40, 100, 32, 48)
+      }
+    }
+    this.drawGameSprite(ctx, 'Trader', 400, 547)
+  }
+
+  private drawCredits(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.credits)
+    this.overlayText(ctx, stripColorTags(CREDITS_TEXT), 101, 101, 20, {
+      color: '#000000',
+      shadow: 0,
+    })
+    this.overlayText(ctx, CREDITS_TEXT, 100, 100, 20, {
+      color: '#ffffff',
+      shadow: 0,
+    })
+  }
+
+  private drawCompleted(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.score)
+    const strings = this.strings()
+    const stats = this.completionStats
+    const img = image(previewUrl(this.episode.name))
+    if (img) ctx.drawImage(img, 475, 275, 240, 180)
+    const frame = image(UI.episodeframe)
+    if (frame) ctx.drawImage(frame, 459, 259, 272, 212)
+    this.drawGameSprite(ctx, 'Trader', 380, 460)
+    if (!stats) return
+    const lines = [
+      strings.Completed1 ?? '',
+      formatText(strings.Completed2 ?? '', stats.episodeTitle),
+      formatText(
+        strings.Completed3 ?? '',
+        Math.trunc(stats.seconds / 3600),
+        Math.trunc((stats.seconds % 3600) / 60),
+      ),
+      formatText(strings.Completed4 ?? '', stats.itemsCollected, stats.itemsTotal),
+    ]
+    if (stats.secretsTotal !== 0)
+      lines.push(formatText(strings.Completed5 ?? '', stats.secretsCollected, stats.secretsTotal))
+    if (stats.moneyBet !== 0 || stats.moneyWon !== 0)
+      lines.push(formatText(strings.Completed6 ?? '', stats.moneyBet, stats.moneyWon))
+    lines.push(formatText(strings.Completed7 ?? '', stats.score))
+    lines.forEach((line, i) => {
+      this.overlayText(ctx, line, 100, 160 + i * 40, 20, { color: '#ffffff', shadow: 0 })
+    })
+    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 570, 20, {
+      align: 'center',
+      shadow: 2,
+    })
+  }
+
+  private drawEnding(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.theend)
+    const strings = this.strings()
+    const lines = ['HappyEnd1', 'HappyEnd2', 'HappyEnd3', 'HappyEnd4']
+    lines.forEach((key, i) => {
+      this.overlayText(ctx, strings[key] ?? '', 50, 50 + i * 50, 28, {
+        color: '#0080ff',
+        shadow: 1,
+        shadowColor: '#000000',
+      })
+    })
+    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 595, 18, {
+      align: 'center',
+      shadow: 0,
+    })
+    this.drawGameSprite(ctx, 'Trader', 250, 583)
+    this.drawGameSprite(ctx, this.inv.name, 330, 583)
+    const particles = this.gameSource('particles')
+    if (!particles) return
+    for (const spark of this.sparks) {
+      const column = spark.type >= 4 ? spark.frame * 5 - 5 : (spark.frame + 2) * 5
+      const row = spark.type >= 4 ? spark.type * 5 - 5 : spark.type * 5 + 10
+      ctx.drawImage(particles, column, row, 5, 5, Math.trunc(spark.x), Math.trunc(spark.y), 5, 5)
+    }
+  }
+
+  private drawExitMenu(ctx: CanvasRenderingContext2D) {
+    const parchment = this.gameSource('message')
+    const left = Math.trunc((800 - 356) / 2)
+    if (parchment) ctx.drawImage(parchment, 0, 0, 356, 495, left, 0, 356, 495)
+    const strings = this.strings()
+    const labels = ['ExitMenu_No', 'ExitMenu_Options', 'ExitMenu_Save', 'ExitMenu_Load', 'ExitMenu_Yes']
+    labels.forEach((key, i) => {
+      this.overlayText(ctx, strings[key] ?? key, left + 80, 150 + i * 50, 28, {
+        family: 'Zepplin',
+        color: '#af7000',
+        shadow: 0,
+      })
+    })
+    this.drawGameFrame(
+      ctx,
+      'ArrowRight',
+      0,
+      left + 80 - 80,
+      this.exitSelection * 50 + 108,
+      80,
+      64,
+    )
+  }
+
+  private drawMap(ctx: CanvasRenderingContext2D) {
+    const strings = this.strings()
+    const map = image(UI.gamemap)
+    if (map) ctx.drawImage(map, 0, 0, 800, 500)
+    const sheets = image(UI.cells)
+    const [left, top, right, bottom] = this.episodeMap.border
+    const column = this.hero.room % 80
+    const row = Math.floor(this.hero.room / 80)
+    const originX = Math.trunc(((left - right) * 9 + 800) / 2)
+    const pos = (c: number, r: number): [number, number] => [originX + (c - left) * 9, r * 9 + 120]
+    const visited = (c: number, r: number) => this.visited.has(c + r * 80)
+    const hasKey = (c: number, r: number) =>
+      !!this.episode.rooms[c + r * 80]?.items.some(
+        (item) => item.name === 'KeyMain' && !this.picked.has(item),
+      )
+    const hasTeleport = (c: number, r: number) =>
+      this.episode.portals.some((portal) => portal.room === c + r * 80 && portal.kind !== 3)
+    const showAll = this.inv.owned.has('ItemMap')
+    const showKeys = this.inv.owned.has('ItemCompass')
+    const showTeleports = this.inv.owned.has('ItemPendant')
+    const cell = (frame: number, x: number, y: number) => {
+      if (sheets) ctx.drawImage(sheets, frame * 10, 0, 10, 10, x, y, 10, 10)
+    }
+    const openWalls: [number, number][] = [
+      [WorldCell.WallLeft, 0],
+      [WorldCell.WallRight, 1],
+      [WorldCell.WallTop, 2],
+      [WorldCell.WallBottom, 3],
+    ]
+    const closedWalls: [number, number][] = [
+      [WorldCell.WallLeft, 4],
+      [WorldCell.WallRight, 5],
+      [WorldCell.WallTop, 6],
+      [WorldCell.WallBottom, 7],
+    ]
+    for (let r = top; r < bottom - 1; r++) {
+      for (let c = left; c < right; c++) {
+        const flags = this.episodeMap.at(c, r)
+        if (!(flags & WorldCell.Exists)) continue
+        const seen = visited(c, r)
+        if (!seen && !showAll) continue
+        const [x, y] = pos(c, r)
+        cell(seen ? 8 : 11, x, y)
+        if (c === column && r === row) cell(9, x, y)
+        if (showKeys && hasKey(c, r)) cell(10, x, y)
+        if (showTeleports && hasTeleport(c, r)) cell(12, x, y)
+        for (const [flag, frame] of openWalls) {
+          if ((flags & flag) === 0) cell(frame, x, y)
+        }
+      }
+    }
+    for (let r = top; r < bottom; r++) {
+      for (let c = left; c < right; c++) {
+        if (!showAll && !visited(c, r)) continue
+        const flags = this.episodeMap.at(c, r)
+        if (!(flags & WorldCell.Exists)) continue
+        const [x, y] = pos(c, r)
+        for (const [flag, frame] of closedWalls) {
+          if ((flags & flag) !== 0) cell(frame, x, y)
+        }
+      }
+    }
+    const labels = [
+      `${strings.Episode ?? 'Episode'}: ${episodeTitle(this.episode)}`,
+      `Position: ${column},${row}`,
+      formatText(strings.MapKeys ?? 'Keys: %d / %d', this.found, this.episode.keys),
+      formatText(strings.MapScore ?? 'Score: %d', this.inv.score),
+    ]
+    ;[
+      [150, labels[0]],
+      [200, labels[1]],
+      [250, labels[2]],
+      [300, labels[3]],
+    ].forEach(([y, text]) => {
+      this.overlayText(ctx, text as string, 100, y as number, 18, {
+        family: 'Zepplin',
+        color: '#af7000',
+        shadow: 0,
+      })
+    })
+  }
+
+  private drawGameOver(ctx: CanvasRenderingContext2D) {
+    const strings = this.strings()
+    this.overlayText(ctx, strings.GameOver ?? 'Game Over', 400, 300, 54, {
+      family: 'Zepplin',
+      align: 'center',
+      shadow: 0,
+    })
+    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 350, 28, {
+      family: 'Zepplin',
+      align: 'center',
+      shadow: 0,
+    })
+  }
+
+  private updateEnding() {
+    this.endingTicks++
+    if (this.endingTicks % 100 === 0 && this.rockets.length < 8) {
+      const angle = ((randomInt() % 60) + 240) * (Math.PI / 180)
+      const speed = (randomInt() % 5) + 5
+      this.rockets.push({
+        fuse: (randomInt() % 50) + 300,
+        type: (randomInt() % 3) + 4,
+        x: (randomInt() % 400) + 200,
+        y: 400,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        burn: Math.trunc(speed),
+      })
+    }
+    this.rockets = this.rockets.filter((rocket) => {
+      rocket.fuse -= rocket.burn
+      if (rocket.fuse < 1) {
+        this.sparks = this.sparks.slice(200)
+        for (let i = 0; i < 200; i++) {
+          const spark = this.spawnSpark(Math.trunc(rocket.x), Math.trunc(rocket.y), rocket.type)
+          if (spark) {
+            const angle = (randomInt() % 360) * (Math.PI / 180)
+            const force = ((randomInt() % 700) + 100) * 0.005
+            spark.vx = Math.cos(angle) * force
+            spark.vy = Math.sin(angle) * force
+          }
+        }
+        return false
+      }
+      rocket.x += rocket.vx
+      rocket.y += rocket.vy
+      if (rocket.fuse > 30) {
+        for (let i = 0; i < 2; i++) {
+          const spark = this.spawnSpark(
+            Math.trunc((randomInt() % 10) - 5 + rocket.x),
+            Math.trunc((randomInt() % 10) - 5 + rocket.y),
+            rocket.type - 3,
+          )
+          if (spark) {
+            spark.vx = rocket.vx * 0.5
+            spark.vy = rocket.vy * 0.5
+          }
+        }
+      }
+      return true
+    })
+    this.sparks = this.sparks.filter((spark) => {
+      spark.x += spark.vx
+      spark.y += spark.vy
+      if (spark.type >= 4 && (this.endingTicks & 15) === 0) spark.vy += 1
+      spark.counter--
+      if (spark.counter === 0) {
+        spark.counter = spark.type >= 4 ? 5 : 2
+        spark.frame++
+      }
+      return spark.frame <= 20
+    })
+  }
+
+  private spawnSpark(x: number, y: number, type: number) {
+    if (this.sparks.length >= 500) return null
+    const spark: Spark = { type, frame: 3, x, y, vx: 0, vy: 0, counter: 1 }
+    this.sparks.push(spark)
+    return spark
+  }
+
+  private advanceEnding(delta: number) {
+    this.endingElapsed += Math.min(delta, 100)
+    while (this.endingElapsed >= 16) {
+      this.endingElapsed -= 16
+      this.updateEnding()
+    }
+    this.redrawOverlay()
   }
 
   private showHud() {
@@ -767,7 +2143,7 @@ class Game extends Phaser.Scene {
     // Changing the room origin must not count as lift motion on the next tick.
     for (const lift of this.lifts) lift.project(id)
     const room = this.episode.rooms[id]
-    paint(this, this.surface, room, this.found >= this.episode.keys ? this.episode.opened : undefined)
+    this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
     for (const item of room.items) {
       if (this.picked.has(item)) continue
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
@@ -872,13 +2248,13 @@ class Game extends Phaser.Scene {
         this.found++
         sound = 'KeyPickup'
         if (this.found === this.episode.keys)
-          paint(this, this.surface, this.episode.rooms[h.room], this.episode.opened)
+          this.paintRoom(this.episode.rooms[h.room], this.episode.opened)
       } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) this.sound.play(sound)
       this.inv.score += item.score + (this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0)
       if (item.secret) this.inv.secretGemsCollected++
-      else this.inv.itemsCollected++
+      else if (countsTowardItemTotal(name)) this.inv.itemsCollected++
       this.picked.add(item)
       this.pickups.delete(item)
       this.itemSprites.delete(item)
@@ -918,7 +2294,7 @@ class Game extends Phaser.Scene {
     const p = portals.find(
       (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
     )
-    if (!p || (p.kind !== 1 && !this.controls.down)) return
+    if (!p || (p.kind !== 1 && !this.down('down'))) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
@@ -950,11 +2326,10 @@ class Game extends Phaser.Scene {
       }
     }
     h.platforms = this.lifts.map((l) => l.sprite)
-    const controls = this.controls
     h.tick(
-      +controls.right - +controls.left,
-      controls.jump,
-      +controls.down - +controls.up,
+      +this.down('right') - +this.down('left'),
+      this.down('jump'),
+      +this.down('down') - +this.down('up'),
       this.combat.strike,
     )
     this.teleport()
@@ -971,7 +2346,7 @@ class Game extends Phaser.Scene {
           block[2] + Math.random() * block[6]!,
         )
       this.sound.play('level.blockshow')
-      paint(this, this.surface, room, this.found >= this.episode.keys ? this.episode.opened : undefined)
+      this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
       const dist = (i: Item) => Math.hypot(i.x - block[1] - (block[5] || 0) / 2, i.y - block[2] - 100)
       const arrow = Array.from(this.arrows.keys()).sort((a, b) => dist(a) - dist(b))[0]
       if (arrow && dist(arrow) < 100) {
@@ -979,7 +2354,6 @@ class Game extends Phaser.Scene {
         this.arrows.delete(arrow)
         this.itemSprites.delete(arrow)
         this.picked.add(arrow)
-        this.inv.itemsCollected++
       }
     }
     this.tickItems()
@@ -993,12 +2367,13 @@ class Game extends Phaser.Scene {
       ].join()
     const old = state()
     const lives = this.inv.lives
-    this.combat.tick(controls.attack)
+    this.combat.tick(this.down('fire'))
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completed = true
+      this.over = true
       this.progress.complete(this.episode.name)
       this.stats.complete()
       if (index + 1 < 26) {
@@ -1012,13 +2387,28 @@ class Game extends Phaser.Scene {
       } else {
         clearCarry()
       }
-      this.choice = (index + 1) % 26
-      this.music.interrupt(index === 25 ? 'bonus' : 'shop')
+      this.completionStats = {
+        episodePath: this.episode.name,
+        episodeTitle: episodeTitle(this.episode),
+        seconds: this.stats.clock.seconds,
+        itemsCollected: this.inv.itemsCollected,
+        itemsTotal: this.itemsTotal,
+        secretsCollected: this.inv.secretGemsCollected,
+        secretsTotal: this.secretsTotal,
+        score: this.inv.score,
+        moneyBet: this.inv.moneyBet,
+        moneyWon: this.inv.moneyWon,
+      }
+      this.music.interrupt('shop')
+      this.assets.require(this.assets.plan.results(), 'Loading results', () =>
+        this.showScreen('completed'),
+      )
+      return
     }
-    if (this.inv.hp <= 0 || this.completed) {
+    if (this.inv.hp <= 0) {
       this.over = true
-      this.menu.setVisible(true)
-      this.drawMenu()
+      this.showScreen('gameover')
+      return
     }
     const msg = this.episode.rooms[h.room].messages.find(
       (m) => Math.abs(m.x - h.x) < 32 && Math.abs(m.y - h.y + 32) < 48,
@@ -1029,6 +2419,7 @@ class Game extends Phaser.Scene {
 
   update(_: number, delta: number) {
     if (!this.started || this.assets.waiting) return
+    this.pollGamepad()
     if (this.dialogMode) {
       this.tickDialogArrow()
       return
@@ -1041,12 +2432,53 @@ class Game extends Phaser.Scene {
       this.shop.update(delta)
       return
     }
-    if (this.menu.visible || this.dialogMode) return
+    if (this.screen !== 'none') {
+      this.screenTicks++
+      this.music.tick()
+      if (this.screen === 'ending') this.advanceEnding(delta)
+      if (this.screen === 'completed' && this.screenTicks > 11 && this.down('fire'))
+        this.finishCompleted()
+      else if (
+        this.screen === 'ending' &&
+        this.endingTicks > 60 &&
+        this.down('fire')
+      )
+        this.openScores(this.completionStats?.score ?? 0)
+      else if (
+        this.screen === 'scores' &&
+        this.scoreState === 'showing' &&
+        this.screenTicks > 5 &&
+        this.down('fire')
+      )
+        this.leaveScores()
+      else if (
+        this.screen === 'credits' &&
+        this.screenTicks > 10 &&
+        this.down('fire')
+      ) {
+        this.menuSelection = 5
+        this.showScreen('menu')
+      }
+      return
+    }
     if (!this.over && !document.hidden && document.hasFocus()) {
-      this.stats.clock.tick(Math.min(delta, 250), this.controls.active)
+      const input =
+        this.down('left') ||
+        this.down('right') ||
+        this.down('up') ||
+        this.down('down') ||
+        this.down('jump') ||
+        this.down('fire')
+      this.stats.clock.tick(Math.min(delta, 250), input)
     }
     this.elapsed += Math.min(delta, 100)
-    while (this.elapsed >= 16 && !this.over && !this.shop?.active && !this.assets.waiting) {
+    while (
+      this.elapsed >= 16 &&
+      !this.over &&
+      !this.shop?.active &&
+      !this.assets.waiting &&
+      this.screen === 'none'
+    ) {
       this.elapsed -= 16
       this.music.tick()
       this.tick()

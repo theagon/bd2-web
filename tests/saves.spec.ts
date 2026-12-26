@@ -266,7 +266,7 @@ test('game state round-trips through slots and loads across episode and hero', a
     map: false,
     moneyBet: 0,
     moneyWon: 0,
-    items: 2,
+    items: 1,
     secretItems: 0,
     visited: ['5_12'],
     taken: ['5_12_480_390'],
@@ -334,12 +334,18 @@ test('death game over skips saving while completion records progress and unlocks
   await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
-  await expect(page.locator('#pad')).toHaveClass(/selecting/, { timeout: 10000 })
+  await expect(canvas).toHaveAttribute('data-screen', 'gameover', { timeout: 10000 })
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.waitForTimeout(150)
   await page.keyboard.press('s')
   await page.keyboard.press('Enter')
   expect(await page.evaluate(() => localStorage.getItem('bd2.save.1'))).toBe(
     '{"sentinel":true}',
   )
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
 
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await routeForest2(page, (episode) => {
@@ -361,41 +367,49 @@ test('death game over skips saving while completion records progress and unlocks
   } finally {
     await page.keyboard.up('Space')
   }
+  await expect(canvas).toHaveAttribute('data-screen', 'completed')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.completed')!))).toEqual([
     'forest2',
   ])
 
-  // Saves are allowed after completion.
-  await expect(page.locator('#pad')).toHaveClass(/selecting/)
-  await page.keyboard.press('s')
+  // Leaving Completed opens Top Scores (zero score does not qualify), then the menu.
+  await page.waitForTimeout(250)
   await page.keyboard.press('Enter')
-  const completedSave = await readSlot(page, 1)
-  expect(completedSave).toMatchObject({ episode: 0, episodePath: 'Forest2', hero: 1 })
-  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.waitForTimeout(150)
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
 
   // Episode 3 is locked until episode 2 is completed.
-  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
   const before = page.url()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(150)
   expect(page.url()).toBe(before)
-  await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
 
   // Episode 2 is unlocked because episode 1 was completed.
-  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest', { timeout: 12000 })
   expect(page.url()).toContain('episode=2')
 
   // Progress is persisted and still locks episode 3 after a fresh launch.
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#pad')).toHaveClass(/selecting/)
-  await page.keyboard.press('ArrowRight')
-  const lantern = page.url()
+  await page.goto(url)
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const fresh = page.url()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(150)
-  expect(page.url()).toBe(lantern)
+  expect(page.url()).toBe(fresh)
   expect(await page.evaluate(() => localStorage.getItem('bd2.completed'))).toBe('["forest2"]')
 
   // Direct episode URLs are not gated by menu progress.

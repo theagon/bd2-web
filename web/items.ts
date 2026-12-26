@@ -1,6 +1,28 @@
 import { solid } from './movement'
 import type { Item, Room } from './world'
 
+const EPISODE_KEY = 'KeyMain'
+const UNTOUCHABLE = new Set([EPISODE_KEY, 'Teleport'])
+
+// Episode counters follow the original NOT_TOUCH / ADD_EPISODE_KEY rules.
+export function countsTowardItemTotal(name: string) {
+  return !UNTOUCHABLE.has(name) && !name.startsWith('Arrow')
+}
+
+export function countCollectibleItems(rooms: Record<number, Room>) {
+  return Object.values(rooms).reduce(
+    (sum, room) => sum + room.items.filter((item) => countsTowardItemTotal(item.name)).length,
+    0,
+  )
+}
+
+export function countHiddenGems(rooms: Record<number, Room>) {
+  return Object.values(rooms).reduce(
+    (sum, room) => sum + (room.hiddenItems?.length ?? 0),
+    0,
+  )
+}
+
 export const ItemMotion = {
   Resting: 0,
   Targeted: 1,

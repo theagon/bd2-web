@@ -174,6 +174,14 @@ def export_episode(index, name):
             layer = [tile, obj['x'], obj['y'], obj['flip_x'], kind]
             if kind in ('faith','break'):
                 layer.extend([obj['sx'],obj['sy'],5])
+            name = obj.get('name', '')
+            terrific = bool(obj.get('terrific'))
+            if terrific or name.lower().startswith('cage'):
+                while len(layer) < 8:
+                    layer.append(None)
+                layer.append(name or None)
+                if terrific:
+                    layer.append(True)
             layers.append(layer)
         for enemy in room['creatures']:
             enemy['type_name'] = enemy['type_name'].replace('\\', '_')
