@@ -134,7 +134,8 @@ html.touch canvas {
 .touch:has(#fullscreen:not([hidden])) #pause {
   left: calc(var(--rail) - 50px);
 }
-html.touch #fullscreen {
+html.touch #fullscreen,
+html.touch #fullscreen.quiet:not(:focus-visible):not(:hover) {
   position: absolute;
   left: calc(var(--rail) + 4px);
   right: auto;
@@ -322,4 +323,52 @@ html:not(:fullscreen) #pad.selecting .revision {
   #switcher button {
     width: 44px;
   }
+}
+#fullscreen-help {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: #050403cc;
+  color: #f0dfbd;
+  font: 15px/1.45 Georgia, serif;
+  text-align: center;
+  touch-action: none;
+}
+#fullscreen-help-panel {
+  box-sizing: border-box;
+  width: min(100%, 380px);
+  padding: 20px;
+  border: 2px solid #c3995a;
+  border-radius: 14px;
+  background: linear-gradient(#3c2a18, #1a1109);
+  box-shadow:
+    inset 0 0 0 2px #24170d,
+    0 12px 32px #000c;
+}
+#fullscreen-help h2 {
+  margin: 0 0 10px;
+  color: #ffe0a2;
+  font-size: 20px;
+}
+#fullscreen-help p {
+  margin: 0 0 12px;
+}
+#fullscreen-help ol {
+  margin: 0 auto 16px;
+  padding-left: 22px;
+  text-align: left;
+}
+#fullscreen-help li + li {
+  margin-top: 6px;
+}
+#fullscreen-help button {
+  min-width: 112px;
+  min-height: 44px;
 }

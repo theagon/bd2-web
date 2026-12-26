@@ -7,6 +7,12 @@
 <link rel="icon" href="game/Dwarf1Icon.png">
 <link rel="preload" href="game/title1.jpg" as="image">
 <link rel="stylesheet" href="./guide.css">
+<link rel="apple-touch-icon" href="game/Dwarf1Icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brave Dwarves 2">
+<meta name="theme-color" content="#050403">
 <style>
 html,body,main {height:100%;margin:0}
 html{background:#050403}
@@ -97,6 +103,18 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)" hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></svg><kbd>F</kbd>
 </button>
+<section id="fullscreen-help" role="dialog" aria-modal="true" aria-labelledby="fullscreen-help-title" hidden>
+  <div id="fullscreen-help-panel">
+    <h2 id="fullscreen-help-title">Play full screen</h2>
+    <p>iPhone and iPad browsers keep their toolbar on websites. Add the game to your Home Screen to play without it:</p>
+    <ol>
+      <li>Tap <strong>Share</strong> in the browser toolbar.</li>
+      <li>Choose <strong>Add to Home Screen</strong>.</li>
+      <li>Open Brave Dwarves 2 from your Home Screen.</li>
+    </ol>
+    <button id="fullscreen-help-close" type="button">Close</button>
+  </div>
+</section>
 <nav id="pad" aria-label="Touch controls">
   <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer" aria-label="Tavern · Buy the dwarves a beer">Tavern</a>
   <button id="pause" data-code="Escape" aria-label="Pause">
