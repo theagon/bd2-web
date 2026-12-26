@@ -339,7 +339,8 @@ for group in ('Weapon','Shop','Creatures','Level'):
         samples[key] = key+'.ogg'
         (OUT/samples[key]).write_bytes(resolve('Sound/'+file).read_bytes())
 for name in sorted(items):
-    export_clips(name, 'Items/' + files[name] + '.anm')
+    # Teleport's help page uses both the gameplay GO animation and GO_HELP.
+    export_clips(name, 'Items/' + files[name] + '.anm', {'go'} if name == 'Teleport' else None)
 for name in sorted(enemies | {'Helicopter'}):
     path = name.replace('-bb-_','-bb-/')
     export_clips(name, f'Creatures/{path}/Creature.ini', {'stay','go','strike','jump','fall','block','bonus','wait','rise','attack','explode','eye','empty','hang','down','hide'})

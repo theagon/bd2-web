@@ -67,6 +67,38 @@ async function canvasHash(page: Page) {
   })
 }
 
+async function regionHash(page: Page, x: number, y: number, width: number, height: number) {
+  return page.locator('canvas').evaluate(
+    (canvas, region) => {
+      const data = (canvas as HTMLCanvasElement)
+        .getContext('2d')!
+        .getImageData(region.x, region.y, region.width, region.height).data
+      let hash = 2166136261
+      for (let i = 0; i < data.length; i += 4) {
+        hash = Math.imul(hash ^ data[i], 16777619)
+        hash = Math.imul(hash ^ data[i + 1], 16777619)
+        hash = Math.imul(hash ^ data[i + 2], 16777619)
+      }
+      return hash >>> 0
+    },
+    { x, y, width, height },
+  )
+}
+
+async function sampleRegionHashes(
+  page: Page,
+  region: { x: number; y: number; width: number; height: number },
+  samples = 12,
+  interval = 100,
+) {
+  const hashes = new Set<number>()
+  for (let i = 0; i < samples; i++) {
+    hashes.add(await regionHash(page, region.x, region.y, region.width, region.height))
+    if (i < samples - 1) await page.waitForTimeout(interval)
+  }
+  return hashes
+}
+
 function baseSave(overrides: Record<string, unknown> = {}) {
   return {
     episode: 0,
@@ -332,6 +364,86 @@ test('menu screens render help pages, credits, episode previews and loading art'
   expect(creditsHash).not.toBe(firstHelp)
   await page.waitForTimeout(220)
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  expect(errors).toEqual([])
+})
+
+test('help pages animate characters, teleport, keys and ambient sounds', async ({ page }) => {
+  test.setTimeout(45000)
+  const errors: string[] = []
+  const requested: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(response.url())
+    if (/shop\.(wave|gulls)\.ogg/i.test(response.url())) requested.push(response.url())
+  })
+  await page.addInitScript(() => {
+    const state = { sources: 0 }
+    ;(window as unknown as { __audioSources: typeof state }).__audioSources = state
+    const original = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      state.sources++
+      return original.apply(this, args)
+    }
+  })
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  // Zero randomness makes the ambient delay exactly 1.5s and ask delay 2s.
+  await page.evaluate(() => {
+    Math.random = () => 0
+  })
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'help', { timeout: 12000 })
+  await page.waitForTimeout(250)
+
+  // Page 8: Teleport plays GO_HELP, opening after the initial hold.
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(80)
+  const teleport = { x: 50, y: 400, width: 192, height: 128 }
+  const teleportStart = await regionHash(page, teleport.x, teleport.y, teleport.width, teleport.height)
+  await expect
+    .poll(
+      () => regionHash(page, teleport.x, teleport.y, teleport.width, teleport.height),
+      { timeout: 6000, intervals: [80, 100, 120] },
+    )
+    .not.toBe(teleportStart)
+
+  // Page 9: all KeyMain keys advance their GO animation.
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(80)
+  const key = { x: 50, y: 100, width: 32, height: 48 }
+  const keyStart = await regionHash(page, key.x, key.y, key.width, key.height)
+  await expect
+    .poll(() => regionHash(page, key.x, key.y, key.width, key.height), {
+      timeout: 1500,
+      intervals: [60, 80],
+    })
+    .not.toBe(keyStart)
+
+  // Pages 2 and 3: each dwarf alternates Strike1 and GO1 without input.
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(80)
+  const dwarf1 = await sampleRegionHashes(page, { x: 100, y: 120, width: 96, height: 80 })
+  expect(dwarf1.size).toBeGreaterThan(1)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(80)
+  const dwarf2 = await sampleRegionHashes(page, { x: 100, y: 104, width: 96, height: 96 })
+  expect(dwarf2.size).toBeGreaterThan(1)
+
+  // Help also loads and plays wave ambience, with gulls on every third wave.
+  await expect.poll(() => requested.some((file) => /shop\.wave\.ogg/i.test(file))).toBe(true)
+  await expect.poll(() => requested.some((file) => /shop\.gulls\.ogg/i.test(file))).toBe(true)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __audioSources: { sources: number } }).__audioSources.sources,
+      ),
+    )
+    .toBeGreaterThanOrEqual(4)
+
+  await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   expect(errors).toEqual([])
 })
@@ -902,13 +1014,26 @@ test('last episode shows the ending, then opens scores and returns to the main m
     .poll(() => page.evaluate(() => localStorage.getItem('bd2.completed')), { timeout: 25000 })
     .toBe('["29-05-2004new6"]')
   await expect(canvas).toHaveAttribute('data-screen', 'completed')
-  await page.waitForTimeout(450)
+  const completedTrader = await sampleRegionHashes(
+    page,
+    { x: 380, y: 376, width: 66, height: 84 },
+    12,
+    100,
+  )
+  expect(completedTrader.size).toBeGreaterThan(1)
   await expect(canvas).toHaveAttribute('data-screen', 'completed')
   expect(await page.evaluate(() => localStorage.getItem('bd2.carryover'))).toBeNull()
 
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'ending')
-  await page.waitForTimeout(1200)
+  const endingCharacters = await sampleRegionHashes(
+    page,
+    { x: 250, y: 499, width: 196, height: 84 },
+    10,
+    100,
+  )
+  expect(endingCharacters.size).toBeGreaterThan(1)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
   await page.waitForTimeout(150)
