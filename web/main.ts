@@ -293,7 +293,6 @@ class Game extends Phaser.Scene {
   private elapsed = 0
   private portalTime = 0
   private openMessage: string | null = null
-  private frameCounter = 0
   private scrollSprites: { message: RoomMessage; sprite: Phaser.GameObjects.Image }[] = []
   private over = false
   private stats!: GameStats
@@ -438,7 +437,6 @@ class Game extends Phaser.Scene {
     this.secretsTotal = countHiddenGems(e.rooms)
     this.progress = new Progress()
     resetMessages(e.rooms)
-    this.frameCounter = 0
     this.openMessage = null
     delete this.game.canvas.dataset.message
     this.hero = new Hero(e)
@@ -2820,7 +2818,6 @@ class Game extends Phaser.Scene {
     const h = this.hero
     this.ambientTime += 16
     const before = h.room
-    this.frameCounter++
     for (const lift of this.lifts) {
       const { x, y } = lift.sprite
       lift.move(h.room)
