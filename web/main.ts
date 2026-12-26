@@ -259,6 +259,8 @@ class Game extends Phaser.Scene {
   private picked = new Set<Item>()
   private visited = new Set<number>()
   private hud!: Phaser.GameObjects.Container
+  private hudHeart!: Phaser.GameObjects.Image
+  private displayedHp = 0
   private surface!: Phaser.Textures.CanvasTexture
   private lifts: Lift[] = []
   private atTitle = !params.has('episode')
@@ -437,7 +439,7 @@ class Game extends Phaser.Scene {
     this.lifts = e.routes.map((r) => new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0)))
     this.objects = this.add.container()
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
-    this.add.image(0, 486, 'panel').setOrigin(0)
+    this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
     this.combat = new Combat(this, this.hero, this.inv, world, e)
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
@@ -454,7 +456,7 @@ class Game extends Phaser.Scene {
       }
       return !!result
     }
-    this.hud = this.add.container()
+    this.hud = this.add.container().setDepth(100)
     this.dialog = this.add.container().setVisible(false).setDepth(2000)
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
@@ -494,6 +496,7 @@ class Game extends Phaser.Scene {
       },
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
+      () => this.stats.clock.seconds * 1000,
     )
 
     this.music.interrupt('shop')
@@ -2308,13 +2311,9 @@ class Game extends Phaser.Scene {
       Array.from(String(n), (digit, i) => {
         this.hud.add(this.add.image(x + i * 11, y, 'digits', Number(digit)).setOrigin(0))
       })
-    const hp = Phaser.Math.Clamp(Math.round((this.inv.hp * 41) / this.inv.maxHp), 0, 41)
-    this.hud.add(
-      this.add
-        .image(90, 550, 'heart')
-        .setOrigin(0)
-        .setCrop(0, 41 - hp, 50, hp),
-    )
+    this.hudHeart = this.add.image(90, 550, 'heart').setOrigin(0)
+    this.hud.add(this.hudHeart)
+    this.drawHeart()
     digits(112, 566, this.inv.lives)
     digits(612, 556, this.inv.score)
     const belt = this.inv.belt
@@ -2323,10 +2322,13 @@ class Game extends Phaser.Scene {
       const x = 276 + i * 55
       this.hud.add(this.add.image(x, 546, s.name + 'Icon').setOrigin(0))
       if (i === belt.current) this.hud.add(this.add.image(x, 546, 'select').setOrigin(0))
-      if (i > 0)
-        Array.from(String(s.item ? Math.trunc(s.remaining / 60) : Math.min(1000, s.remaining)), (n, k) => {
-          this.hud.add(this.add.image(x + 2 + k * 9, 577, 'smallDigits', Number(n)).setOrigin(0))
-        })
+      if (!this.unlimited(s))
+        Array.from(
+          String(s.item ? Math.trunc(s.remaining / 60) : Math.min(1000, Math.max(0, s.remaining))),
+          (n, k) => {
+            this.hud.add(this.add.image(x + 2 + k * 9, 577, 'smallDigits', Number(n)).setOrigin(0))
+          },
+        )
     })
     const map = this.add.graphics()
     this.hud.add(map)
@@ -2345,6 +2347,33 @@ class Game extends Phaser.Scene {
       if (this.inv.owned.has('ItemPendant') && this.episode.portals.some((p) => p.room === n && p.kind !== 3))
         map.fillStyle(0x2873ae).fillCircle(214 + x * 9, 567 + y * 9, 3)
     }
+  }
+
+  private unlimited(slot: { name: string; item: boolean }) {
+    if (slot.item) return false
+    const world: World | undefined = this.cache.json.get('world')
+    return !!world?.arsenal[slot.name]?.levels[0]?.unlimited
+  }
+
+  private drawHeart() {
+    if (!this.hudHeart) return
+    const fill = Phaser.Math.Clamp(
+      Math.trunc((this.displayedHp * 41) / this.inv.maxHp),
+      0,
+      41,
+    )
+    if (fill <= 0) {
+      this.hudHeart.setVisible(false)
+      return
+    }
+    this.hudHeart.setVisible(true).setCrop(0, 41 - fill, 50, fill)
+  }
+
+  private updateHud() {
+    const hp = Math.max(0, Math.trunc(this.inv.hp))
+    if (hp < this.displayedHp) this.displayedHp--
+    if (this.displayedHp < hp) this.displayedHp++
+    this.drawHeart()
   }
 
   private showRoom() {
@@ -2773,6 +2802,7 @@ class Game extends Phaser.Scene {
       this.elapsed -= 16
       this.music.tick()
       this.tick()
+      this.updateHud()
       finishInputTick()
     }
     const h = this.hero

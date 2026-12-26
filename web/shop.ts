@@ -19,6 +19,16 @@ const DWARF_STOP_X = 461
 const ARROW_IDLE = 21
 const SHOP_TITLE_COLOR = '#ff8f00'
 const LABEL_COLOR = '#ff8f00'
+const SHOP_PICTURE_CYCLE = 600000
+
+export function shopBackground(playTime: number) {
+  const cycle = cycleTime(playTime, SHOP_PICTURE_CYCLE)
+  return Math.trunc(cycle / 300000) === 0 ? 'Shop2' : 'Shop1'
+}
+
+function cycleTime(time: number, cycle: number) {
+  return ((time % cycle) + cycle) % cycle
+}
 
 function belt(name: string) {
   const slots = Array<Slot | undefined>(6).fill(undefined)
@@ -152,6 +162,7 @@ export class Inventory {
 export class Shop {
   private layer: Phaser.GameObjects.Container
   private cast: Phaser.GameObjects.Container
+  private front: Phaser.GameObjects.Container
   private trader: Phaser.GameObjects.Sprite
   private hero: Phaser.GameObjects.Sprite
   private arrow: Phaser.GameObjects.Sprite
@@ -171,18 +182,21 @@ export class Shop {
     private leave: () => void,
     private purchased: (product: Product) => void,
     private playMachine: () => void,
+    private playTime: () => number,
   ) {
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
     this.layer = scene.add.container().setVisible(false)
     this.cast = scene.add.container().setVisible(false)
+    this.front = scene.add.container().setDepth(101).setVisible(false)
     this.trader = scene.add.sprite(400, 497, 'Trader').setOrigin(0, 1).play('Traderstayleft')
     this.hero = scene.add.sprite(DWARF_START_X, 497, this.inv.name + 'Shop').setOrigin(0, 1)
     this.hero
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.swap())
     this.arrow = scene.add.sprite(SPOT_X[0], SPOT_Y[0] + 20, 'ArrowUp', 0).setOrigin(0).setVisible(false)
-    this.cast.add([this.trader, this.hero, this.arrow])
+    this.cast.add(this.trader)
+    this.front.add([this.hero, this.arrow])
   }
   get active() {
     return this.layer.visible
@@ -194,7 +208,9 @@ export class Shop {
     this.phase = 'enter'
     this.time = 0
     this.nextVoice = this.scene.time.now + 2000 + Math.random() * 3000
+    this.nextWave = 0
     this.cast.setVisible(true)
+    this.front.setVisible(true)
     this.arrow.setVisible(false).stop().setFrame(0)
     this.hero.setTexture(this.inv.name + 'Shop')
     this.hero.x = DWARF_START_X
@@ -294,6 +310,7 @@ export class Shop {
         this.hero.x += 2
         if (this.hero.x > 800) {
           this.cast.setVisible(false)
+          this.front.setVisible(false)
           this.layer.setVisible(false)
           this.leave()
           return
@@ -328,7 +345,7 @@ export class Shop {
       layer = this.layer
     layer.removeAll(true)
     const image = (x: number, y: number, id: string) => layer.add(a.image(x, y, id).setOrigin(0))
-    image(0, 0, this.scene.time.now % 600000 >= 300000 ? 'Shop1' : 'Shop2')
+    image(0, 0, shopBackground(this.playTime()))
     image(0, 50, 'board')
     this.inv.stock.forEach((p, i) => {
       const x = 70 + 110 * i
