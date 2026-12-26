@@ -81,9 +81,8 @@ test('minimap shows an unvisited cell when its relative index was visited', asyn
     const page = await context.newPage()
     await quietEpisode(page)
     await seedSave(page, baseSave({ visited }))
-    const cells = page.waitForResponse((response) => response.url().includes('cells')).catch(() => null)
+    // Vite can inline cells.png, so wait for the room and compare rendered pixels.
     await page.goto(url + '?episode=1')
-    await cells
     const canvas = page.locator('canvas')
     await expect(canvas).toHaveAttribute('data-room', '965')
     await page.waitForTimeout(150)

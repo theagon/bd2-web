@@ -133,6 +133,9 @@ function fakeScene() {
       frame: 0,
       visible: true,
       destroyed: false,
+      setDepth() {
+        return item
+      },
       setOrigin() {
         return item
       },

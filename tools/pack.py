@@ -22,7 +22,7 @@ for i in range(len(world['episodes'])):
 
 out = Path('/out')
 out.mkdir()
-archive = out / 'bd2-assets-v2.tar.gz'
+archive = out / 'bd2-assets-v3.tar.gz'
 with gzip.GzipFile(str(archive), 'wb', mtime=0) as stream, tarfile.open(fileobj=stream, mode='w|') as tar:
     for p in [Path('/ASSETS-LICENSE.md'), *files]:
         info = tarfile.TarInfo(p.relative_to('/').as_posix())

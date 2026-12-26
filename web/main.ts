@@ -237,7 +237,8 @@ async function loadFonts(world: World) {
     FONTS.map(async ([family, file]) => {
       try {
         const version = world.assets?.[file]?.[0]
-        const url = 'game/' + file + (version ? '?v=' + version : '')
+        if (!version) return // Use the system font when the pack omits it.
+        const url = 'game/' + file + '?v=' + version
         const face = new FontFace(family, `url(${url})`)
         await face.load()
         document.fonts.add(face)

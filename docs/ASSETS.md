@@ -4,12 +4,12 @@
 
 ## Play or develop
 
-The [complete ZIP](https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip) includes the pack. With Git or a standard GitHub source ZIP, download the [matching pack](https://github.com/theagon/bd2-web/releases/download/web-v0.2.0/bd2-assets-v2.tar.gz) or [run without an archive](#run-without-an-archive). Place both files in the same folder when using a pack.
+The [complete ZIP](https://github.com/theagon/bd2-web/releases/latest/download/bd2-web.zip) includes the pack. With Git or a standard GitHub source ZIP, download the [matching pack](https://github.com/theagon/bd2-web/releases/download/web-v0.3.0/bd2-assets-v3.tar.gz) or [run without an archive](#run-without-an-archive). Place both files in the same folder when using a pack.
 
 ```text
 assets/
   SHA256SUMS
-  bd2-assets-v2.tar.gz
+  bd2-assets-v3.tar.gz
 ```
 
 The [checksum file](../assets/SHA256SUMS) in Git defines the exact archive for this revision. Both Docker builds verify it before extraction. A failed check means you need a matching copy. Leave the checksum file unchanged.

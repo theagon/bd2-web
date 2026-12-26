@@ -251,7 +251,10 @@ test('resource plans skip missing legacy pack sounds without crashing', () => {
     },
   }
 
-  const plan = new ResourcePlan(world, episode)
+  const samples = { ...world.samples }
+  for (const key of ['forest.owl', 'mines.anvil', 'creatures.ghost', 'level.watersplash'])
+    delete samples[key]
+  const plan = new ResourcePlan({ ...world, samples }, episode)
   const ids = plan.room(episode.start)
   expect(ids.has('forest.owl')).toBe(false)
   expect(ids.has('mines.anvil')).toBe(false)
@@ -290,7 +293,8 @@ test('ghost plays its appearance sound when rising into a flight', () => {
   )
   const target = { x: 540, y: 230, width: 64, height: 64 }
   withRandom(0.5, () => {
-    for (let i = 0; i < 120 && !plays.includes('ghost'); i++) {
+    // At 0.5 the ghost waits five seconds before its first eye scan.
+    while (shots.now < 7000 && !plays.includes('ghost')) {
       shots.now += 16
       unit.tick(target, false, false)
     }

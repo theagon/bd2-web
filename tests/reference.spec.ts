@@ -84,6 +84,7 @@ type Stub = {
   key: string
   frame: number
   destroyed: boolean
+  setDepth(depth: number): Stub
   setOrigin(): Stub
   setVisible(): Stub
   setPosition(x: number, y: number): Stub
@@ -104,6 +105,7 @@ function makeStub(x = 0, y = 0, key = '', width = 32, height = 32, frame = 0): S
     key,
     frame,
     destroyed: false,
+    setDepth: () => stub,
     setOrigin: () => stub,
     setVisible: () => stub,
     setPosition: (nx, ny) => {
