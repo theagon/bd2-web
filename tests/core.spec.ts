@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { Hero } from '../web/movement'
+import { Hero, Level } from '../web/movement'
 import { knightJump } from '../web/monsters'
 import { Inventory } from '../web/shop'
 import { touches } from '../web/weapons'
@@ -70,6 +70,52 @@ test('diagonal stairs follow horizontal input and prevent jumping', () => {
   expect([h.x, h.y, h.ascent]).toEqual([170, 382, 0])
   h.tick(0, false, 1)
   expect([h.x, h.y]).toEqual([168, 384])
+})
+
+test('diagonal stairs stay anchored when crossing a room boundary', () => {
+  const grid = () => Array.from({ length: 34 }, () => Array(50).fill('.'))
+  const upper = grid()
+  const lower = grid()
+  // Same diagonal as Mountain gorge: rows 29-33 of the upper room continue
+  // through rows 0-16 of the room below because 544 px is 34 tiles.
+  for (let row = 29; row <= 33; row++) {
+    upper[row][59 - row] = '%'
+    upper[row][60 - row] = '%'
+  }
+  for (let row = 0; row <= 15; row++) {
+    lower[row][25 - row] = 'H'
+    lower[row][26 - row] = 'H'
+  }
+  lower[16][9] = 'h'
+  lower[16][10] = 'h'
+  for (let col = 0; col <= 12; col++) lower[17][col] = '#'
+  const level: Level = {
+    rooms: {
+      0: { grid: upper.map((row) => row.join('')) },
+      80: { grid: lower.map((row) => row.join('')) },
+    },
+    start: 0,
+    player: [488, 463],
+    head: false,
+  }
+
+  const down = new Hero(level)
+  for (let i = 0; i < 8; i++) down.tick(0, false)
+  for (let i = 0; i < 60; i++) down.tick(0, false, 1)
+  expect(down.room).toBe(80)
+  expect(down.y).toBeLessThan(200)
+  expect(down.ladder).toBe(true)
+
+  const climb = new Hero(level)
+  climb.room = 80
+  climb.x = 160
+  climb.y = 271
+  for (let i = 0; i < 8; i++) climb.tick(0, false)
+  for (let i = 0; i < 180; i++) climb.tick(0, false, -1)
+  expect(climb.room).toBe(0)
+  expect(climb.ladder).toBe(false)
+  expect(climb.y).toBe(463)
+  expect(climb.x).toBeGreaterThanOrEqual(480)
 })
 
 test('black color key clears purple gem backgrounds after RGB565 conversion', () => {
