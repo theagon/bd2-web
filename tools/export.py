@@ -356,6 +356,7 @@ for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
     bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')
 bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')
 bitmap('Fonts/Digits.pcx').crop((0, 0, 100, 20)).save(OUT / 'digits.png')
+bitmap('Fonts/Digits.pcx').crop((0, 40, 100, 60)).save(OUT / 'digitsRed.png')
 bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
 (OUT / 'world.json').write_text(json.dumps(dict(episodes=episodes,clips=clips,goods=goods,
                                     arsenal=arsenal,defaults=defaults,samples=samples,

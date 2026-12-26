@@ -4,7 +4,8 @@ import type { Enemy, World, Episode } from './world'
 import type { Inventory } from './shop'
 import { Monster, type MonsterBody } from './monsters'
 import { Effects } from './effects'
-import { Projectiles, type Aim, type Body } from './weapons'
+import { Projectiles, random, type Aim, type Body, type Point } from './weapons'
+import { ScorePopups } from './popups'
 
 type RoomState = { units: Monster[] }
 
@@ -12,8 +13,8 @@ export class Combat {
   units: Monster[] = []
   shots: Projectiles
   effects!: Effects
+  popups: ScorePopups
   immune = 0
-  private ring = { ready: 0 }
   private frame = 0
   private attackUntil = 0
   private attackSlot = 0
@@ -46,6 +47,7 @@ export class Combat {
     private world: World,
     private episode: Episode,
   ) {
+    this.popups = new ScorePopups(scene)
     this.shots = new Projectiles(
       scene,
       world,
@@ -57,12 +59,18 @@ export class Combat {
           this.now + life,
         )
       },
-      (p) => {
-        if (Math.hypot(p.x - hero.x, p.y - hero.y) < 50) inv.score -= Math.trunc(inv.score / 100)
-      },
+      (p, limit) => this.drainGold(p, limit),
     )
     this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0)
     this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0)
+  }
+
+  private drainGold(p: Point, limit: number) {
+    const height = this.world.clips[this.inv.name]?.height ?? 64
+    if (Math.hypot(p.x - this.hero.x, p.y - (this.hero.y - height / 2)) >= 50) return
+    const amount = limit < 2 ? 1 : 1 + random(limit - 1)
+    if (this.inv.score > 0) this.popups.add(Math.trunc(p.x), Math.trunc(p.y), -amount)
+    this.inv.score = Math.max(0, this.inv.score - amount)
   }
 
   private wall = (x: number, y: number) => {
@@ -240,6 +248,7 @@ export class Combat {
 
   leave() {
     if (this.current < 0) return
+    this.popups.clear()
     const state = this.rooms.get(this.current)
     if (state) for (const unit of state.units) this.detach(unit)
     this.units = []
@@ -252,6 +261,7 @@ export class Combat {
   enter(enemies: Enemy[], group: Phaser.GameObjects.Container) {
     if (this.current >= 0) this.leave()
     this.shots.group = group
+    this.popups.attach(group)
     this.effects = new Effects(this.scene, group)
     this.shots.effects = this.effects
     this.shots.shots = []
@@ -283,6 +293,7 @@ export class Combat {
     }
     this.units.splice(0, this.units.length, ...survivors)
     this.shots.shots = []
+    this.popups?.clear()
     this.drawBoss()
   }
 
@@ -294,11 +305,20 @@ export class Combat {
     if (hp > 0) this.bossBar.setCrop(0, 0, Math.floor((360 * hp) / total), 40)
   }
 
+  private fireWeapon(
+    owner: { body: Body; dir: number; type: string; hostile: boolean },
+    slot: import('./shop').Slot,
+  ) {
+    if (!this.shots.fire(owner, slot, slot.name)) return false
+    if (!this.world.arsenal[slot.name].levels[0].unlimited) slot.remaining--
+    return true
+  }
+
   private attack(fire: boolean, body: Body) {
     const inv = this.inv,
       slot = inv.weapon
     const owner = { body, dir: this.hero.direction === 'left' ? -1 : 1, type: inv.name, hostile: false }
-    if (inv.has('Ring5')) this.shots.fire(owner, this.ring, 'bt_stardance', 1, 0)
+    if (inv.has('Ring5')) this.fireWeapon(owner, slot)
     if (fire && !this.strike && slot.ready < this.now) {
       this.attackSlot = inv.belt.current
       const seq = this.world.clips[inv.name].timeline['strike' + (1 + this.attackSlot) + 'left']
@@ -309,9 +329,7 @@ export class Combat {
       }
       this.attackUntil = this.now + duration
     }
-    if (this.strike && slot.ready < this.now && this.shots.fire(owner, slot, slot.name)) {
-      if (!this.world.arsenal[slot.name].levels[0].unlimited) slot.remaining--
-    }
+    if (this.strike && slot.ready < this.now) this.fireWeapon(owner, slot)
   }
 
   private hurt(power: number, hit: string) {
@@ -407,11 +425,13 @@ export class Combat {
         this.inv.score += Math.trunc(original.max / 2)
         original.revive = this.now + 180000
       }
+      if (u.type === '-bb-_Gribarus') this.shots.destroySeeds()
       this.effects.explode(u.body.x, u.body.y)
       u.body.destroy?.()
       this.units.splice(i, 1)
     }
     this.removeExpiredSummons()
+    this.popups.tick()
     this.drawBoss()
     this.inv.tick(this.frame)
   }

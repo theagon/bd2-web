@@ -4,7 +4,7 @@ import type { World, Weapon } from './world'
 export type Body = { x: number; y: number; width: number; height: number }
 export type Shooter = { body: Body; hostile: boolean; type: string; dir: number }
 export type Aim = Body & { hostile: boolean; player?: boolean; damage: (power: number, hit: string) => void }
-type Point = { x: number; y: number }
+export type Point = { x: number; y: number }
 type Cooldown = { ready: number }
 export interface ProjectileEffects {
   burst(x: number, y: number): void
@@ -32,6 +32,7 @@ class Bullet implements Body {
   last = -1
   gone = false
   phase = 0
+  group = 0
   origin: number
   rawY: number
   ttl: number
@@ -97,13 +98,16 @@ export class Projectiles {
   shots: Bullet[] = []
   targets: Aim[] = []
   group!: Phaser.GameObjects.Container
+  stormGroup = 0
+  storm99Group = 0
+  private nextGroup = 0
   now = 0
   constructor(
     private scene: Phaser.Scene,
     private world: World,
     private wall: (x: number, y: number) => boolean,
     private spawn: (kind: string, x: number, y: number, hostile: boolean, life: number) => void,
-    private drain: (p: Point) => void,
+    private drain: (p: Point, limit: number) => void,
   ) {}
 
   private add(name: string, owner: Shooter, x: number, y: number, angle: number, slot: Cooldown, level = 1) {
@@ -122,8 +126,10 @@ export class Projectiles {
   }
 
   fire(owner: Shooter, slot: Cooldown, name: string, level = 1, angle = owner.dir < 0 ? 180 : 0) {
-    if (slot.ready > this.now || this.shots.length >= 100) return false
+    if (slot.ready > this.now || !this.world.arsenal[name]) return false
     const def = this.world.arsenal[name].levels[Math.max(0, level - 1)]
+    const storm = def.start.name === 'storm' || def.start.name === 'storm99'
+    if (this.shots.length >= 100 && !storm) return false
     const [dx, dy] = this.world.defaults[owner.type.toLowerCase()].offset
     const x = owner.body.x + dx * owner.dir,
       y = owner.body.y + dy
@@ -188,15 +194,28 @@ export class Projectiles {
         break
       case 'storm':
       case 'storm99': {
-        for (const old of this.shots) if (old.name.startsWith('bt_storm')) old.gone = true
+        const is99 = def.start.name === 'storm99'
+        const previous = is99 ? this.storm99Group : this.stormGroup
+        const cleared = this.shots.filter((old) => old.group === previous)
+        if (cleared.length) {
+          this.shots = this.shots.filter((old) => old.group !== previous)
+          for (const old of cleared) this.finish(old)
+        }
+        const group = ++this.nextGroup
+        if (is99) this.storm99Group = group
+        else this.stormGroup = group
         const core = launch(0)
+        core.group = group
         core.invisible = core.solid = core.ignore = true
         for (let i = 0; i < 30; i++) {
-          const b = this.add('bt_storm' + (random(3) + 1), owner, x, y - 5 * i, 0, slot)
-          b.core = core
-          b.turn = 14 - (6 * i) / 30
-          b.speed = 6 + (5 * i) / 30
-          for (let j = random(300); j > 0; j--) b.spiral()
+          const child = is99
+            ? this.add('bt_storm99', owner, x, y - 5 * i, 0, slot)
+            : this.add('bt_storm' + (random(3) + 1), owner, x, y - 5 * i, 0, slot)
+          child.core = core
+          child.group = group
+          child.turn = 14 - (6 * i) / 30
+          child.speed = 6 + (5 * i) / 30
+          for (let j = random(300); j > 0; j--) child.spiral()
         }
         break
       }
@@ -215,15 +234,25 @@ export class Projectiles {
       b.phase = 101 + mode
       if (mode === 0) {
         b.move = 'ball'
-        b.turn = 1 + random(3)
+        b.speed = 1 + random(3)
       } else if (mode === 2) b.move = 'seek'
       else {
+        this.effects?.burst(b.x, b.y)
         this.spawn(mode === 1 ? 'Bee' : 'Bat', b.x, b.y, true, 5000 + random(10000))
         b.gone = true
         b.hit = ''
       }
     }
     return true
+  }
+
+  destroySeeds() {
+    const removed = this.shots.filter(
+      (b) => b.name === 'bt_gribarus' && b.phase === 100 && !b.gone,
+    )
+    if (!removed.length) return
+    this.shots = this.shots.filter((b) => !removed.includes(b))
+    for (const b of removed) this.finish(b)
   }
 
   private aim(b: Bullet) {
@@ -271,7 +300,7 @@ export class Projectiles {
         const r = Math.min(150, 50 + 5 * b.age)
         b.angle = wrap(b.angle + b.turn)
         b.x = owner.x + r * Math.cos(b.angle * rad)
-        b.y = owner.y - 20 + r * Math.sin(b.angle * rad)
+        b.y = owner.y - 20 - r * Math.sin(b.angle * rad)
         return
       }
       case 'hammer':
@@ -355,7 +384,7 @@ export class Projectiles {
       this.effects?.burst(b.x, b.y)
       this.add('bt_explode', b.owner, b.x, b.y, 0, b.slot)
       this.scene.sound.play('weapon.explosion')
-    } else if (b.hit === 'draingold') this.drain(b)
+    } else if (b.hit === 'draingold') this.drain(b, b.rule.hit.params[0])
     else if (b.hit === 'mrv_ballistic')
       for (let i = 0; i < 10; i++) this.add('bt_mrv_b_child', b.owner, b.x, b.y, random(360), b.slot)
   }

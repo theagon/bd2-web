@@ -11,6 +11,7 @@ const sizes: Record<string, [number, number]> = {
   explode32: [32, 32],
   explode64: [64, 64],
   digits: [10, 20],
+  digitsRed: [10, 20],
   smallDigits: [8, 11],
 }
 
