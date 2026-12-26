@@ -14,7 +14,7 @@ assets/
 
 The [checksum file](../assets/SHA256SUMS) in Git defines the exact archive for this revision. Both Docker builds verify it before extraction. A failed check means you need a matching copy. Leave the checksum file unchanged.
 
-The pack includes the 26 episode maps, the world manifest, sprites, interface images, font, sounds and 20 music tracks. The same assets feed both Vite and Nginx. Each browser downloads what it needs as the game runs.
+The pack includes the 26 episode maps, the world manifest, sprites, interface images, original font, sounds and 20 music tracks. The CC0 UI font lives in `web/ui/fonts/`; converted help and menu images live in `web/ui/`. The same assets feed both Vite and Nginx. Each browser downloads what it needs as the game runs.
 
 ## Run without an archive
 

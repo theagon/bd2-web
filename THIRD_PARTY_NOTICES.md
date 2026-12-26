@@ -1,6 +1,19 @@
 # Third-party notices
 
-The browser build includes the following runtime libraries.
+The browser build includes the following runtime libraries and bundled font.
+
+## Aileron
+
+Aileron is a sans-serif typeface designed by Sora Sagano and dedicated to the
+public domain under the
+[CC0 1.0 Universal Public Domain Dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Source: https://dotcolon.net/font/aileron/
+
+The bundled `web/ui/fonts/aileron-latin-400-normal.woff2` and
+`web/ui/fonts/aileron-latin-700-normal.woff2` files are the Latin subset
+from [`@fontsource/aileron` 6.0.0](https://www.npmjs.com/package/@fontsource/aileron).
+The full license text is in [web/ui/fonts/LICENSE.txt](web/ui/fonts/LICENSE.txt).
 
 ## phaser 3.90.0
 
