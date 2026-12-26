@@ -4,6 +4,8 @@ import { Level } from './movement'
 export type Clip = { width: number; height: number; timeline: Record<string, [number, number, string][]> }
 export type Item = { name: string; x: number; y: number; score: number; secret?: boolean }
 export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: number; boss: boolean }
+export type SoundRecord = [string, number, number, number, number, number]
+export type GlobalSounds = Record<string, Record<string, string>>
 type Color = [number, number, number]
 export type Layer = [string, number, number, boolean, string, number?, number?, number?, string?, boolean?]
 const CAGE_TILES = new Set(['tile172', 'tile97', 'tile173'])
@@ -20,6 +22,8 @@ export type Room = {
   ambient: Color
   mode: number
   lights: [number, number, number, Color][]
+  sounds?: SoundRecord[]
+  links?: number[]
 }
 export type Episode = Level & {
   name: string
@@ -32,6 +36,7 @@ export type Episode = Level & {
   lift: string
   routes: [number, number][][]
   portals: { id: number; room: number; x: number; y: number; disabled: boolean; dest: number; kind: number }[]
+  globalSounds?: GlobalSounds
 }
 export type Algorithm = { name: string; params: [number, number] }
 export type Weapon = {

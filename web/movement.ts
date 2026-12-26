@@ -5,6 +5,10 @@ export function solid(cell: string | undefined) {
   return !!cell && '#B%$'.includes(cell)
 }
 
+export function water(cell: string | undefined) {
+  return cell === '~'
+}
+
 export class Hero {
   room: number
   x: number
@@ -16,6 +20,7 @@ export class Hero {
   ladder = false
   riding?: { x: number; y: number; width: number }
   platforms: { x: number; y: number; width: number }[] = []
+  inWater = false
 
   constructor(public level: Level) {
     this.room = level.start
@@ -25,6 +30,10 @@ export class Hero {
 
   private cell(x: number, y: number) {
     return this.level.rooms[this.room].grid[Math.floor(y / 16)]?.[Math.floor(x / 16)]
+  }
+
+  waterAt(x = this.x, y = this.y) {
+    return water(this.cell(x, y))
   }
 
   private floor(y: number) {

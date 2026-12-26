@@ -42,25 +42,44 @@ export class ResourcePlan {
     return !!(this.world.assets?.['scroll.png'] || this.world.assets?.['scroll.jpg'])
   }
 
+  private addSample(ids: Set<string>, id: string) {
+    const key = id.toLowerCase()
+    const file = this.world.samples?.[key]
+    if (file && this.world.assets?.[file]) ids.add(key)
+  }
+
+  private globalSoundNames() {
+    const names: string[] = []
+    const ini = this.episode.globalSounds
+    if (!ini) return names
+    for (let index = 0; index < 8 && ini[`Sound ${index}`]; index++) {
+      const name = ini[`Sound ${index}`]?.['Name']
+      if (name) names.push(name.toLowerCase())
+    }
+    return names
+  }
+
   private addActor(ids: Set<string>, name: string) {
     if (ids.has(name)) return
     ids.add(name)
     for (const slot of this.world.defaults[name.toLowerCase()].slots) this.addWeapon(ids, slot.weapon)
-    const voice: Record<string, string> = {
-      Bat: 'bat',
-      Frog: 'frog',
-      Spider: 'spider',
-      Archer: 'skel_archer',
+    const voice: Record<string, string[]> = {
+      Bat: ['bat'],
+      Frog: ['frog'],
+      Spider: ['spider'],
+      Archer: ['skel_archer', 'skel_down'],
+      Ghost: ['ghost'],
     }
-    if (voice[name]) ids.add('creatures.' + voice[name])
+    for (const sample of voice[name] ?? []) this.addSample(ids, 'creatures.' + sample)
   }
 
   private addWeapon(ids: Set<string>, name: string) {
     if (ids.has(name)) return
     if (this.world.clips[name]) ids.add(name)
     const rule = this.world.arsenal[name].levels[0]
-    if (rule.sound) ids.add(rule.sound.toLowerCase())
-    if (rule.hit.name === 'explode' || name === 'bt_stone_rain') ids.add('weapon.explosion')
+    if (rule.sound) this.addSample(ids, rule.sound.toLowerCase())
+    if (rule.hit.name === 'explode' || name === 'bt_stone_rain')
+      this.addSample(ids, 'weapon.explosion')
     if (rule.start.name === 'summon')
       this.addActor(
         ids,
@@ -86,6 +105,9 @@ export class ResourcePlan {
     for (const item of room.hiddenItems ?? []) ids.add(item.name)
     for (const enemy of room.enemies) this.addActor(ids, enemy.type_name)
     if (room.messages.length && this.hasScroll()) ids.add('scroll')
+    for (const [name] of room.sounds ?? []) this.addSample(ids, name)
+    for (const name of this.globalSoundNames()) this.addSample(ids, name)
+    if (room.grid?.some((row) => row.includes('~'))) this.addSample(ids, 'level.watersplash')
     return ids
   }
 
@@ -156,7 +178,7 @@ export class ResourcePlan {
       if (p.weapon) this.addWeapon(ids, p.weapon)
       if (p.weapon || p.time) ids.add((p.weapon || p.name) + 'Icon')
     }
-    for (const s in this.world.samples) if (s.startsWith('shop.')) ids.add(s)
+    for (const s in this.world.samples) if (s.startsWith('shop.')) this.addSample(ids, s)
     return ids
   }
 
