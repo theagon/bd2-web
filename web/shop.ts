@@ -86,11 +86,28 @@ export class Inventory {
       }
     }
   }
+  private shopStocks = new Map<number, (Product | undefined)[]>()
+
   stockShelves() {
     const available = this.goods.filter((g) => (!g.hero || g.hero === this.dwarf) && !this.owned.has(g.name))
     this.stock = []
     while (this.stock.length < 6 && available.length) {
       this.stock.push(available.splice(Math.floor(Math.random() * available.length), 1)[0])
+    }
+  }
+  enterShop() {
+    this.shopStocks.clear()
+    this.stockShelves()
+    this.shopStocks.set(this.dwarf, this.stock)
+  }
+  swapDwarf() {
+    this.shopStocks.set(this.dwarf, this.stock)
+    this.dwarf = 3 - this.dwarf
+    const stock = this.shopStocks.get(this.dwarf)
+    if (stock) this.stock = stock
+    else {
+      this.stockShelves()
+      this.shopStocks.set(this.dwarf, this.stock)
     }
   }
   buy(index: number) {
@@ -171,7 +188,7 @@ export class Shop {
     return this.layer.visible
   }
   open() {
-    this.inv.stockShelves()
+    this.inv.enterShop()
     this.cursor = 0
     this.counter = 0
     this.phase = 'enter'
@@ -208,8 +225,7 @@ export class Shop {
   }
   private swap() {
     if (this.phase !== 'buy') return
-    this.inv.dwarf = 3 - this.inv.dwarf
-    this.inv.stockShelves()
+    this.inv.swapDwarf()
     this.counter = 0
     this.arrow.stop().setFrame(0)
     this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')

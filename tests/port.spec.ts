@@ -34,6 +34,33 @@ test('Deluxe shop and independent belts', () => {
   expect(inv.belt.slots[2]?.remaining).toBe(36000)
 })
 
+test('switching heroes during one shop visit keeps each shelf fixed', () => {
+  const inv = new Inventory(1, world.goods)
+  inv.score = 20000
+  inv.enterShop()
+  const first = inv.stock
+  expect(new Set(first).size).toBe(6)
+  expect(first.every((p) => p?.hero !== 2)).toBe(true)
+  expect(inv.buy(0)).toBe(true)
+  expect(first[0]).toBeUndefined()
+
+  inv.swapDwarf()
+  expect(inv.dwarf).toBe(2)
+  const second = inv.stock
+  expect(second).not.toBe(first)
+  expect(new Set(second).size).toBe(6)
+  expect(second.every((p) => p?.hero !== 1)).toBe(true)
+
+  inv.swapDwarf()
+  expect(inv.dwarf).toBe(1)
+  expect(inv.stock).toBe(first)
+  expect(inv.stock[0]).toBeUndefined()
+
+  inv.swapDwarf()
+  expect(inv.dwarf).toBe(2)
+  expect(inv.stock).toBe(second)
+})
+
 test('axe hits once per tick for two ticks, crescent creates eight shots', () => {
   const scene = {
     sound: { play() {} },
