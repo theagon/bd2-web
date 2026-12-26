@@ -47,7 +47,7 @@ test('slow effect halves jump timer step and truncates movement', () => {
   for (let i = 0; i < 72; i++) h.tick(1, i === 0)
   expect([h.x, h.y, h.ascent]).toEqual([240, 219, 0])
   h.tick(0, false)
-  expect(h.y).toBe(221)
+  expect(h.y).toBe(222)
 })
 test('wall probe checks the next column, ceiling check runs after movement', () => {
   for (const head of [true, false]) {

@@ -1,12 +1,62 @@
 import { solid } from './movement'
 import type { Item, Room } from './world'
 
-const EPISODE_KEY = 'KeyMain'
-const UNTOUCHABLE = new Set([EPISODE_KEY, 'Teleport'])
+export type ItemDefinition = { fly: number; shine: number }
 
-// Episode counters follow the original NOT_TOUCH / ADD_EPISODE_KEY rules.
-export function countsTowardItemTotal(name: string) {
+// v1 packs predate the exported Items.ini metadata.
+const LEGACY_ITEMS: Record<string, ItemDefinition> = {
+  silvercoin: { fly: 0, shine: 128 },
+  goldcoin: { fly: 0, shine: 0 },
+  diamondred: { fly: 5, shine: 0 },
+  diamondwhite: { fly: 2, shine: 0 },
+  diamondgreen: { fly: 5, shine: 0 },
+  diamondpurple: { fly: 5, shine: 0 },
+  diamondblue: { fly: 5, shine: 0 },
+  gemwhite: { fly: 2, shine: 0 },
+  gemgreen: { fly: 2, shine: 0 },
+  gemblue: { fly: 2, shine: 0 },
+  gemred: { fly: 2, shine: 0 },
+  gempurple: { fly: 2, shine: 0 },
+  bottle1: { fly: 5, shine: 64 },
+  bottle2: { fly: 5, shine: 0 },
+  chest01: { fly: 0, shine: 0 },
+  bag: { fly: 1, shine: 0 },
+  bagsurprise: { fly: 1, shine: 0 },
+  keymain: { fly: 5, shine: 32 },
+  arrowleft: { fly: 0, shine: 0 },
+  arrowright: { fly: 0, shine: 0 },
+  arrowdown: { fly: 0, shine: 0 },
+  arrowup: { fly: 0, shine: 0 },
+  arrowjump: { fly: 0, shine: 0 },
+  arrowdig: { fly: 0, shine: 0 },
+  teleport: { fly: 0, shine: 0 },
+}
+
+export function itemDefinition(world: { items?: Record<string, ItemDefinition> } | undefined, name: string) {
+  return world?.items?.[name.toLowerCase()] ?? LEGACY_ITEMS[name.toLowerCase()] ?? { fly: 0, shine: 0 }
+}
+
+export function triangleWave(counter: number, period: number) {
+  if (period === 0) return 0
+  const phase = counter % period
+  return Math.trunc(counter / period) % 2 === 0 ? period - phase : phase
+}
+
+export function itemBob(frame: number, slot: number, fly: number) {
+  return fly === 0 ? 0 : Math.trunc(triangleWave(frame, (slot & 15) + fly * 10) / fly)
+}
+
+const EPISODE_KEY = 'KeyMain'
+const UNTOUCHABLE = new Set(['Teleport'])
+
+// Pickups follow NOT_TOUCH; episode totals also omit ADD_EPISODE_KEY, while
+// collecting a key still increments the collected counter (original quirk).
+export function countsTowardCollected(name: string) {
   return !UNTOUCHABLE.has(name) && !name.startsWith('Arrow')
+}
+
+export function countsTowardItemTotal(name: string) {
+  return name !== EPISODE_KEY && countsTowardCollected(name)
 }
 
 export function countCollectibleItems(rooms: Record<number, Room>) {

@@ -48,6 +48,20 @@ export class Music {
     if (this.channel) this.channel.volume = this.volume * (this.fade / 100)
   }
 
+  // The menu uses the root music_list.ini rather than the selected episode.
+  // Keeping the same array avoids restarting the menu theme on sub-menu returns.
+  setTracks(tracks: Track[]) {
+    if (this.tracks === tracks) return
+    this.stack = []
+    this.special = false
+    this.tracks = tracks
+    this.cursor = 0
+    this.fade = 100
+    this.channel?.pause()
+    this.channel = undefined
+    this.next()
+  }
+
   private load(name: string) {
     this.channel?.pause()
     this.channel = new Audio('game/music/' + name + '.ogg')
