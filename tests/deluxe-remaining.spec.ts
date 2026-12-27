@@ -286,6 +286,13 @@ test('target selection keeps the player as a candidate and prefers visible targe
     wall: (x, y) => x >= 200 && x < 216 && y >= 65 && y < 71,
   }).unit
   expect(chooseTarget(looking, [looking, visibleFriend], hiddenPlayer)).toBe(visibleFriend.body)
+
+  const chopper = makeMonster('Helicopter', {
+    x: 180,
+    y: 100,
+    wall: (x, y) => x >= 190 && x < 200 && y >= 60 && y < 120,
+  }).unit
+  expect(chopper.sees({ x: 210, y: 130, width: 64, height: 64 })).toBe(true)
 })
 
 test('Ghost scans with its eye ray, turns after looking and ignores seeking when silenced', () => {

@@ -155,11 +155,8 @@ export class Monster implements Shooter {
         const value = angle(y)
         return this.dir > 0 ? value >= 15 && value < 45 : value >= 135 && value < 165
       })
-      if (
-        !inCone &&
-        Math.trunc(Math.hypot(target.x - s.x, target.y - s.y)) >= 50
-      )
-        return false
+      if (Math.trunc(Math.hypot(target.x - s.x, target.y - s.y)) < 50) return true
+      if (!inCone) return false
     }
     if (aimed.has(this.type) || this.type === 'Bat' || this.type === 'Bee') {
       const fromY = Math.max(0, s.y - Math.trunc(s.height / 2))
