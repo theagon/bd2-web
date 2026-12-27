@@ -68,6 +68,16 @@ test('walking left into the Forest2 terrace step does not fall through the groun
   expect(h.x).toBeGreaterThan(351)
 })
 
+test('Forest room 1377 cannot walk into the solid edge of room 1376', async ({ request }) => {
+  const forest = await (await request.get(url + 'game/episode1.json')).json()
+  const h = new Hero(forest)
+  h.room = 1377
+  h.x = 8
+  h.y = 463
+  for (let i = 0; i < 80; i++) h.tick(-1, false)
+  expect([h.room, h.x, h.y]).toEqual([1377, 8, 463])
+})
+
 test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

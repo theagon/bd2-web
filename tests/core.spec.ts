@@ -72,6 +72,23 @@ test('terrain steps block walking instead of letting the hero fall through the g
   expect([h.room, h.y]).toEqual([0, 399])
   expect(h.x).toBeGreaterThan(320)
 })
+test('walls at a room edge block crossing into the neighbouring room', () => {
+  const ground = () =>
+    Array.from({ length: 34 }, (_, row) => (row >= 25 ? '#'.repeat(50) : '.'.repeat(50)))
+  const left = ground()
+  left[24] = '.'.repeat(49) + '#'
+  const level: Level = {
+    rooms: { 0: { grid: left }, 1: { grid: ground() } },
+    start: 1,
+    player: [30, 399],
+    head: false,
+  }
+  const h = new Hero(level)
+  for (let i = 0; i < 80; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([1, 399])
+  expect(h.x).toBeGreaterThan(0)
+  expect(h.x).toBeLessThan(30)
+})
 test('diagonal stairs follow horizontal input and prevent jumping', () => {
   const { h, put } = arena()
   for (let i = 0; i < 7; i++) put(10 + i, 24 - i, 'H')

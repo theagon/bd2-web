@@ -44,10 +44,23 @@ export class Hero {
   }
 
   private blocked(dir: number) {
-    const col = Math.max(0, Math.min(49, Math.trunc((this.x + dir * 10) / 16) + dir))
+    let col = Math.trunc((this.x + dir * 10) / 16) + dir
+    let room = this.room
+    if (col < 0 || col > 49) {
+      const neighbor = this.room + dir
+      if (
+        this.level.rooms[neighbor] &&
+        Math.floor(this.room / 80) === Math.floor(neighbor / 80)
+      ) {
+        room = neighbor
+        col = col < 0 ? col + 50 : col - 50
+      }
+    }
+    col = Math.max(0, Math.min(49, col))
     const last = Math.trunc(this.y / 16)
     const first = this.level.head ? Math.max(0, Math.trunc((this.y - 60) / 16)) : last
-    for (let row = first; row <= last; row++) if (solid(this.cell(col * 16, row * 16))) return true
+    const grid = this.level.rooms[room].grid
+    for (let row = first; row <= last; row++) if (solid(grid[row]?.[col])) return true
     return false
   }
 
