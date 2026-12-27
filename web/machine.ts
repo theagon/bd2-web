@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import type { Inventory } from './shop'
 import type { World } from './world'
+import { UI_FONT } from './draw'
 
 const SYMBOLS = 6
 const SYMBOL_SIZE = 80
@@ -116,7 +117,7 @@ export class Machine {
       const y = FIRST_LABEL_Y + row * LABEL_STEP
       const label = this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
       const color = y > 174 ? '#ffee97' : '#fbd197'
-      shadowText(ctx, label, LABEL_RIGHT, y, 20, color, 'Tahoma', 2, 'right')
+      shadowText(ctx, label, LABEL_RIGHT, y, 20, color, UI_FONT, 2, 'right')
     }
     menuTexture.refresh()
     this.menu.add(scene.add.image(0, 0, 'machine-menu').setOrigin(0))

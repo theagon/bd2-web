@@ -1,5 +1,7 @@
 const COLOR_TAG = /<0x([0-9a-fA-F]{1,6})>/g
 
+export const UI_FONT = 'Aileron'
+
 export type TextAlign = 'left' | 'center' | 'right'
 
 export interface TextOptions {
@@ -41,7 +43,7 @@ export function drawText(
   options: TextOptions,
 ) {
   const {
-    family = 'Tahoma',
+    family = UI_FONT,
     size,
     color = '#ffffff',
     shadow = 1,
@@ -78,7 +80,7 @@ export function drawText(
   ctx.restore()
 }
 
-export function measureText(ctx: CanvasRenderingContext2D, text: string, size: number, family = 'Tahoma', bold = false) {
+export function measureText(ctx: CanvasRenderingContext2D, text: string, size: number, family = UI_FONT, bold = false) {
   ctx.save()
   ctx.font = `${bold ? 'bold ' : ''}${size}px "${family}", Arial, sans-serif`
   const width = ctx.measureText(text).width

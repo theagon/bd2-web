@@ -92,8 +92,8 @@ Found a difference? [Report a bug](https://github.com/theagon/bd2-web/issues/new
 
 ## Hosting and licensing
 
-The web port code, conversion tools, tests and documentation text are available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled libraries.
+The web port code, conversion tools, tests and documentation text are available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled libraries. The bundled Aileron UI font is dedicated to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
 
-The original art, maps, music, sound effects, font and game imagery in the screenshots and banner are excluded from the MIT grant. See [asset permissions](ASSETS-LICENSE.md). You may [host the game for free](docs/SELF_HOSTING.md) with visible credit to **GameOver-Games, Ltd.** and a working **[bravedwarves.com](https://bravedwarves.com/)** link.
+The original game art, maps, music, sound effects, font and imagery in the screenshots and banner are excluded from the MIT grant. See [asset permissions](ASSETS-LICENSE.md). You may [host the game for free](docs/SELF_HOSTING.md) with visible credit to **GameOver-Games, Ltd.** and a working **[bravedwarves.com](https://bravedwarves.com/)** link.
 
 Original game © 2002–2004 GameOver-Games, Ltd.
