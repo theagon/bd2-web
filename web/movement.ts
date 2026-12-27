@@ -45,8 +45,7 @@ export class Hero {
 
   private blocked(dir: number) {
     const col = Math.max(0, Math.min(49, Math.trunc((this.x + dir * 10) / 16) + dir))
-    const walking = !this.ascent && !this.riding && this.floor(this.y)
-    const last = Math.trunc(this.y / 16) - (walking ? 1 : 0)
+    const last = Math.trunc(this.y / 16)
     const first = this.level.head ? Math.max(0, Math.trunc((this.y - 60) / 16)) : last
     for (let row = first; row <= last; row++) if (solid(this.cell(col * 16, row * 16))) return true
     return false

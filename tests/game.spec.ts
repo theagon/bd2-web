@@ -57,6 +57,17 @@ test('cross both room boundaries and return', () => {
   }
 })
 
+test('walking left into the Forest2 terrace step does not fall through the ground', () => {
+  const h = new Hero(level)
+  h.room = 966
+  h.x = 500
+  h.y = 431
+  for (let i = 0; i < 200; i++) h.tick(-1, false)
+  expect(h.room).toBe(966)
+  expect(h.y).toBe(431)
+  expect(h.x).toBeGreaterThan(351)
+})
+
 test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

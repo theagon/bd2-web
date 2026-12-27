@@ -52,13 +52,25 @@ test('slow effect halves jump timer step and truncates movement', () => {
 test('wall probe checks the next column, ceiling check runs after movement', () => {
   for (const head of [true, false]) {
     const { h, put } = arena(head)
-    put(12, 23)
+    put(12, 24)
     h.tick(1, false)
     expect(h.x).toBe(168)
     put(10, 20)
     h.tick(0, true)
     expect([h.y, h.ascent]).toEqual([391, head ? 0 : 280])
   }
+})
+test('terrain steps block walking instead of letting the hero fall through the ground', () => {
+  const grid = Array.from({ length: 34 }, (_, row) => {
+    if (row >= 25) return '#'.repeat(50)
+    if (row === 24) return '#'.repeat(20) + '.'.repeat(30)
+    return '.'.repeat(50)
+  })
+  const level: Level = { rooms: { 0: { grid } }, start: 0, player: [400, 399], head: false }
+  const h = new Hero(level)
+  for (let i = 0; i < 50; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([0, 399])
+  expect(h.x).toBeGreaterThan(320)
 })
 test('diagonal stairs follow horizontal input and prevent jumping', () => {
   const { h, put } = arena()
