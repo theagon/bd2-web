@@ -839,7 +839,7 @@ export class Monster implements Shooter {
           !this.attack
         )
           this.startFlight(
-            t === 'Helicopter' || t === 'Fly' ? 3 : 2,
+            t === 'Helicopter' ? 3 : 2,
             t === 'Helicopter' ? target ?? undefined : undefined,
           )
         this.fly()

@@ -297,12 +297,12 @@ test('bees rest when calm, hover at base speed and chase at five pixels per tick
   expect(bee.state.alerted).toBe(false)
 })
 
-test('butterflies wander at speed 3 and remain untargetable', () => {
+test('butterflies wander at speed 2 and remain untargetable', () => {
   const fly = makeMonster('Fly', { x: 200, y: 300 })
   fly.state.nextAction = Number.MAX_SAFE_INTEGER
   fly.state.use = true
   fly.tick(null, false, false)
-  expect(fly.state.flight?.speed).toBe(3)
+  expect(fly.state.flight?.speed).toBe(2)
   expect(fly.unit.targetable).toBe(false)
 })
 
