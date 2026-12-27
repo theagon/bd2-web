@@ -57,6 +57,8 @@ A room ID is `x + 80 × y`. In Forest2, walk left from room 965 to room 964 (4, 
 
 [The lift tests](../tests/lift.spec.ts) cover both riding back down and jumping off near the top. [Core tests](../tests/core.spec.ts) cover movement and collision rules. [Reference tests](../tests/reference.spec.ts) exercise enemy behaviour using game data. Full episode playthroughs still need human verification.
 
+Grounded horizontal collision follows the original wall probe: it skips the cell row directly above the feet, so a one-tile terrain step is enterable, and the collision snap lifts the dwarf onto its top. Two-tile walls and taller still block, `Check head` extends the probe to the full body, and a wall in the adjacent room at a room edge stops the crossing before the hero enters it. Core tests cover walking up and being blocked by steps, and the real Forest2 terrace and Forest room-edge routes are covered in game tests.
+
 ## Touch viewport
 
 In touch mode the root and game shell are pinned to the visual viewport with `touch-action: none` and `user-scalable=no`. [touch.ts](../web/touch.ts) also cancels iOS Safari pinch gesture events, multi-touch moves and double-tap zooms, so accidental two-thumb gestures cannot leave the playfield zoomed or panned to one side. [Touch tests](../tests/touch.spec.ts) cover the viewport lock and layout in both orientations.

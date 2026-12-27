@@ -60,6 +60,50 @@ test('wall probe checks the next column, ceiling check runs after movement', () 
     expect([h.y, h.ascent]).toEqual([391, head ? 0 : 280])
   }
 })
+test('one-tile terrain steps lift the dwarf instead of blocking or falling through', () => {
+  const grid = Array.from({ length: 34 }, (_, row) => {
+    if (row >= 25) return '#'.repeat(50)
+    if (row === 24) return '#'.repeat(20) + '.'.repeat(30)
+    return '.'.repeat(50)
+  })
+  const level: Level = { rooms: { 0: { grid } }, start: 0, player: [400, 399], head: false }
+  const h = new Hero(level)
+  for (let i = 0; i < 50; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([0, 383])
+  expect(h.x).toBeLessThan(320)
+  expect(h.x).toBeGreaterThan(240)
+})
+test('two-tile terrain walls block walking', () => {
+  const grid = Array.from({ length: 34 }, (_, row) => {
+    if (row >= 25) return '#'.repeat(50)
+    if (row >= 23) return '#'.repeat(20) + '.'.repeat(30)
+    return '.'.repeat(50)
+  })
+  const level: Level = { rooms: { 0: { grid } }, start: 0, player: [400, 399], head: false }
+  const h = new Hero(level)
+  for (let i = 0; i < 50; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([0, 399])
+  expect(h.x).toBeGreaterThan(319)
+  expect(h.x).toBeLessThan(400)
+})
+test('walls at a room edge block crossing into the neighbouring room', () => {
+  const ground = () =>
+    Array.from({ length: 34 }, (_, row) => (row >= 25 ? '#'.repeat(50) : '.'.repeat(50)))
+  const left = ground()
+  left[23] = '.'.repeat(49) + '#'
+  left[24] = '.'.repeat(49) + '#'
+  const level: Level = {
+    rooms: { 0: { grid: left }, 1: { grid: ground() } },
+    start: 1,
+    player: [30, 399],
+    head: false,
+  }
+  const h = new Hero(level)
+  for (let i = 0; i < 80; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([1, 399])
+  expect(h.x).toBeGreaterThan(0)
+  expect(h.x).toBeLessThan(30)
+})
 test('diagonal stairs follow horizontal input and prevent jumping', () => {
   const { h, put } = arena()
   for (let i = 0; i < 7; i++) put(10 + i, 24 - i, 'H')
