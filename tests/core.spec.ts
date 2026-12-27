@@ -144,7 +144,7 @@ test('corner collisions and knight jump thresholds', () => {
 })
 
 test('faith blocks materialize and five hits remove a breakable block', async () => {
-  const { hitBlock, reveal } = await import('../web/blocks')
+  const { hitBlock, hitBlockResult, reveal } = await import('../web/blocks')
   const room = {
     grid: Array(35).fill('.'.repeat(50)),
     layers: [
@@ -158,8 +158,10 @@ test('faith blocks materialize and five hits remove a breakable block', async ()
   expect(room.grid[8][8]).toBe('#')
   expect(feet.y).toBe(127)
   const impact = { x: 48, y: 70, width: 8, height: 8 }
-  for (let i = 0; i < 4; i++) expect(hitBlock(room, impact)).toBe('hit')
+  for (let i = 0; i < 4; i++)
+    expect(hitBlockResult(room, impact)).toEqual({ result: 'hit', x: 64, y: 64 })
   expect(hitBlock(room, impact)).toBe('broken')
+  expect(hitBlockResult(room, impact)).toBeUndefined()
   expect(room.grid[4][4]).toBe('.')
   expect(hitBlock(room, impact)).toBeUndefined()
 })

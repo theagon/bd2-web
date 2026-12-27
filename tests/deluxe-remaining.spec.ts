@@ -574,6 +574,177 @@ test('explosion sprites stay hidden on frame zero and follow the 24-tick frame c
   expect(sprite.destroyed).toBe(true)
 })
 
+test('item sparkle sprites advance through the six star frames and expire', () => {
+  const images: {
+    x: number
+    y: number
+    key: string
+    frame: number
+    visible: boolean
+    destroyed: boolean
+    setOrigin(): unknown
+    setVisible(value: boolean): unknown
+    setFrame(value: number): unknown
+    destroy(): void
+  }[] = []
+  const scene = {
+    textures: { exists: () => false },
+    add: {
+      image(x: number, y: number, key: string, frame: number) {
+        const image = {
+          x,
+          y,
+          key,
+          frame,
+          visible: true,
+          destroyed: false,
+          setOrigin() {
+            return image
+          },
+          setVisible(value: boolean) {
+            image.visible = value
+            return image
+          },
+          setFrame(value: number) {
+            image.frame = value
+            return image
+          },
+          destroy() {
+            image.destroyed = true
+          },
+        }
+        images.push(image)
+        return image
+      },
+    },
+  }
+  const effects = new Effects(scene as never, { add() {} } as never)
+  effects.sparkle(150, 210)
+  const sparkle = images[0]
+  expect(sparkle).toMatchObject({ x: 150, y: 210, key: 'stars', visible: false })
+  effects.tick()
+  expect(sparkle.visible).toBe(false)
+  effects.tick()
+  expect(sparkle.visible).toBe(true)
+  expect(sparkle.frame).toBe(0)
+  for (let tick = 3; tick <= 35; tick++) effects.tick()
+  expect(sparkle.visible).toBe(true)
+  expect(sparkle.frame).toBe(5)
+  effects.tick()
+  expect(sparkle.destroyed).toBe(true)
+})
+
+test('pickups and broken blocks show score popups and shine items emit sparkles', async ({ page }) => {
+  await page.addInitScript(() => {
+    let phaser
+    Object.defineProperty(window, 'Phaser', {
+      configurable: true,
+      get: () => phaser,
+      set: (value) => {
+        phaser = value
+        if (value?.Game && !value.Game.__bd2Captured) {
+          const Original = value.Game
+          function CapturedGame(...args) {
+            const game = new Original(...args)
+            window.__bd2game = game
+            return game
+          }
+          CapturedGame.prototype = Original.prototype
+          Object.setPrototypeOf(CapturedGame, Original)
+          CapturedGame.__bd2Captured = true
+          value.Game = CapturedGame
+        }
+      },
+    })
+  })
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const episode: Episode = await response.json()
+    const room = episode.rooms[965]
+    room.mode = 0
+    room.layers = [['tile29', 128, 128, false, 'break', 32, 32, 1]]
+    room.enemies = []
+    room.hazards = {}
+    room.messages = []
+    room.items = [
+      { name: 'SilverCoin', x: 395, y: 100, score: 10 },
+      { name: 'SilverCoin', x: 400, y: 200, score: 10 },
+    ]
+    episode.start = 965
+    episode.player = [395, 397]
+    await route.fulfill({ response, json: episode })
+  })
+  await page.goto(url + '?episode=1&hero=1')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  const scene = () => page.evaluate(() => window.__bd2game.scene.scenes[0])
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const game = window.__bd2game
+        const state = game.scene.scenes[0]
+        state.frameCounter = 127
+        return state.combat.effects.sparkles.length
+      }),
+    )
+    .toBeGreaterThan(0)
+  expect(await page.evaluate(() => {
+    const state = window.__bd2game.scene.scenes[0]
+    const effects = state.combat.effects
+    const world = state.cache.json.get('world')
+    return {
+      key: effects.starKey,
+      expected: world.assets['stars.png'] ? 'stars' : 'sparkle',
+      textures: state.textures.exists(effects.starKey),
+    }
+  })).toEqual({ key: 'sparkle', expected: 'sparkle', textures: true })
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = window.__bd2game.scene.scenes[0]
+        return state.combat.effects.sparkles.some((sparkle) => sparkle.sprite.visible)
+      }),
+    )
+    .toBe(true)
+
+  await page.evaluate(() => {
+    const state = window.__bd2game.scene.scenes[0]
+    const item = state.episode.rooms[965].items[0]
+    item.x = 395
+    item.y = 390
+    state.inv.belt.slots[1] = { name: 'Ring2', item: true, remaining: 9999, ready: 0 }
+    state.inv.score = 0
+    state.combat.popups.clear()
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = window.__bd2game.scene.scenes[0]
+        return state.inv.score + ':' + state.combat.popups.count
+      }),
+    )
+    .toBe('12:2')
+  const popups = await page.evaluate(() =>
+    window.__bd2game.scene.scenes[0].combat.popups.slots
+      .filter(Boolean)
+      .map((popup) => popup.value),
+  )
+  expect(popups).toEqual([10, 2])
+
+  const block = await page.evaluate(() => {
+    const state = window.__bd2game.scene.scenes[0]
+    state.inv.score = 0
+    state.combat.popups.clear()
+    const hit = state.combat.shots.blockHit({ x: 140, y: 140, width: 8, height: 8 })
+    return {
+      hit,
+      score: state.inv.score,
+      popups: state.combat.popups.slots.filter(Boolean).map((popup) => [popup.value, popup.x, popup.y]),
+    }
+  })
+  expect(block).toEqual({ hit: true, score: 50, popups: [[50, 128, 128]] })
+})
+
 test('all KeyMain items stay active and the gate opens once the required count is collected', async ({
   page,
 }) => {

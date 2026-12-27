@@ -36,6 +36,25 @@ export function itemDefinition(world: { items?: Record<string, ItemDefinition> }
   return world?.items?.[name.toLowerCase()] ?? LEGACY_ITEMS[name.toLowerCase()] ?? { fly: 0, shine: 0 }
 }
 
+export function itemSparklePoint(
+  world: { clips?: Record<string, { width: number; height: number }>; items?: Record<string, ItemDefinition> },
+  item: { name: string; x: number; y: number; slot?: number },
+  counter: number,
+  random = Math.random,
+) {
+  const { shine } = itemDefinition(world, item.name)
+  const clip = world.clips?.[item.name]
+  if (!shine || !clip) return null
+  if ((counter + (item.slot ?? 0)) % shine !== 0) return null
+  const halfWidth = clip.width >> 1
+  const halfHeight = clip.height >> 1
+  if (halfWidth <= 0 || halfHeight <= 0) return null
+  const left = Math.trunc(item.x) - Math.trunc(clip.width / 2) + Math.trunc(halfWidth / 2)
+  const top = Math.trunc(item.y) - Math.trunc(clip.height / 2) + Math.trunc(halfHeight / 2)
+  const pick = () => Math.floor(random() * 32768)
+  return { x: left + (pick() % halfWidth), y: top + (pick() % halfHeight) }
+}
+
 export function triangleWave(counter: number, period: number) {
   if (period === 0) return 0
   const phase = counter % period

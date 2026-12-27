@@ -2,14 +2,37 @@ import type Phaser from 'phaser'
 import type { ProjectileEffects } from './weapons'
 
 type Particle = { sprite: Phaser.GameObjects.Image; dx: number; dy: number; age: number; row: number }
+type Sparkle = { sprite: Phaser.GameObjects.Image; age: number }
 export class Effects implements ProjectileEffects {
   private pool: Particle[] = []
+  private sparkles: Sparkle[] = []
+  private starKey = 'stars'
   constructor(
     private scene: Phaser.Scene,
     private group: Phaser.GameObjects.Container,
-  ) {}
+  ) {
+    const textures = scene.textures
+    if (textures?.exists && !textures.exists('stars') && textures.createCanvas) {
+      const canvas = textures.createCanvas('sparkle', 72, 12)
+      if (canvas) {
+        const ctx = canvas.context
+        ctx.fillStyle = '#ffffff'
+        for (let i = 0; i < 6; i++) {
+          const arm = i + 1
+          const cx = i * 12 + 6
+          const cy = 6
+          ctx.fillRect(cx - 1, cy - 1 - arm, 2, arm * 2 + 2)
+          ctx.fillRect(cx - 1 - arm, cy - 1, arm * 2 + 2, 2)
+        }
+        for (let i = 0; i < 6; i++) canvas.add(i, 0, i * 12, 0, 12, 12)
+        canvas.refresh()
+        this.starKey = 'sparkle'
+      }
+    }
+  }
   clear() {
     this.pool = []
+    this.sparkles = []
   }
   private emit(x: number, y: number, dx: number, dy: number, row: number, size = 0) {
     if (this.pool.length >= 300) return
@@ -48,6 +71,13 @@ export class Effects implements ProjectileEffects {
         )
     }
   }
+  sparkle(x: number, y: number) {
+    if (this.sparkles.length >= 300) return
+    const sprite = this.scene.add.image(Math.trunc(x), Math.trunc(y), this.starKey, 0)
+    sprite.setOrigin(0).setVisible(false)
+    this.group.add(sprite)
+    this.sparkles.push({ sprite, age: 0 })
+  }
   tick() {
     this.pool = this.pool.filter((p) => {
       p.age++
@@ -62,6 +92,17 @@ export class Effects implements ProjectileEffects {
       }
       if (p.row < 0) s.setVisible(frame > 0)
       s.setFrame(p.row < 0 ? frame : p.row * 20 + frame)
+      return true
+    })
+    this.sparkles = this.sparkles.filter((sparkle) => {
+      sparkle.age++
+      if (sparkle.age >= 36) {
+        sparkle.sprite.destroy()
+        return false
+      }
+      const frame = Math.max(0, 6 - Math.trunc((72 - (sparkle.age - 1) * 2) / 12))
+      sparkle.sprite.setVisible(frame > 0)
+      if (frame > 0) sparkle.sprite.setFrame(frame - 1)
       return true
     })
   }

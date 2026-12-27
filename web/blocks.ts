@@ -22,7 +22,9 @@ export function reveal(room: Room, feet: { x: number; y: number }) {
   }
 }
 
-export function hitBlock(room: Room, p: Body) {
+export type BlockHit = { result: 'hit' | 'broken'; x: number; y: number }
+
+export function hitBlockResult(room: Room, p: Body): BlockHit | undefined {
   for (const layer of room.layers) {
     const [, x, y, , kind, w = 0, h = 0, hits = 5] = layer
     if (kind !== 'break') continue
@@ -42,9 +44,13 @@ export function hitBlock(room: Room, p: Body) {
     )
       continue
     layer[7] = hits - 1
-    if (hits > 1) return 'hit'
+    if (hits > 1) return { result: 'hit', x, y }
     layer[4] = 'broken'
     setCells(room, layer, '.')
-    return 'broken'
+    return { result: 'broken', x, y }
   }
+}
+
+export function hitBlock(room: Room, p: Body) {
+  return hitBlockResult(room, p)?.result
 }

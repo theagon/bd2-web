@@ -408,6 +408,7 @@ bitmap('Map/message.bmp').save(OUT / 'message.png')
 # Sprites/sprites.frm: message rectsx = 0,0,48,50
 bitmap('Sprites/sprites.bmp').crop((0, 0, 48, 50)).save(OUT / 'scroll.png')
 bitmap('particles.pcx').save(OUT/'particles.png')
+bitmap('Stars.bmp').save(OUT/'stars.png')
 for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
     bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')
 bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')
