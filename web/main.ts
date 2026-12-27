@@ -2926,10 +2926,10 @@ class Game extends Phaser.Scene {
     const old = state()
     const lives = this.inv.lives
     this.combat.tick(this.down('fire'))
-    this.lightRoom(room)
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
+    this.lightRoom(room)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
       this.openMessageOverlay(message)
