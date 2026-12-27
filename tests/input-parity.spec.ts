@@ -67,6 +67,45 @@ test('holding a direction repeats navigation after the repeat delay', async ({ p
   expect(settings.musicVolume).toBeGreaterThan(25)
 })
 
+test('menu navigation repeats at a fixed rate at high refresh rates', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (callback) =>
+      window.setTimeout(() => callback(performance.now()), 4)
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id)
+  })
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'options')
+
+  const volume = async () => {
+    await expect(canvas).toHaveAttribute('data-screen', 'menu')
+    return JSON.parse((await page.evaluate(() => localStorage.getItem('bd2.settings')))!).musicVolume
+  }
+
+  // Quick taps move one row each even when the loop runs far above 60 Hz.
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.down('ArrowRight')
+    await page.waitForTimeout(90)
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(40)
+  }
+  await page.keyboard.press('Escape')
+  expect(await volume()).toBe(35)
+
+  // A hold still waits for the real repeat delay and then repeats at six steps a second.
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await page.keyboard.down('ArrowRight')
+  await page.waitForTimeout(600)
+  await page.keyboard.up('ArrowRight')
+  await page.keyboard.press('Escape')
+  expect(await volume()).toBeGreaterThanOrEqual(50)
+  expect(await volume()).toBeLessThanOrEqual(65)
+})
+
 test('options and the pause menu ignore Space as confirmation', async ({ page }) => {
   await page.goto(url)
   const canvas = page.locator('canvas')

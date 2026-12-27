@@ -36,9 +36,10 @@ test('saves tolerate bad storage, normalize slots and track completed episodes',
     writable: true,
   })
   try {
+    const episodes = [{ name: 'Forest2' }]
     storage.setItem(`${SAVE_PREFIX}1`, '{broken')
     expect(readSave(1)).toBeNull()
-    expect(slotLabel(1, ['Forest2'])).toBe('')
+    expect(slotLabel(1, episodes)).toBe('')
 
     const save = {
       episode: 0,
@@ -76,8 +77,8 @@ test('saves tolerate bad storage, normalize slots and track completed episodes',
         ...Array.from({ length: 5 }, () => ({ name: '', level: 0, ammo: 0, item: false })),
       ],
     })
-    expect(slotLabel(1, ['Forest2'])).toBe('Forest2')
-    expect(slotLabel(2, ['Forest2'])).toBe('')
+    expect(slotLabel(1, episodes)).toBe('Moon walk')
+    expect(slotLabel(2, episodes)).toBe('')
 
     storage.setItem(
       `${SAVE_PREFIX}2`,
@@ -385,8 +386,11 @@ test('death game over skips saving while completion records progress and unlocks
   // Episode 3 is locked until episode 2 is completed.
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-episode-status', 'completed')
   await page.keyboard.press('ArrowDown')
+  await expect(canvas).toHaveAttribute('data-episode-status', 'open')
   await page.keyboard.press('ArrowDown')
+  await expect(canvas).toHaveAttribute('data-episode-status', 'locked')
   const before = page.url()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(150)
@@ -395,6 +399,7 @@ test('death game over skips saving while completion records progress and unlocks
 
   // Episode 2 is unlocked because episode 1 was completed.
   await page.keyboard.press('ArrowUp')
+  await expect(canvas).toHaveAttribute('data-episode-status', 'open')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest', { timeout: 12000 })
   expect(page.url()).toContain('episode=2')
@@ -406,6 +411,7 @@ test('death game over skips saving while completion records progress and unlocks
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  await expect(canvas).toHaveAttribute('data-episode-status', 'locked')
   const fresh = page.url()
   await page.keyboard.press('Enter')
   await page.waitForTimeout(150)
