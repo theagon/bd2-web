@@ -14,7 +14,20 @@ export interface MonsterBody {
 }
 const direct = new Set(['Bat', 'Frog', 'Bee', 'Spider', 'Dendroid'])
 const aimed = new Set(['Lepr', 'Orc', 'Zealot', 'Helicopter'])
+const walkers: Record<
+  string,
+  { jumpsWalls: boolean; jumpsGaps: boolean; usesStairs: boolean; dropsLedges: boolean }
+> = {
+  Orc: { jumpsWalls: true, jumpsGaps: true, usesStairs: true, dropsLedges: true },
+  Skeleton: { jumpsWalls: true, jumpsGaps: false, usesStairs: true, dropsLedges: true },
+  Pikeman: { jumpsWalls: false, jumpsGaps: false, usesStairs: false, dropsLedges: false },
+  Dendroid: { jumpsWalls: false, jumpsGaps: false, usesStairs: false, dropsLedges: false },
+  Frog: { jumpsWalls: false, jumpsGaps: false, usesStairs: false, dropsLedges: false },
+  Snake: { jumpsWalls: false, jumpsGaps: false, usesStairs: false, dropsLedges: false },
+}
 const sign = (n: number) => (n < 0 ? -1 : 1)
+const MEMORY_SLOTS = 20
+const MEMORY_DURATION = 3000
 
 export function knightJump(distance: number) {
   const d = Math.min(450, distance)
@@ -51,10 +64,22 @@ export class Monster implements Shooter {
   private event = ''
   private speed = 0
   private aim = false
+  private mode = 0
+  private floating = false
+  private queenFlying = true
+  private visited = Array.from({ length: MEMORY_SLOTS }, () => ({
+    active: false,
+    time: 0,
+    x: 0,
+    y: 0,
+  }))
   private goal: Body | null = null
   private distance = 0
   private now = 0
   private originX = 0
+  private originY = 0
+  private targetX = 0
+  private targetY = 0
   private nextReverse = 0
   private climbing = 0
   private hopping = true
@@ -82,6 +107,8 @@ export class Monster implements Shooter {
     this.slots = world.defaults[this.type.toLowerCase()].slots.map((slot) => ({ ...slot, ready: 0 }))
     this.attackRange = Math.trunc(this.body.width / 4)
     this.vulnerable = !['Ghost', 'Fly', 'Archer'].includes(this.type)
+    if (this.type === 'Bat' || this.type === 'Bee' || this.type === 'Fly') this.mode = 1
+    if (this.type === 'Bat' && expires !== Infinity) this.mode = -1
   }
   setBody(body: MonsterBody) {
     this.body = body
@@ -135,6 +162,15 @@ export class Monster implements Shooter {
     const weapon = this.world.arsenal[slot?.weapon]
     const rule = weapon?.levels[Math.max(0, (slot?.level ?? 1) - 1)] ?? weapon?.levels[0]
     this.attackRange = Math.trunc((rule?.range ?? 0) * 0.8)
+  }
+  private cycleWeapon() {
+    let index = this.current
+    for (let tries = 0; tries < this.slots.length * 2; tries++) {
+      index = (index + 1) % this.slots.length
+      if (this.slots[index]?.weapon) break
+    }
+    this.current = index
+    this.setAttackRange()
   }
   private clearLine(x: number, y: number, dx: number, dy: number) {
     const len = Math.trunc(Math.hypot(dx, dy))
@@ -255,13 +291,191 @@ export class Monster implements Shooter {
     this.dir *= -1
     this.nextReverse = this.now + 500
   }
+  private blockedCell(column: number, row: number) {
+    return (
+      column >= 0 &&
+      column < 50 &&
+      row >= 0 &&
+      row < 35 &&
+      this.wall(column * 16, row * 16)
+    )
+  }
+  private waterCell(column: number, row: number) {
+    return (
+      column >= 0 &&
+      column < 50 &&
+      row >= 0 &&
+      row < 35 &&
+      this.cell(column * 16, row * 16) === '~'
+    )
+  }
+  private isOnGround(offset: number) {
+    const s = this.body
+    const half = Math.trunc(s.width / 2)
+    const footRow = Math.trunc((s.y + 1 + offset) / 16)
+    if (footRow >= 35) return false
+    const row = Math.min(34, Math.max(0, footRow))
+    const first = Math.max(0, Math.trunc((s.x - half) / 16))
+    const last = Math.min(49, Math.trunc((s.x + half) / 16))
+    for (let column = first; column <= last; column++)
+      if (this.blockedCell(column, row)) return true
+    return false
+  }
+  private snapToGround() {
+    const s = this.body
+    const half = Math.trunc(s.width / 2)
+    const first = Math.max(0, Math.trunc((s.x - half) / 16))
+    const last = Math.min(49, Math.trunc((s.x + half) / 16))
+    let probe = s.y
+    while (probe >= 0) {
+      const row = Math.trunc(probe / 16)
+      let blocked = false
+      for (let column = first; column <= last; column++)
+        if (this.blockedCell(column, row)) {
+          blocked = true
+          break
+        }
+      if (!blocked) {
+        if (this.falling && s.y - probe > 10) return false
+        s.y = probe
+        return true
+      }
+      probe--
+    }
+    return false
+  }
+  private isWallAhead() {
+    if (!this.dir) return false
+    const s = this.body
+    const half = Math.trunc(s.width / 2)
+    let column =
+      this.dir > 0
+        ? Math.trunc((s.x + half) / 16) + 1
+        : Math.trunc((s.x - half) / 16) - 1
+    column = Math.max(0, Math.min(49, column))
+    const footRow = Math.trunc(s.y / 16)
+    const lastRow = Math.min(34, footRow - (this.jump || this.falling ? 0 : 1))
+    const firstRow = Math.max(0, Math.trunc((s.y - s.height) / 16))
+    for (let row = firstRow; row <= lastRow; row++)
+      if (this.blockedCell(column, row)) return true
+    return false
+  }
+  private hasRoomToJump() {
+    const s = this.body
+    const half = Math.trunc(s.width / 2)
+    let column =
+      this.dir > 0
+        ? Math.trunc((s.x + half) / 16) + 1
+        : Math.trunc((s.x - half) / 16) - 1
+    column = Math.max(0, Math.min(49, column))
+    const firstRow = Math.max(0, Math.trunc((s.y - s.height) / 16) - 4)
+    const lastRow = Math.min(34, Math.trunc(s.y / 16) - 4)
+    for (let row = firstRow; row <= lastRow; row++)
+      if (this.blockedCell(column, row)) return false
+    return true
+  }
+  private hasLandingAhead() {
+    const s = this.body
+    const direction = this.dir > 0 ? 1 : -1
+    const footRow = Math.trunc((s.y + 1) / 16)
+    let column = Math.trunc(s.x / 16)
+    let gap = 0
+    if (column < 0) return false
+    while (column >= 0) {
+      if (column > 49 || this.blockedCell(column, footRow)) break
+      column += direction
+      gap++
+    }
+    if (!(column > 0 && column < 49 && gap < 6)) return false
+    const start = Math.trunc(s.x / 16)
+    const reach = Math.trunc((direction * 0x50) / 16) + start
+    const from = Math.max(0, Math.min(49, Math.min(start, reach)))
+    const to = Math.max(0, Math.min(49, Math.max(start, reach)))
+    const topRow = Math.min(34, Math.max(0, Math.trunc((s.y - s.height - 0x40) / 16)))
+    const bottomRow = Math.trunc(s.y / 16)
+    for (let next = from; next < to; next++)
+      for (let row = topRow; row < bottomRow; row++)
+        if (this.blockedCell(next, row)) return false
+    return true
+  }
+  private dropHeight() {
+    const s = this.body
+    let probe = s.y
+    while (probe < 544 && !this.waterCell(Math.trunc(s.x / 16), Math.trunc(probe / 16))) {
+      if (this.isOnGround(probe - s.y)) return probe - s.y
+      probe += 16
+    }
+    return 0x7fffffff
+  }
+  private rememberPosition() {
+    if (this.use) return true
+    for (const spot of this.visited) {
+      if (spot.active && spot.time + MEMORY_DURATION < this.now) spot.active = false
+    }
+    for (const spot of this.visited) {
+      if (
+        spot.active &&
+        spot.x - 8 <= this.body.x &&
+        this.body.x < spot.x + 8 &&
+        spot.y - 8 <= this.body.y &&
+        this.body.y < spot.y + 8
+      )
+        return true
+    }
+    for (const spot of this.visited) {
+      if (!spot.active) {
+        spot.x = this.body.x
+        spot.y = this.body.y
+        spot.active = true
+        spot.time = this.now
+        return false
+      }
+    }
+    return false
+  }
+  private canPerch() {
+    const s = this.body
+    const head = s.y - s.height
+    if (s.y <= s.height) return true
+    const column = Math.trunc(s.x / 16)
+    const row = Math.trunc(head / 16)
+    return !this.blockedCell(column, row) && this.blockedCell(column, row - 1)
+  }
+  private stepThroughWall(move: {
+    jumpsWalls: boolean
+    jumpsGaps: boolean
+    usesStairs: boolean
+    dropsLedges: boolean
+  }) {
+    const s = this.body
+    if (
+      move.jumpsWalls &&
+      this.hasRoomToJump() &&
+      (this.rememberPosition() || (this.aim && this.visible()))
+    ) {
+      this.jump = 160
+      this.floating = false
+      return
+    }
+    let tries = 0
+    while (this.isWallAhead() && tries <= 100000) {
+      s.x += this.dir > 0 ? -1 : 1
+      tries++
+    }
+    this.reverse()
+  }
   private walk(speed: number) {
-    const s = this.body,
-      x = s.x + this.dir * 16
-    const agile = this.type === 'Orc' || this.type === 'Skeleton'
+    const s = this.body
     if (!speed) return
     this.speed = speed
-    if (agile) {
+    const move = walkers[this.type] ?? {
+      jumpsWalls: false,
+      jumpsGaps: false,
+      usesStairs: false,
+      dropsLedges: false,
+    }
+    if (move.usesStairs) {
+      const x = s.x + this.dir * 16
       const ladder = (dy: number) => 'HL%'.includes(this.cell(x, s.y + dy))
       if (!this.climbing && this.use && !(this.aim && this.visible())) {
         if (ladder(-16)) this.climbing = -1
@@ -275,34 +489,50 @@ export class Monster implements Shooter {
       }
     }
     if (this.jump || this.falling) {
-      if (!this.wall(x, s.y - 16)) s.x += this.dir * speed
+      if ((this.jump > 0 || this.floating) && !this.isWallAhead()) s.x += this.dir * speed
       this.vertical(160)
       return
     }
-    const blocked = x < 0 || x >= 800 || this.wall(x, s.y - 16)
-    const gap = !this.wall(x, s.y + 17) && !this.wall(x, s.y + 1)
-    if (blocked || gap) {
-      if (
-        agile &&
-        this.use &&
-        x > 16 &&
-        x < 784 &&
-        !this.wall(x, s.y - 64) &&
-        (blocked || this.type === 'Orc')
-      )
-        this.jump = 160
-      else if (
-        agile &&
-        this.use &&
-        gap &&
-        Array.from({ length: 34 }, (_, i) => this.wall(x, s.y + 16 * i)).some(Boolean)
-      )
-        this.falling = true
-      else this.reverse()
+    this.snapToGround()
+    if (!this.isOnGround(0)) {
+      this.falling = true
+      return
+    }
+    if (this.isWallAhead()) {
+      this.stepThroughWall(move)
       return
     }
     s.x += this.dir * speed
-    if (!this.wall(s.x, s.y + 1)) this.falling = true
+    if (this.isWallAhead()) {
+      this.stepThroughWall(move)
+      return
+    }
+    const probe = this.dir * 16
+    s.x += probe
+    const drop = this.dropHeight()
+    let shouldTurn = false
+    if (drop > 16) {
+      if (!move.dropsLedges || drop === 0x7fffffff || !this.rememberPosition())
+        shouldTurn = true
+      if (
+        move.jumpsGaps &&
+        this.hasLandingAhead() &&
+        (this.rememberPosition() || (this.aim && this.visible()))
+      ) {
+        this.jump = 160
+        this.floating = true
+        shouldTurn = false
+      }
+    }
+    s.x -= probe
+    if (shouldTurn) {
+      this.reverse()
+      return
+    }
+    if (s.x - Math.trunc(s.width / 2) < 0) this.dir = 1
+    if (800 < s.x + Math.trunc(s.width / 2)) this.dir = -1
+    this.snapToGround()
+    if (!this.isOnGround(0)) this.falling = true
   }
   private vertical(budget: number) {
     const s = this.body
@@ -314,6 +544,7 @@ export class Monster implements Shooter {
       for (let i = 0; i < 5; i++) {
         if (this.wall(s.x, s.y + 1) && !this.wall(s.x, s.y - 15)) {
           this.falling = false
+          this.floating = false
           break
         }
         s.y++
@@ -321,6 +552,7 @@ export class Monster implements Shooter {
       if (s.y >= 544) {
         s.y = this.data.y
         this.falling = false
+        this.floating = false
       }
     }
   }
@@ -329,6 +561,8 @@ export class Monster implements Shooter {
     if (this.guard > this.now) {
       if (this.goal) this.dir = sign(this.goal.x - s.x)
       this.fire(1)
+      if (this.goal && this.distance < this.attackRange && this.visible()) this.guard = 0
+      else if (this.goal && this.use && random(100) < 5) this.guard = 0
       this.play('block')
       return true
     }
@@ -408,6 +642,10 @@ export class Monster implements Shooter {
     )
   }
   private ghost(pin: boolean) {
+    if (!this.goal) {
+      this.state = 'empty'
+      return
+    }
     if (!this.state) this.state = 'empty'
     if (this.state === 'empty' && this.use) this.state = 'eye_rise'
     if (this.event === 'end_eye_rise') {
@@ -455,6 +693,50 @@ export class Monster implements Shooter {
     }
     this.play(this.state === 'eye_turn' ? 'eye_look' : this.state)
   }
+  private reachedFlightTarget() {
+    const s = this.body
+    const left = Math.min(this.originX, this.targetX)
+    const right = Math.max(this.originX, this.targetX)
+    const top = Math.min(this.originY, this.targetY)
+    const bottom = Math.max(this.originY, this.targetY)
+    return (
+      (this.originX === 0 && this.originY === 0) ||
+      s.x <= left ||
+      right <= s.x ||
+      s.y <= top ||
+      bottom <= s.y
+    )
+  }
+  private pickQueenTarget() {
+    const s = this.body
+    const column = Math.trunc(s.x / 16)
+    const row = Math.trunc(s.y / 16)
+    const cells: number[] = []
+    for (let j = 4; j < 30; j++)
+      for (let i = 4; i < 46; i++) {
+        if (
+          i === column ||
+          j === row ||
+          this.wall(i * 16, j * 16) ||
+          '~=-wL'.includes(this.cell(i * 16, j * 16))
+        )
+          continue
+        cells.push(j * 50 + i)
+      }
+    let x = s.x
+    let y = s.y
+    for (let tries = 0; tries < 100 && (x === s.x || y === s.y); tries++) {
+      const cell = cells.length
+        ? cells[random(cells.length)]
+        : row * 50 + column
+      x = (cell % 50) * 16 + random(16)
+      y = Math.floor(cell / 50) * 16 + random(16)
+    }
+    this.targetX = x
+    this.targetY = y
+    this.originX = s.x
+    this.originY = s.y
+  }
   tick(target: Body | null, alarm: boolean, pin: boolean) {
     const s = this.body,
       t = this.type
@@ -462,6 +744,7 @@ export class Monster implements Shooter {
     this.now = this.shots.now
     this.speed = 0
     this.distance = target ? Math.hypot(target.x - s.x, target.y - s.y) : 0
+    if ((t === '-bb-_Bee' || t === '-bb-_Triton') && !target) return
     if (t === 'Ghost' && !this.ghostInit) {
       this.ghostInit = true
       this.use = false
@@ -470,22 +753,67 @@ export class Monster implements Shooter {
     } else if (this.now >= this.nextAction) {
       this.nextAction = this.now + (t === 'Ghost' ? random(10000) : (3 + random(5)) * 1000)
       this.use = !this.use
-      if (!this.attack) this.current = (this.current + 1) % this.slots.length
-      this.setAttackRange()
+      this.cycleWeapon()
     }
     if (!target && this.attack) this.attack = ''
     this.aim = aimed.has(t)
     let canAttack = !!target,
       always = false
     switch (t) {
+      case '-bb-_Bee': {
+        if (!target) return
+        this.aim = this.current !== 0
+        if (!this.attack) {
+          if (!this.queenFlying && this.use) {
+            this.queenFlying = true
+            this.speed = 2
+            this.dir = this.originX < this.targetX ? 1 : -1
+            this.flight = {
+              x: this.targetX,
+              y: this.targetY,
+              fromX: s.x,
+              fromY: s.y,
+              speed: 2,
+            }
+          } else if (this.queenFlying && (!this.flight || this.reachedFlightTarget())) {
+            this.queenFlying = false
+            this.use = false
+            this.flight = undefined
+            this.speed = 0
+            this.pickQueenTarget()
+            this.dir = s.x <= target.x ? 1 : -1
+          }
+        }
+        if (!this.speed) this.dir = s.x <= target.x ? 1 : -1
+        if (this.queenFlying && this.flight) {
+          this.speed = 2
+          this.fly()
+        }
+        canAttack = !this.queenFlying
+        break
+      }
       case 'Fly':
       case 'Bee':
       case 'Bat':
-      case 'Helicopter':
-      case '-bb-_Bee': {
-        if ((t === 'Bee' || t === 'Bat') && alarm && !pin) this.alerted = true
-        const angry = (t === 'Bee' || t === 'Bat') && !!target && (this.distance < 200 || this.alerted)
-        if (t === 'Bat' && target && this.expires !== Infinity && !this.phase) {
+      case 'Helicopter': {
+        const friendly = t === 'Bee' || t === 'Bat'
+        const summoning = t === 'Bat' && !!target && this.expires !== Infinity && !this.phase
+        const wasMode = this.mode
+        if (friendly && alarm && !pin) {
+          this.mode = 2
+          this.alerted = true
+        }
+        const close = !!target && this.distance < 200
+        if (friendly && target && close) {
+          if (t === 'Bat' && wasMode < 1 && !summoning) this.playSound('bat')
+          this.mode = 2
+          this.alerted = true
+        } else if (friendly && this.mode === 2 && !alarm) {
+          this.mode = 1
+          this.alerted = false
+        }
+        const angry = friendly && !!target && (close || this.mode === 2 || this.alerted)
+        if (summoning) {
           this.phase = 1
           this.flight = {
             x: target.x + (target.x === s.x ? 1 : 0),
@@ -496,12 +824,11 @@ export class Monster implements Shooter {
           }
           this.playSound('bat')
         }
-        if (t === 'Bat' && !angry && !this.flight && (s.y <= s.height || this.wall(s.x, s.y - s.height - 1)))
+        if (t === 'Bat' && !angry && !this.flight && this.canPerch()) {
           this.perched = true
-        if (angry && this.perched) {
-          this.perched = false
-          this.playSound('bat')
+          this.mode = -1
         }
+        if (angry && this.perched) this.perched = false
         if (angry && (!this.flight || this.flight.speed <= 2))
           this.startFlight(t === 'Bat' ? this.alarmSpeed : 5, pin ? undefined : target)
         else if (t === 'Bat' && !this.flight && !this.perched) this.startFlight(2)
@@ -511,14 +838,13 @@ export class Monster implements Shooter {
           (this.use || (t === 'Helicopter' && !this.hostile && !!target)) &&
           !this.attack
         )
-          this.startFlight(t === 'Helicopter' ? 3 : 2, t === 'Helicopter' ? target ?? undefined : undefined)
+          this.startFlight(
+            t === 'Helicopter' || t === 'Fly' ? 3 : 2,
+            t === 'Helicopter' ? target ?? undefined : undefined,
+          )
         this.fly()
         if (!this.flight && target) this.dir = sign(target.x - s.x)
-        canAttack = !!target && (t === 'Helicopter' || (t === '-bb-_Bee' && !this.flight))
-        if (t === '-bb-_Bee' && !this.attack) {
-          this.current = this.distance > s.width / 4 ? 1 : 0
-          this.aim = this.current === 1
-        }
+        canAttack = !!target && t === 'Helicopter'
         break
       }
       case 'Ghost':
@@ -609,6 +935,7 @@ export class Monster implements Shooter {
         if (this.knight()) return
         break
       case '-bb-_Triton':
+        if (!target) return
         if (this.triton()) return
         break
       case '-bb-_Gribarus':
@@ -636,10 +963,7 @@ export class Monster implements Shooter {
         }))
     }
     if (this.goal && this.attack) {
-      if (this.event === 'strikehit') {
-        this.fire()
-        if (t === '-bb-_Golem2' && this.current === 1) this.current = 0
-      }
+      if (this.event === 'strikehit') this.fire()
       if (this.event === 'strikeend') this.attack = ''
     } else if (
       this.goal &&
