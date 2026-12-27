@@ -37,6 +37,7 @@ import {
   SAVE_SLOTS,
   SaveData,
   clearCarry,
+  episodeUnlocked,
   itemId,
   readCarry,
   readSave,
@@ -556,8 +557,7 @@ class Game extends Phaser.Scene {
 
   private canStartEpisode(choice: number) {
     const world: World = this.cache.json.get('world')
-    const names = world.episodes.map((episode) => episode.name)
-    return choice === 0 || this.progress.isCompleted(names[choice - 1])
+    return episodeUnlocked(world.episodes, this.progress, choice)
   }
 
   private openDialog(mode: 'save' | 'load') {

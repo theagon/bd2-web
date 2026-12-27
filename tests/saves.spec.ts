@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { Combat } from '../web/combat'
 import type { Episode } from '../web/world'
-import { Progress, SAVE_PREFIX, itemId, readSave, slotLabel, writeSave } from '../web/saves'
+import {
+  Progress,
+  SAVE_PREFIX,
+  episodeUnlocked,
+  itemId,
+  readSave,
+  slotLabel,
+  writeSave,
+} from '../web/saves'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -103,10 +111,37 @@ test('saves tolerate bad storage, normalize slots and track completed episodes',
     storage.setItem('bd2.completed', 'not-json')
     const empty = new Progress()
     expect(empty.hasAny).toBe(false)
+    expect(episodeUnlocked([{ name: 'Forest2' }], empty, 0)).toBe(true)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete (globalThis as { localStorage?: Storage }).localStorage
   }
+})
+
+test('episode progression never soft-locks and always unlocks the next episode', () => {
+  const episodes = Array.from({ length: 26 }, (_, index) => ({ name: `Episode${index + 1}` }))
+  const completed = new Set<string>()
+  const progress = { isCompleted: (name: string) => completed.has(name.toLowerCase()) }
+
+  // A fresh save can start episode 1; every later episode stays locked until its predecessor is done.
+  expect(episodeUnlocked(episodes, progress, 0)).toBe(true)
+  for (let choice = 1; choice < episodes.length; choice++) {
+    expect(episodeUnlocked(episodes, progress, choice)).toBe(false)
+  }
+
+  // Completing each episode makes the next one available, through the final episode.
+  for (let choice = 0; choice < episodes.length; choice++) {
+    expect(episodeUnlocked(episodes, progress, choice)).toBe(true)
+    completed.add(episodes[choice].name.toLowerCase())
+    if (choice + 1 < episodes.length) {
+      expect(episodeUnlocked(episodes, progress, choice + 1)).toBe(true)
+    }
+  }
+  for (let choice = 0; choice < episodes.length; choice++) {
+    expect(episodeUnlocked(episodes, progress, choice)).toBe(true)
+  }
+  expect(episodeUnlocked(episodes, progress, -1)).toBe(false)
+  expect(episodeUnlocked(episodes, progress, episodes.length)).toBe(false)
 })
 
 async function saveSlot(page: Page, slot: number) {
