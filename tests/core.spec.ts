@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { Hero, Level } from '../web/movement'
+import { Hero, Level, solid } from '../web/movement'
 import { knightJump } from '../web/monsters'
 import { Inventory } from '../web/shop'
 import { touches } from '../web/weapons'
@@ -183,4 +183,58 @@ test('a failed purchase leaves stock and score intact, and weapons stay with the
   expect(inv.weapon.name).toBe('bt_axe')
   inv.dwarf = 1
   expect(inv.weapon.name).toBe('shot')
+})
+
+test('a solid top row in the room below stops a fall at the boundary', () => {
+  const upper = Array.from({ length: 35 }, () => '.'.repeat(50))
+  const lower = Array.from({ length: 35 }, () => '.'.repeat(50))
+  lower[0] = '#'.repeat(50)
+  const level: Level = {
+    rooms: { 0: { grid: upper }, 80: { grid: lower } },
+    start: 0,
+    player: [400, 400],
+    head: false,
+  }
+  const h = new Hero(level)
+  h.y = 400
+  for (let i = 0; i < 80; i++) h.tick(0, false)
+  expect([h.room, h.y]).toEqual([0, 543])
+  expect(solid(lower[0][25])).toBe(true)
+})
+
+test('a solid top row in the room below supports walking at the bottom edge and opens into a gap', () => {
+  const upper = Array.from({ length: 35 }, () => '.'.repeat(50))
+  const lower = Array.from({ length: 35 }, () => '.'.repeat(50))
+  lower[0] = '#'.repeat(25) + '.'.repeat(25)
+  lower[20] = '#'.repeat(50)
+  const level: Level = {
+    rooms: { 0: { grid: upper }, 80: { grid: lower } },
+    start: 0,
+    player: [200, 543],
+    head: false,
+  }
+  const h = new Hero(level)
+  h.y = 543
+  for (let i = 0; i < 160; i++) h.tick(1, false)
+  expect([h.room, h.y]).toEqual([80, 319])
+})
+
+test('jumping into a solid body in the room above stops at the top edge', () => {
+  const above = Array.from({ length: 35 }, () => '.'.repeat(50))
+  for (let row = 20; row <= 33; row++) above[row] = '#'.repeat(50)
+  const below = Array.from({ length: 35 }, () => '.'.repeat(50))
+  below[4] = '#'.repeat(50)
+  const level: Level = {
+    rooms: { 0: { grid: above }, 80: { grid: below } },
+    start: 80,
+    player: [400, 63],
+    head: true,
+  }
+  const h = new Hero(level)
+  for (let i = 0; i < 60; i++) {
+    h.tick(0, i === 0, 0)
+    expect(h.room).toBe(80)
+    expect(solid(level.rooms[h.room].grid[Math.floor(h.y / 16)]?.[Math.floor(h.x / 16)])).toBe(false)
+  }
+  expect(h.y).toBe(63)
 })
