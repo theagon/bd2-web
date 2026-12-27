@@ -1,9 +1,19 @@
 import { defineConfig } from 'vite'
 
+const page = (file: string) => new URL(file, import.meta.url).pathname
+
 export default defineConfig({
   base: './',
   // The Docker image holds verified assets outside the read-only source mount.
   publicDir: '../public',
+  build: {
+    rollupOptions: {
+      input: {
+        main: page('index.html'),
+        players: page('players.html'),
+      },
+    },
+  },
   server: {
     // Docker Desktop may not forward native file events from Windows.
     watch: { usePolling: true, interval: 250, ignored: ['**/web/public/**', '**/web/dist/**'] },
