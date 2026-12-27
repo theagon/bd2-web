@@ -9,6 +9,26 @@ import { ScorePopups } from './popups'
 
 type RoomState = { units: Monster[] }
 
+export function chooseTarget(unit: Monster, units: Monster[], player: Body | null) {
+  let target: Body | null = player && unit.hostile ? player : null
+  let targetVisible = target ? unit.sees(target) : false
+  const distance = (body: Body) =>
+    Math.trunc(Math.hypot(body.x - unit.body.x, body.y - unit.body.y))
+  for (const other of units) {
+    if (other === unit || other.hostile === unit.hostile || !other.targetable) continue
+    const visible = unit.sees(other.body)
+    if (
+      !target ||
+      (visible && !targetVisible) ||
+      (visible === targetVisible && distance(other.body) < distance(target))
+    ) {
+      target = other.body
+      targetVisible = visible
+    }
+  }
+  return target
+}
+
 export class Combat {
   units: Monster[] = []
   shots: Projectiles
@@ -391,21 +411,11 @@ export class Combat {
         u.data.hp = 0
         continue
       }
-      const nearest = this.units
-        .filter((v) => v.hostile !== u.hostile && v.targetable)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.body.x - u.body.x, a.body.y - u.body.y) -
-            Math.hypot(b.body.x - u.body.x, b.body.y - u.body.y),
-        )[0]
+      const target = chooseTarget(u, this.units, player)
       const key = team(u)
       const alarm =
         proximity.has(key) || (hurt.get(key)?.some((source) => source !== u) ?? false)
-      u.tick(
-        nearest?.body ?? (u.hostile ? player : null),
-        alarm,
-        pin,
-      )
+      u.tick(target, alarm, pin)
     }
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {

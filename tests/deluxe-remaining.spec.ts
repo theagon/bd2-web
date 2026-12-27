@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { Combat } from '../web/combat'
+import { Combat, chooseTarget } from '../web/combat'
 import { Effects } from '../web/effects'
 import {
   countCollectibleItems,
@@ -266,6 +266,26 @@ test('attack range starts at a quarter width and clearing counts untargetable ho
   const hostile = makeMonster('Frog', { hostile: true, hp: 60 }).unit
   combat.units = [friendly, hostile]
   expect(combat.cleared).toBe(false)
+})
+
+test('target selection keeps the player as a candidate and prefers visible targets', () => {
+  const player = { x: 220, y: 100, width: 64, height: 64 }
+  const hostile = makeMonster('Frog', { x: 180, y: 100, hostile: true }).unit
+  const friend = makeMonster('Frog', { x: 300, y: 100, hostile: false }).unit
+  expect(chooseTarget(hostile, [hostile, friend], player)).toBe(player)
+  expect(chooseTarget(friend, [friend, hostile], player)).toBe(hostile.body)
+  const ghost = makeMonster('Ghost', { x: 300, y: 100, hostile: true, hp: 100 }).unit
+  expect(chooseTarget(friend, [friend, ghost], player)).toBeNull()
+
+  const hiddenPlayer = { x: 250, y: 100, width: 64, height: 64 }
+  const visibleFriend = makeMonster('Frog', { x: 400, y: 150, hostile: false }).unit
+  const looking = makeMonster('Frog', {
+    x: 180,
+    y: 100,
+    hostile: true,
+    wall: (x, y) => x >= 200 && x < 216 && y >= 65 && y < 71,
+  }).unit
+  expect(chooseTarget(looking, [looking, visibleFriend], hiddenPlayer)).toBe(visibleFriend.body)
 })
 
 test('Ghost scans with its eye ray, turns after looking and ignores seeking when silenced', () => {
