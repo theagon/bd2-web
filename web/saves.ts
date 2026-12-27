@@ -1,3 +1,5 @@
+import { episodeTitle } from './titles'
+
 export const SAVE_SLOTS = 5
 export const SAVE_PREFIX = 'bd2.save.'
 export const PROGRESS_KEY = 'bd2.completed'
@@ -144,9 +146,10 @@ export function writeSave(slot: number, data: SaveData) {
   return write(`${SAVE_PREFIX}${slot}`, data)
 }
 
-export function slotLabel(slot: number, episodeNames: string[]) {
+export function slotLabel(slot: number, episodes: { name: string; title?: string }[]) {
   const save = readSave(slot)
-  return save ? (episodeNames[save.episode] ?? '') : ''
+  const episode = save ? episodes[save.episode] : undefined
+  return episode ? episodeTitle(episode) : ''
 }
 
 export function readCarry(): CarryData | null {

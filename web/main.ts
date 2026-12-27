@@ -51,6 +51,8 @@ const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
 const heroNumber: 1 | 2 = character === 'Dwarf2' ? 2 : 1
 const PENDING_LOAD = 'bd2.pending-load'
+// Hold navigation keys for ten 60 Hz frames before repeating, regardless of display refresh rate.
+const SCREEN_REPEAT_INTERVAL = 1000 / 6
 
 function validBeltSlots(world: World, belt: BeltSlotData[]) {
   const goods = new Set(world.goods.map((product) => product.name))
@@ -356,7 +358,7 @@ class Game extends Phaser.Scene {
     ['shop', 180],
   ]
   private repeatCode?: string
-  private repeatTicks = 0
+  private repeatElapsed = 0
 
   init() {
     this.controls = bindControls(touchHeld, highlightKeys, {
@@ -819,7 +821,6 @@ class Game extends Phaser.Scene {
     const mode = this.dialogMode
     if (!mode) return
     const world: World = this.cache.json.get('world')
-    const names = world.episodes.map((episode) => episode.name)
     this.dialog.removeAll(true)
     this.dialogArrow = undefined
     const key = 'save-dialog'
@@ -844,7 +845,7 @@ class Game extends Phaser.Scene {
     ctx.fillText(title, 70, 100)
     ctx.font = '20px "Zepplin"'
     for (let i = 0; i < SAVE_SLOTS; i++) {
-      const label = `${i + 1}. ${slotLabel(i + 1, names) || '.....'}`
+      const label = `${i + 1}. ${slotLabel(i + 1, world.episodes) || '.....'}`
       ctx.fillText(label, 70, 150 + i * 30)
     }
     if (error) {
@@ -910,7 +911,8 @@ class Game extends Phaser.Scene {
 
   private showScreen(screen: Screen) {
     this.repeatCode = undefined
-    this.repeatTicks = 0
+    this.repeatElapsed = 0
+    delete this.game.canvas.dataset.episodeStatus
     this.screen = screen
     this.screenTicks = 0
     if (screen === 'none') {
@@ -1152,18 +1154,20 @@ class Game extends Phaser.Scene {
       return
     }
     this.repeatCode = code
-    this.repeatTicks = 0
+    this.repeatElapsed = 0
   }
 
-  private tickScreenRepeat() {
+  private tickScreenRepeat(delta: number) {
     if (!this.repeatCode) return
     const code = this.repeatCode
     if (!this.controls.isPressed(code)) {
       this.repeatCode = undefined
+      this.repeatElapsed = 0
       return
     }
-    if (this.repeatTicks++ < 9) return
-    this.repeatTicks = 0
+    this.repeatElapsed += delta
+    if (this.repeatElapsed < SCREEN_REPEAT_INTERVAL) return
+    this.repeatElapsed = 0
     this.action(code)
   }
 
@@ -1907,10 +1911,9 @@ class Game extends Phaser.Scene {
       this.game.canvas.dataset.menuLoad = 'true'
       const title = strings.ExitMenu_Load ?? 'Load the game'
       const world: World = this.cache.json.get('world')
-      const names = world.episodes.map((episode) => episode.name)
       this.overlayText(ctx, title, 400, 230, 32, { align: 'center', shadow: 1 })
       for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
-        const label = `${slot}. ${slotLabel(slot, names) || '.....'}`
+        const label = `${slot}. ${slotLabel(slot, world.episodes) || '.....'}`
         this.overlayText(ctx, label, 250, 300 + (slot - 1) * 35, 20, { shadow: 1 })
       }
       this.overlayText(ctx, strings.Help_Esc ?? 'ESCAPE - exit.', 400, 580, 18, {
@@ -1954,6 +1957,7 @@ class Game extends Phaser.Scene {
     const world: World = this.cache.json.get('world')
     const strings = this.strings()
     if (this.episodeHeroStep) {
+      delete this.game.canvas.dataset.episodeStatus
       const title = strings.Character_Select ?? 'Select your hero'
       this.overlayText(ctx, title, 400, 560, 26, { align: 'center', shadow: 2 })
       const p1 = image(UI.portrait1)
@@ -1967,8 +1971,10 @@ class Game extends Phaser.Scene {
       shadow: 1,
     })
     world.episodes.forEach((episode, i) => {
+      const completed = this.progress.isCompleted(episode.name)
+      const locked = !this.canStartEpisode(i)
       this.overlayText(ctx, episodeTitle(episode), 450, 50 + i * 20, 18, {
-        color: this.progress.isCompleted(episode.name) ? '#ffff00' : '#00ff00',
+        color: locked ? '#808080' : completed ? '#ffff00' : '#00ff00',
         shadow: 1,
       })
     })
@@ -1977,10 +1983,27 @@ class Game extends Phaser.Scene {
       shadow: 1,
     })
     if (this.episodeSelection < world.episodes.length) {
-      const img = image(previewUrl(world.episodes[this.episodeSelection].name))
+      const selected = world.episodes[this.episodeSelection]
+      const locked = !this.canStartEpisode(this.episodeSelection)
+      const completed = this.progress.isCompleted(selected.name)
+      this.game.canvas.dataset.episodeStatus = locked ? 'locked' : completed ? 'completed' : 'open'
+      const status = locked
+        ? (strings.Episode_Prev ?? 'You have to complete\n previous episode').replaceAll('\\n', '\n')
+        : completed
+          ? strings.Episode_OK ?? 'Completed!'
+          : ''
+      if (status) {
+        this.overlayText(ctx, status, 120, 542, 20, {
+          color: locked ? '#ffffff' : '#ffff00',
+          shadow: 1,
+        })
+      }
+      const img = image(previewUrl(selected.name))
       if (img) ctx.drawImage(img, 100, 250, 240, 180)
       const frame = image(UI.episodeframe)
       if (frame) ctx.drawImage(frame, 84, 234, 272, 212)
+    } else {
+      delete this.game.canvas.dataset.episodeStatus
     }
     this.drawGameFrame(
       ctx,
@@ -2936,7 +2959,7 @@ class Game extends Phaser.Scene {
       if (this.down('fire')) this.closeMessageOverlay()
       return
     }
-    this.tickScreenRepeat()
+    this.tickScreenRepeat(delta)
     if (this.dialogMode) {
       this.tickDialogArrow()
       return
