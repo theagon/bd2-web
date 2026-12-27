@@ -124,15 +124,15 @@ export class Inventory {
   buy(index: number) {
     const p = this.stock[index]
     if (!p || this.score < p.price) return false
+    const slots = this.belt.slots
+    const name = p.weapon || p.name
+    const existing = slots.find((s) => s?.name === name)
+    const free = slots.findIndex((s) => !s)
+    if ((p.weapon || p.time) && !existing && free < 0) return false
     this.hp = this.maxHp
     if (p.weapon || p.time) {
-      const slots = this.belt.slots
-      const name = p.weapon || p.name
-      const existing = slots.find((s) => s?.name === name)
       if (existing) existing.remaining = p.weapon ? existing.remaining + p.quantity : p.time * 60
-      else {
-        const free = slots.findIndex((s) => !s)
-        if (free < 0) return false
+      else
         slots[free] = {
           name,
           item: !p.weapon,
@@ -140,7 +140,6 @@ export class Inventory {
           ready: 0,
           level: 1,
         }
-      }
     } else if (p.name === 'ItemLife') this.lives++
     else this.owned.add(p.name)
     this.stock[index] = undefined

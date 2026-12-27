@@ -164,6 +164,21 @@ test('faith blocks materialize and five hits remove a breakable block', async ()
   expect(hitBlock(room, impact)).toBeUndefined()
 })
 
+test('a failed purchase with a full belt does not heal or spend score', () => {
+  const inv = new Inventory(1, [])
+  inv.hp = 20
+  inv.score = 100
+  const item = { name: 'Shot', title: 'Shot', price: 10, hero: 1, weapon: 'shot', quantity: 3, time: 0 }
+  inv.stock = [item]
+  for (let slot = 1; slot < 6; slot++) {
+    inv.belt.slots[slot] = { name: 'ItemBowl', item: true, remaining: 60, ready: 0, level: 1 }
+  }
+  expect(inv.buy(0)).toBe(false)
+  expect(inv.hp).toBe(20)
+  expect(inv.score).toBe(100)
+  expect(inv.stock[0]).toBe(item)
+})
+
 test('a failed purchase leaves stock and score intact, and weapons stay with their owner', () => {
   const inv = new Inventory(1, [])
   const item = { name: 'Test', title: 'Test', price: 10, hero: 1, weapon: 'shot', quantity: 3, time: 0 }
