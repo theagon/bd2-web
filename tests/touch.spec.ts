@@ -134,7 +134,7 @@ test('two fingers, independent release, room transition, cancel and menu', async
   await expect(page.locator('#attack')).toHaveText('Attack')
   await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
 
-  // Pause returns to the game, then Exit to main menu reloads the menu.
+  // Pause returns to the game, then Exit opens top scores and returns to the menu.
   await page.locator('#pause').tap()
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.locator('#attack').tap()
@@ -142,6 +142,9 @@ test('two fingers, independent release, room transition, cancel and menu', async
   await page.locator('#pause').tap()
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   for (let i = 0; i < 4; i++) await page.locator('#dpad [data-code="ArrowDown"]').tap()
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.waitForTimeout(150)
   await page.locator('#attack').tap()
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')

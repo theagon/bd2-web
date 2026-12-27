@@ -38,6 +38,21 @@ test('main menu uses the root playlist and keeps it across submenus', async ({ p
   await expect(page.locator('body')).toHaveAttribute('data-plays', '1')
 })
 
+test('pause Exit switches to the menu playlist on the score screen', async ({ page }) => {
+  await recordTracks(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.keyboard.press('Shift')
+  await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/)
+  await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await expect(page.locator('body')).toHaveAttribute('data-track', /mines2\.ogg/)
+})
+
 test('episode URLs keep the selected episode playlist', async ({ page }) => {
   await recordTracks(page)
   await page.goto(url + '?episode=1&hero=1')
