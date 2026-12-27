@@ -211,3 +211,12 @@ export class Progress {
     write(PROGRESS_KEY, [...this.completed])
   }
 }
+
+export function episodeUnlocked(
+  episodes: readonly { name: string }[],
+  progress: Pick<Progress, 'isCompleted'>,
+  choice: number,
+) {
+  if (choice < 0 || choice >= episodes.length) return false
+  return choice === 0 || progress.isCompleted(episodes[choice - 1].name)
+}
