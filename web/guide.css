@@ -246,6 +246,17 @@ body::-webkit-scrollbar {
   text-decoration: none;
 }
 .credit:hover, .credit:focus-visible { color: #ffe8b7; text-decoration: underline }
+.page-link {
+  display: block;
+  width: fit-content;
+  margin: 10px auto 0;
+  pointer-events: auto;
+  color: #e7bc70;
+  font: 14px/1.2 Georgia, serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page-link:hover, .page-link:focus-visible { color: #ffe8b7 }
 .revision {
   display: block;
   width: fit-content;
