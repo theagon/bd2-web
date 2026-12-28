@@ -77,7 +77,7 @@ export function paint(
   surface: Phaser.Textures.CanvasTexture,
   room: Room,
   opened?: string,
-  options: { detail?: 0 | 1 | 2; parentMode?: boolean } = {},
+  options: { parentMode?: boolean } = {},
 ) {
   const ctx = surface.context
   const image = (id: string) => scene.textures.get(id).getSourceImage() as HTMLImageElement
@@ -95,36 +95,6 @@ export function paint(
     ctx.translate(x + (flip ? tile.width : 0), y)
     if (flip) ctx.scale(-1, 1)
     ctx.drawImage(tile, 0, 0)
-    ctx.restore()
-  }
-  if (room.mode) {
-    const detail = options.detail ?? 2
-    const scale = detail === 0 ? 4 : detail === 1 ? 2 : 1
-    const width = Math.max(1, Math.floor(800 / scale))
-    const height = Math.max(1, Math.floor(544 / scale))
-    const light = document.createElement('canvas')
-    light.width = width
-    light.height = height
-    const map = light.getContext('2d')!
-    const ambient = room.ambient.map((value) =>
-      Math.min(255, value + (options.parentMode ? 50 : 0)),
-    )
-    map.fillStyle = 'rgb(' + ambient.join(',') + ')'
-    map.fillRect(0, 0, width, height)
-    map.globalCompositeOperation = 'lighter'
-    map.scale(1 / scale, 1 / scale)
-    for (const [x, y, r, color] of room.lights) {
-      if (r <= 0) continue
-      const g = map.createRadialGradient(x, y, 0, x, y, r)
-      g.addColorStop(0, 'rgb(' + color.join(',') + ')')
-      g.addColorStop(1, 'rgba(' + color.join(',') + ',0)')
-      map.fillStyle = g
-      map.fillRect(x - r, y - r, r * 2, r * 2)
-    }
-    ctx.save()
-    ctx.globalCompositeOperation = room.mode === 1 ? 'multiply' : 'lighter'
-    ctx.imageSmoothingEnabled = detail === 2
-    ctx.drawImage(light, 0, 0, width, height, 0, 0, 800, 544)
     ctx.restore()
   }
   surface.refresh()

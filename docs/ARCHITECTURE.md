@@ -19,6 +19,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Menus, help/credits text, UI images, loading art and previews | [ui.ts](../web/ui.ts), [draw.ts](../web/draw.ts), [ui/](../web/ui/) |
 | Movement and collisions | [movement.ts](../web/movement.ts), [blocks.ts](../web/blocks.ts) |
 | Map types, room drawing and lifts | [world.ts](../web/world.ts) |
+| Room light grid and dynamic lights | [lightgrid.ts](../web/lightgrid.ts), [lighting.ts](../web/lighting.ts) |
 | Item motion, dig hints and completion item rules | [items.ts](../web/items.ts) |
 | Enemy behaviour and special bosses | [monsters.ts](../web/monsters.ts) |
 | Damage, projectiles and effects | [combat.ts](../web/combat.ts), [weapons.ts](../web/weapons.ts), [effects.ts](../web/effects.ts) |
@@ -66,6 +67,10 @@ In touch mode the root and game shell are pinned to the visual viewport with `to
 ## Background rooms
 
 The current room and its four orthogonal neighbours advance each tick. Creatures persist across room changes; away from the current room they regenerate 1 HP per tick, and dead non-boss creatures respawn after 180 seconds only while off-screen. Temporary summons expire and are removed everywhere. Only the current screen targets the player or fires shots, summons and explosions. Item motion runs on all five rooms: out-of-bounds items disappear, dig hints follow the last remaining breakable block and award their score when no breakable blocks remain, and targeted or popped items use the original trajectories. Each item uses its room slot to phase the original `FLY` triangle-wave bobbing; the exporter emits `FLY`/`SHINE` metadata and v1 packs fall back to the known `Items.ini` values. Explosion particles stay hidden on frame zero and run the original 24 gameplay-tick animation. Pickups always add a score popup at the item and, when the hero owns Ring2, a second popup for the 20% greed bonus; the score still increases by both amounts. A broken breakable block adds its 50-point score popup at the block origin. Shine items emit a star sparkle at a random point inside their frame whenever `(frameCounter + slot) % SHINE === 0`; generated packs export the original `Stars.bmp` as `stars.png`, while the v1 pack falls back to an in-code six-frame star canvas.
+
+## Room lighting
+
+[lightgrid.ts](../web/lightgrid.ts) computes the original 32/16/8 px light grids for detail 0/1/2 from the room ambient and static lights. Static lights fade linearly by radius, are occluded by solid cells along a 4 px stepped ray, and the complete static grid is blurred by a 3x3 average; edges keep their values. Rooms with `mode` 0 skip lighting, while `mode` 1 multiplies the grid over the room surface. Parent mode raises each ambient channel by 50 before clamping. [lighting.ts](../web/lighting.ts) renders the grid as a scaled canvas and adds dynamic lights before clamping: the player emits a radius-100 light 40 px above their feet (white, or blue `0x0000c8` when the quirk cell at column 49, row 34 is water), moving projectiles emit their weapon `light` each tick after moving, a projectile with `flash` emits a `2 × radius` light for 25 ticks when removed, and active room messages emit a bobbing radius-80 yellow light. Dynamic lights decay by `trunc(radius / duration)` each tick, expire after their duration, ignore black colors and cap at 63. Light type corona/fire scenery and the extra white radius-64 fire light are not rendered yet because the current pack exports neither `type`/`color2` light metadata nor the original corona sheet.
 
 ## Equipment carryover
 

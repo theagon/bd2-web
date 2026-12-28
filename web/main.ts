@@ -23,6 +23,7 @@ import {
   updateRoomItems,
 } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
+import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
@@ -278,6 +279,7 @@ class Game extends Phaser.Scene {
   private hudHeart!: Phaser.GameObjects.Image
   private displayedHp = 0
   private surface!: Phaser.Textures.CanvasTexture
+  private lighting!: Lighting
   private lifts: Lift[] = []
   private atTitle = !params.has('episode')
   private dialog!: Phaser.GameObjects.Container
@@ -482,6 +484,7 @@ class Game extends Phaser.Scene {
     this.controls.clear()
     this.surface = this.textures.createCanvas('room', 800, 544)!
     this.add.image(0, 0, 'room').setOrigin(0).setDepth(-6)
+    this.lighting = new Lighting(this, this.settings.data.detail)
     this.lifts = e.routes.map((r) =>
       new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0).setDepth(-4)),
     )
@@ -489,7 +492,7 @@ class Game extends Phaser.Scene {
     this.units = this.add.container().setDepth(-2)
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
     this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
-    this.combat = new Combat(this, this.hero, this.inv, world, e)
+    this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
@@ -914,9 +917,13 @@ class Game extends Phaser.Scene {
 
   private paintRoom(room: import('./world').Room, opened?: string) {
     paint(this, this.surface, room, opened, {
-      detail: this.settings.data.detail,
       parentMode: this.settings.data.parentMode,
     })
+    this.lighting?.configure(
+      room,
+      this.settings.data.detail,
+      this.settings.data.parentMode,
+    )
   }
 
   private showScreen(screen: Screen) {
@@ -2867,9 +2874,26 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private lightRoom(room: import('./world').Room) {
+    const h = this.hero
+    this.lighting.addDynamicLight(h.x, h.y - 40, 100, playerLightColor(room), 1)
+    for (const message of room.messages) {
+      if (!messageActive(message)) continue
+      this.lighting.addDynamicLight(
+        message.x,
+        message.y - 0x23 + triangleWave(this.frameCounter),
+        0x50,
+        0xffff00,
+        1,
+      )
+    }
+    this.lighting.render()
+  }
+
   private tick() {
     this.frameCounter++
     this.gameNow += 16
+    this.lighting.tick()
     const h = this.hero
     this.ambientTime += 16
     const before = h.room
@@ -2933,6 +2957,7 @@ class Game extends Phaser.Scene {
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
+    this.lightRoom(room)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
       this.openMessageOverlay(message)

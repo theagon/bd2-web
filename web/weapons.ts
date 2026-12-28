@@ -1,4 +1,6 @@
 import type Phaser from 'phaser'
+import type { DynamicLights } from './lighting'
+import { rgbColor } from './lightgrid'
 import type { World, Weapon } from './world'
 
 export type Body = { x: number; y: number; width: number; height: number }
@@ -95,6 +97,7 @@ export class Projectiles {
   effects?: ProjectileEffects
   blockHit?: (body: Body) => boolean
   revealHidden?: (x: number, y: number, radius: number) => void
+  lights?: DynamicLights
   shots: Bullet[] = []
   targets: Aim[] = []
   group!: Phaser.GameObjects.Container
@@ -380,7 +383,16 @@ export class Projectiles {
 
   private finish(b: Bullet) {
     b.sprite?.destroy()
-    if (b.hit === 'explode') {
+    if (b.hit === 'flash') {
+      const { light } = b.rule
+      this.lights?.addDynamicLight(
+        Math.trunc(b.x),
+        Math.trunc(b.y),
+        light.radius * 2,
+        rgbColor(light.color),
+        25,
+      )
+    } else if (b.hit === 'explode') {
       this.effects?.burst(b.x, b.y)
       this.add('bt_explode', b.owner, b.x, b.y, 0, b.slot)
       this.scene.sound.play('weapon.explosion')
@@ -418,7 +430,7 @@ export class Projectiles {
         )
           b.gone = true
         if (!pass && b.age++ >= Math.max(1, b.ttl)) b.gone = true
-        if (!pass && !b.gone)
+        if (!pass && !b.gone) {
           this.effects?.trail(
             b.x,
             b.y,
@@ -428,6 +440,16 @@ export class Projectiles {
             b.rule.effect.name,
             b.rule.effect.params[0],
           )
+          const { light } = b.rule
+          if (light.radius !== 0)
+            this.lights?.addDynamicLight(
+              Math.trunc(b.x),
+              Math.trunc(b.y),
+              light.radius,
+              rgbColor(light.color),
+              light.delay,
+            )
+        }
         if (b.sprite && !b.gone) {
           const seq = this.world.clips[b.name].timeline
           const keys = Object.keys(seq)

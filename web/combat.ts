@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { Hero, solid } from './movement'
 import type { Enemy, World, Episode } from './world'
+import type { DynamicLights } from './lighting'
 import type { Inventory } from './shop'
 import { Monster, type MonsterBody } from './monsters'
 import { Effects } from './effects'
@@ -66,6 +67,7 @@ export class Combat {
     private inv: Inventory,
     private world: World,
     private episode: Episode,
+    lights?: DynamicLights,
   ) {
     this.popups = new ScorePopups(scene)
     this.shots = new Projectiles(
@@ -81,6 +83,7 @@ export class Combat {
       },
       (p, limit) => this.drainGold(p, limit),
     )
+    this.shots.lights = lights
     this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0).setDepth(-3)
     this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0).setDepth(-3)
   }
