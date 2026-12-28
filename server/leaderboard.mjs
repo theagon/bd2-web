@@ -1,6 +1,11 @@
 export const BOARD_SIZE = 100
 export const RECENT_LIMIT = 50
-export const MAX_SCORE = 1000000
+export const EPISODE_MAX_SCORES = [
+  153000, 366000, 122000, 346000, 94000, 469000, 298000, 339000, 325000, 236000, 110000,
+  419000, 174000, 272000, 261000, 158000, 234000, 278000, 191000, 272000, 267000, 212000,
+  509000, 532000, 609000, 690000,
+]
+export const MAX_SCORE = Math.max(...EPISODE_MAX_SCORES)
 export const MAX_NAME_LENGTH = 31
 export const SEED_SOURCE = '2008'
 export const LIVE_SOURCE = 'live'
@@ -20,8 +25,17 @@ export function isPlausibleName(name) {
   return /[\p{L}\p{N}]/u.test(name)
 }
 
-export function isPlausibleScore(score) {
-  return Number.isInteger(score) && score >= 1 && score <= MAX_SCORE
+export function maxScoreForEpisode(episode) {
+  return Number.isInteger(episode) && episode >= 0 && episode < EPISODE_MAX_SCORES.length
+    ? EPISODE_MAX_SCORES[episode]
+    : null
+}
+
+export function isPlausibleScore(score, episode) {
+  if (!Number.isInteger(score) || score < 1) return false
+  if (episode === undefined) return score <= MAX_SCORE
+  const limit = maxScoreForEpisode(episode)
+  return limit !== null && score <= limit
 }
 
 export function parseSubmission(body) {

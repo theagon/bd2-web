@@ -1,4 +1,5 @@
 export const SCORES_ENDPOINT = './api/scores'
+export const SCORES_START_ENDPOINT = './api/scores/start'
 
 export interface GlobalBoardEntry {
   rank: number
@@ -77,7 +78,26 @@ export async function fetchGlobalScores(signal?: AbortSignal): Promise<GlobalSco
   return data
 }
 
-export async function submitGlobalScore(entry: { name: string; score: number }): Promise<boolean> {
+export async function startGlobalScoreRun(episode: number): Promise<string | null> {
+  try {
+    const response = await fetch(SCORES_START_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ episode }),
+    })
+    if (!response.ok) return null
+    const data: unknown = await response.json()
+    return isObject(data) && typeof data.token === 'string' ? data.token : null
+  } catch {
+    return null
+  }
+}
+
+export async function submitGlobalScore(entry: {
+  name: string
+  score: number
+  token: string
+}): Promise<boolean> {
   try {
     const response = await fetch(SCORES_ENDPOINT, {
       method: 'POST',

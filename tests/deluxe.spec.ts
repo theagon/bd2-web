@@ -752,17 +752,28 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
 }) => {
   test.setTimeout(30000)
   const errors: string[] = []
-  const submitted: { name: string; score: number }[] = []
+  const submitted: { name: string; score: number; token: string }[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/api/scores/start', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ token: 'test-token' }),
+    }),
+  )
   await page.route('**/api/scores', async (route) => {
-    const entry = route.request().postDataJSON() as { name: string; score: number }
+    const entry = route.request().postDataJSON() as {
+      name: string
+      score: number
+      token: string
+    }
     submitted.push(entry)
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
       body: JSON.stringify({
         ok: true,
-        entry: { ...entry, date: new Date().toISOString(), rank: 38 },
+        entry: { name: entry.name, score: entry.score, date: new Date().toISOString(), rank: 38 },
       }),
     })
   })
@@ -812,7 +823,9 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
     20000, 18000, 16000, 14000, 12000, 10000, 8000, 6000, 5000, 4000,
   ])
   expect(scores[8]).toEqual({ name: 'Dax', score: 5000 })
-  await expect.poll(() => submitted).toEqual([{ name: 'Dax', score: 5000 }])
+  await expect.poll(() => submitted).toEqual([
+    { name: 'Dax', score: 5000, token: 'test-token' },
+  ])
   await page.waitForTimeout(150)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')

@@ -29,7 +29,7 @@ import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave
 import { episodeTitle } from './titles'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
 import { HighScores, MAX_SCORE_NAME } from './scores'
-import { submitGlobalScore } from './globalScores'
+import { startGlobalScoreRun, submitGlobalScore } from './globalScores'
 import { GamepadInput, PadAction } from './gamepad'
 import { EpisodeMap, WorldCell } from './maps'
 import { UI, UI_FONTS, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
@@ -331,6 +331,7 @@ class Game extends Phaser.Scene {
   private scoreState: 'showing' | 'entering' = 'showing'
   private scoreHighlight = -1
   private scoreTyped = ''
+  private scoreRunToken: Promise<string | null> = Promise.resolve(null)
   private completionStats: CompletionStats | null = null
   private exitSelection = 0
   private rockets: Rocket[] = []
@@ -445,6 +446,7 @@ class Game extends Phaser.Scene {
 
   private startGame(world: World, carry: CarryData | null) {
     this.world = world
+    this.scoreRunToken = startGlobalScoreRun(index)
     this.frameCounter = 0
     this.gameNow = 0
     this.cheated = false
@@ -1129,7 +1131,12 @@ class Game extends Phaser.Scene {
       const entry = this.scores.entries[this.scoreHighlight]
       entry.name = (this.scoreTyped || 'Player').slice(0, MAX_SCORE_NAME)
       this.scores.save()
-      void submitGlobalScore({ name: entry.name, score: entry.score })
+      const submission = { name: entry.name, score: entry.score }
+      void this.scoreRunToken
+        .then((token) => token ?? startGlobalScoreRun(index))
+        .then((token) => {
+          if (token) return submitGlobalScore({ ...submission, token })
+        })
     }
     this.scoreState = 'showing'
     this.redrawOverlay()

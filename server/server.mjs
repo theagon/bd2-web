@@ -1,8 +1,16 @@
 import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { formatBoard, isPlausibleName, isPlausibleScore, parseSubmission } from './leaderboard.mjs'
+import {
+  formatBoard,
+  isPlausibleName,
+  isPlausibleScore,
+  maxScoreForEpisode,
+  parseSubmission,
+} from './leaderboard.mjs'
+import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from './runTokens.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const seedPath = process.env.SCORES_SEED || join(here, 'seed-2008.json')
@@ -10,9 +18,12 @@ const dataDir = process.env.SCORES_DATA_DIR || join(here, '..', '.data')
 const dataFile = process.env.SCORES_FILE || join(dataDir, 'scores.json')
 const host = process.env.HOST || '0.0.0.0'
 const port = Number(process.env.PORT || 8081)
+const tokenSecret = process.env.SCORES_TOKEN_SECRET || randomBytes(32).toString('hex')
 const maxBodyBytes = 4096
 const rateLimitMax = Number(process.env.SCORES_RATE_LIMIT || 20)
+const nameRateLimitMax = Number(process.env.SCORES_NAME_RATE_LIMIT || 5)
 const rateLimitWindowMs = 10 * 60 * 1000
+const duplicateWindowMs = rateLimitWindowMs
 
 const seed = JSON.parse(await readFile(seedPath, 'utf8'))
 if (
@@ -40,17 +51,24 @@ async function loadLive() {
   const list = Array.isArray(parsed) ? parsed : parsed?.submissions
   if (!Array.isArray(list)) throw new Error(`Invalid score data file: ${dataFile}`)
   return list.map((entry) => {
+    const episode = entry?.episode
     if (
       !entry ||
       typeof entry.name !== 'string' ||
       !isPlausibleName(entry.name) ||
       !isPlausibleScore(entry.score) ||
+      (episode !== undefined && !isPlausibleScore(entry.score, episode)) ||
       typeof entry.date !== 'string' ||
       Number.isNaN(Date.parse(entry.date))
     ) {
       throw new Error(`Invalid score entry in ${dataFile}`)
     }
-    return { name: entry.name, score: entry.score, date: entry.date }
+    return {
+      name: entry.name,
+      score: entry.score,
+      date: entry.date,
+      ...(episode !== undefined ? { episode } : {}),
+    }
   })
 }
 
@@ -83,22 +101,50 @@ function addSubmission(entry) {
 }
 
 const rateHits = new Map()
+const nameHits = new Map()
+const usedRuns = new Map()
 
-function rateLimit(ip) {
+function rateLimit(hits, key, max) {
   const now = Date.now()
-  const active = (rateHits.get(ip) || []).filter((time) => now - time < rateLimitWindowMs)
-  if (active.length >= rateLimitMax) {
-    rateHits.set(ip, active)
+  const active = (hits.get(key) || []).filter((time) => now - time < rateLimitWindowMs)
+  if (active.length >= max) {
+    hits.set(key, active)
     return Math.max(1, Math.ceil((rateLimitWindowMs - (now - active[0])) / 1000))
   }
   active.push(now)
-  rateHits.set(ip, active)
-  if (rateHits.size > 1000) {
-    for (const [key, times] of rateHits) {
-      if (!times.some((time) => now - time < rateLimitWindowMs)) rateHits.delete(key)
+  hits.set(key, active)
+  if (hits.size > 1000) {
+    for (const [stored, times] of hits) {
+      if (!times.some((time) => now - time < rateLimitWindowMs)) hits.delete(stored)
     }
   }
   return 0
+}
+
+function isRunUsed(run, now = Date.now()) {
+  const expiry = usedRuns.get(run.nonce)
+  return expiry !== undefined && expiry > now
+}
+
+function claimRun(run, now = Date.now()) {
+  if (isRunUsed(run, now)) return false
+  usedRuns.set(run.nonce, run.issued + RUN_TOKEN_TTL_MS)
+  if (usedRuns.size > 5000) {
+    for (const [nonce, expiry] of usedRuns) {
+      if (expiry <= now) usedRuns.delete(nonce)
+    }
+  }
+  return true
+}
+
+function isDuplicate(name, score, now = Date.now()) {
+  const key = name.toLowerCase()
+  for (let index = live.length - 1; index >= 0; index--) {
+    const entry = live[index]
+    if (now - Date.parse(entry.date) > duplicateWindowMs) break
+    if (entry.score === score && entry.name.toLowerCase() === key) return true
+  }
+  return false
 }
 
 function send(res, status, payload, headers = {}) {
@@ -153,6 +199,26 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
       return send(res, 200, { ok: true })
     }
+    if (url.pathname === '/api/scores/start') {
+      if (req.method !== 'POST') {
+        return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'POST' })
+      }
+      let body
+      try {
+        body = await readJson(req)
+      } catch (error) {
+        return send(
+          res,
+          error.status || 400,
+          { error: error.message },
+          error.status === 413 ? { Connection: 'close' } : {},
+        )
+      }
+      const episode = body && typeof body === 'object' && !Array.isArray(body) ? body.episode : undefined
+      const maxScore = maxScoreForEpisode(episode)
+      if (maxScore === null) return send(res, 400, { error: 'Episode is required.' })
+      return send(res, 200, { token: createRunToken(episode, tokenSecret), maxScore })
+    }
     if (url.pathname === '/api/scores') {
       if (req.method === 'GET') return send(res, 200, formatBoard(seed, live))
       if (req.method === 'POST') {
@@ -169,7 +235,13 @@ const server = createServer(async (req, res) => {
         }
         const parsed = parseSubmission(body)
         if (parsed.error) return send(res, 400, { error: parsed.error })
-        const retryAfter = rateLimit(clientIp(req))
+        const run = verifyRunToken(body.token, tokenSecret)
+        if (!run) return send(res, 400, { error: 'Run token is missing, invalid or expired.' })
+        const maxScore = maxScoreForEpisode(run.episode)
+        if (maxScore === null || parsed.score > maxScore) {
+          return send(res, 400, { error: 'Score is not plausible for this episode.' })
+        }
+        const retryAfter = rateLimit(rateHits, clientIp(req), rateLimitMax)
         if (retryAfter) {
           return send(
             res,
@@ -178,10 +250,27 @@ const server = createServer(async (req, res) => {
             { 'Retry-After': String(retryAfter) },
           )
         }
+        const nameRetryAfter = rateLimit(nameHits, parsed.name.toLowerCase(), nameRateLimitMax)
+        if (nameRetryAfter) {
+          return send(
+            res,
+            429,
+            { error: 'Too many score submissions for this name. Please try again later.' },
+            { 'Retry-After': String(nameRetryAfter) },
+          )
+        }
+        if (isRunUsed(run)) {
+          return send(res, 409, { error: 'Run token has already been used.' })
+        }
+        if (isDuplicate(parsed.name, parsed.score)) {
+          return send(res, 409, { error: 'Duplicate score submission.' })
+        }
+        claimRun(run)
         const entry = {
           name: parsed.name,
           score: parsed.score,
           date: new Date().toISOString(),
+          episode: run.episode,
         }
         try {
           await addSubmission(entry)
