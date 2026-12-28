@@ -210,6 +210,19 @@ function withRandom(value: number, run: () => void) {
   }
 }
 
+test('MRV ballistic increments age before its first movement to skip the random kick', () => {
+  const { shots } = makeProjectiles(world)
+  const owner = { body: { x: 100, y: 200, width: 32, height: 32 }, hostile: false, dir: 1, type: 'Dwarf1' }
+  withRandom(0.99, () => {
+    expect(shots.fire(owner as never, { ready: 0 }, 'bt_mrv_b_main')).toBe(true)
+    const shot = shots.shots[0] as never as { angle: number; age: number; turn: number }
+    const initial = shot.angle
+    shots.tick()
+    expect(shot.age).toBeGreaterThanOrEqual(2)
+    expect(shot.angle).toBe((initial + shot.turn * 2) % 360)
+  })
+})
+
 test('Ring5 fires the equipped weapon automatically without an orbit shot', () => {
   const { combat, inv } = makeCombat(world)
   inv.belt.slots[0] = { name: 'bt_fireball', item: false, remaining: 10, ready: 0 }

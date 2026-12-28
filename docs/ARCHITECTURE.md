@@ -77,6 +77,8 @@ The exporter assigns one hidden gem to each non-secret `GEM_INSIDE` block (mine 
 
 Projectiles with `SHOW_HIDDEN_ITEMS` (`bt_crescent` and `bt_explode`) reveal hidden gems whose distance from the projectile is within the projectile bitmap's largest side. A revealed gem survives only when its column has an empty cell above a solid floor below it; otherwise it is lost. Surviving gems pop out with the original upward/falling motion, play their item sound, disappear after 30 seconds of gameplay tick time, and are collected through normal item collision. Teleport and shop-portal cooldowns also advance on gameplay ticks, so pausing in overlays or the shop does not consume them. Collected hidden gems increment the save's secret-gem counter instead of the ordinary collected-item counter.
 
+MRV ballistic projectiles increment their age before the first movement, suppressing the random launch kick the reference reserves for age zero.
+
 ## Ambient and gameplay sounds
 
 [ambient.ts](../web/ambient.ts) implements the original ambient sound system. The exporter parses each room's 78-byte sound records and 32-bit link list into `sounds` and `links`, and each episode's `Levels/<Name>/global_sounds.ini` into `globalSounds`. It exports every `Sound/*.ini` group, including the ambient groups and the gameplay sounds `Level.WaterSplash`, `Creatures.Ghost` and `Creatures.Skel_Down`, to `<group>.<name>.ogg` sample entries. Local room sounds are filtered to defined samples, capped at eight and cached per screen; global sounds are scheduled for the episode and muted while the player is on a linked screen, but keep rescheduling. Playback applies the original timing, volume clamp and pan `trunc(x * 100 / 800)`.

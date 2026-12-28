@@ -286,6 +286,7 @@ export class Projectiles {
       case 'mrv_ballistic': {
         if (b.move === 'ball' && floor && !side && b.angle < 180)
           b.angle = b.angle < 90 ? 360 - (b.angle * 2) / 3 : 180 + ((180 - b.angle) * 2) / 3
+        if (b.move === 'mrv_ballistic') b.age++
         const left = b.angle >= 90 && b.angle < 270
         if (!b.age) b.angle = wrap(b.angle + (left ? 1 : -1) * (5 + random(5)))
         if (left) b.angle = Math.max(95, b.angle - b.turn)
@@ -293,7 +294,6 @@ export class Projectiles {
           b.angle = wrap(b.angle + b.turn)
           if (b.angle > 85 && b.angle < 180) b.angle = 85
         }
-        if (b.move === 'mrv_ballistic') b.age++
         break
       }
       case 'around': {
