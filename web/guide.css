@@ -299,3 +299,11 @@ body::-webkit-scrollbar {
   .keys:first-child dl + h2 { margin-top: 20px }
   .keys .support { margin-top: 14px; padding-block: 6px }
 }
+@media (min-width: 1240px) and (min-height: 624px) and (max-height: 720px) {
+  .keys:last-of-type { transform: translateY(-50%) }
+  .keys:last-of-type dl { row-gap: 8px }
+  .keys:last-of-type h2 { margin-bottom: 10px }
+  .keys:last-of-type dl + h2 { margin-top: 20px }
+  .keys .credit { margin-top: 10px }
+  .keys:last-of-type .page-link { margin-top: 6px }
+}

@@ -8,6 +8,13 @@ export default defineConfig({
   publicDir: '../public',
   build: {
     rollupOptions: {
+      output: {
+        // Vite rewrites the preview image, but keeps the download anchor literal.
+        assetFileNames: (asset) =>
+          asset.names.includes('bd2-wallpaper.jpg')
+            ? 'media/[name][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
       input: {
         main: page('index.html'),
         highScores: page('high-scores.html'),
