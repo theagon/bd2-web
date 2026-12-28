@@ -752,15 +752,17 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
 }) => {
   test.setTimeout(30000)
   const errors: string[] = []
+  const started: { episode: number; startScore: number }[] = []
   const submitted: { name: string; score: number; token: string }[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.route('**/api/scores/start', (route) =>
-    route.fulfill({
+  await page.route('**/api/scores/start', async (route) => {
+    started.push(route.request().postDataJSON() as { episode: number; startScore: number })
+    await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ token: 'test-token' }),
-    }),
-  )
+    })
+  })
   await page.route('**/api/scores', async (route) => {
     const entry = route.request().postDataJSON() as {
       name: string
@@ -804,6 +806,7 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
   await page.keyboard.press('l')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover', { timeout: 12000 })
+  expect(started.at(-1)).toEqual({ episode: 0, startScore: 5000 })
   await page.waitForTimeout(180)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover')

@@ -2,11 +2,12 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 export const RUN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000
 
-export function createRunToken(episode, secret, now = Date.now()) {
+export function createRunToken(episode, secret, now = Date.now(), startScore = 0) {
   const payload = Buffer.from(
     JSON.stringify({
       episode,
       issued: now,
+      startScore,
       nonce: randomBytes(12).toString('base64url'),
     }),
   ).toString('base64url')
@@ -37,6 +38,8 @@ export function verifyRunToken(token, secret, now = Date.now()) {
     data.episode < 0 ||
     typeof data.issued !== 'number' ||
     !Number.isFinite(data.issued) ||
+    !Number.isInteger(data.startScore) ||
+    data.startScore < 0 ||
     typeof data.nonce !== 'string'
   ) {
     return null

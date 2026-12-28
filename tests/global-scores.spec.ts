@@ -5,7 +5,13 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAX_SCORE, formatBoard, isPlausibleScore, parseSubmission } from '../server/leaderboard.mjs'
+import {
+  MAX_SCORE,
+  formatBoard,
+  isPlausibleScore,
+  isPlausibleScoreRate,
+  parseSubmission,
+} from '../server/leaderboard.mjs'
 import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from '../server/runTokens.mjs'
 
 const seed = JSON.parse(readFileSync(new URL('../server/seed-2008.json', import.meta.url), 'utf8'))
@@ -64,11 +70,11 @@ function tempDir() {
   return mkdtempSync(join(tmpdir(), 'bd2-scores-'))
 }
 
-async function startRun(base: string, episode = 25) {
+async function startRun(base: string, episode = 25, startScore = 0) {
   const response = await fetch(`${base}/api/scores/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ episode }),
+    body: JSON.stringify({ episode, startScore }),
   })
   expect(response.status).toBe(200)
   return ((await response.json()) as { token: string }).token
@@ -176,13 +182,21 @@ test('parseSubmission trims names and rejects invalid submissions', () => {
   expect(isPlausibleScore(153001, 0)).toBe(false)
   expect(isPlausibleScore(500000, 25)).toBe(true)
   expect(isPlausibleScore(500000, 0)).toBe(false)
+  expect(isPlausibleScoreRate(1000, 0, 0)).toBe(true)
+  expect(isPlausibleScoreRate(2000, 0, 0)).toBe(false)
+  expect(isPlausibleScoreRate(241000, 0, 60000)).toBe(true)
+  expect(isPlausibleScoreRate(241001, 0, 60000)).toBe(false)
+  expect(isPlausibleScoreRate(500, 5000, 60000)).toBe(true)
 })
 
 test('run tokens verify, reject tampering and expire', () => {
   const secret = 'test-secret'
   const now = Date.parse('2026-12-28T10:00:00.000Z')
-  const token = createRunToken(25, secret, now)
-  expect(verifyRunToken(token, secret, now + 1000)).toMatchObject({ episode: 25 })
+  const token = createRunToken(25, secret, now, 5000)
+  expect(verifyRunToken(token, secret, now + 1000)).toMatchObject({
+    episode: 25,
+    startScore: 5000,
+  })
   expect(verifyRunToken(`${token}x`, secret, now)).toBeNull()
   expect(verifyRunToken(token, 'other-secret', now)).toBeNull()
   expect(verifyRunToken(token, secret, now + RUN_TOKEN_TTL_MS + 1)).toBeNull()
@@ -212,6 +226,12 @@ test('scores API serves the merged board, stores submissions and survives a rest
       body: '{}',
     })
     expect(startEmpty.status).toBe(400)
+    const startBadScore = await fetch(`${server.base}/api/scores/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ episode: 25, startScore: 690001 }),
+    })
+    expect(startBadScore.status).toBe(400)
 
     const badScore = await postScore(server.base, { name: 'Ada', score: 0 })
     expect(badScore.status).toBe(400)
@@ -230,6 +250,13 @@ test('scores API serves the merged board, stores submissions and survives a rest
       token: earlyToken,
     })
     expect(tooHighForEpisode.status).toBe(400)
+    const fastToken = await startRun(server.base, 25)
+    const tooFast = await postScore(server.base, {
+      name: 'Ada',
+      score: 10000,
+      token: fastToken,
+    })
+    expect(tooFast.status).toBe(400)
     const badJson = await fetch(`${server.base}/api/scores`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -246,7 +273,7 @@ test('scores API serves the merged board, stores submissions and survives a rest
     expect(wrongMethod.status).toBe(405)
     expect(wrongMethod.headers.get('allow')).toBe('GET, POST')
 
-    const graceToken = await startRun(server.base)
+    const graceToken = await startRun(server.base, 25, 500000)
     const high = await postScore(server.base, {
       name: '  Grace  ',
       score: 500000,
@@ -266,7 +293,7 @@ test('scores API serves the merged board, stores submissions and survives a rest
       token: graceToken,
     })
     expect(replayed.status).toBe(409)
-    const freshTokenSameEntry = await startRun(server.base)
+    const freshTokenSameEntry = await startRun(server.base, 25, 500000)
     const duplicate = await postScore(server.base, {
       name: 'grace',
       score: 500000,
@@ -277,7 +304,7 @@ test('scores API serves the merged board, stores submissions and survives a rest
     const low = await postScore(server.base, {
       name: 'Low score',
       score: 5000,
-      token: await startRun(server.base),
+      token: await startRun(server.base, 25, 5000),
     })
     expect(low.status).toBe(201)
     expect((await low.json()).entry).toMatchObject({ rank: null })
@@ -371,6 +398,30 @@ test('scores API rate-limits repeated submissions per client name', async () => 
     expect((await post(100)).status).toBe(201)
     expect((await post(101)).status).toBe(201)
     const limited = await post(102)
+    expect(limited.status).toBe(429)
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
+  } finally {
+    await server.stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('scores API rate-limits run token requests per client address', async () => {
+  const dir = tempDir()
+  const server = await startScores({
+    SCORES_DATA_DIR: dir,
+    SCORES_START_RATE_LIMIT: '2',
+  })
+  try {
+    const start = () =>
+      fetch(`${server.base}/api/scores/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ episode: 25 }),
+      })
+    expect((await start()).status).toBe(200)
+    expect((await start()).status).toBe(200)
+    const limited = await start()
     expect(limited.status).toBe(429)
     expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0)
   } finally {

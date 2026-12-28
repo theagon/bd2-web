@@ -331,6 +331,7 @@ class Game extends Phaser.Scene {
   private scoreState: 'showing' | 'entering' = 'showing'
   private scoreHighlight = -1
   private scoreTyped = ''
+  private scoreRunStart = 0
   private scoreRunToken: Promise<string | null> = Promise.resolve(null)
   private completionStats: CompletionStats | null = null
   private exitSelection = 0
@@ -446,7 +447,6 @@ class Game extends Phaser.Scene {
 
   private startGame(world: World, carry: CarryData | null) {
     this.world = world
-    this.scoreRunToken = startGlobalScoreRun(index)
     this.frameCounter = 0
     this.gameNow = 0
     this.cheated = false
@@ -474,6 +474,7 @@ class Game extends Phaser.Scene {
     const slot = takePendingLoad()
     const pendingSave = slot === null ? null : readSave(slot)
     const save = pendingSave?.episode === index && pendingSave.hero === heroNumber ? pendingSave : null
+    this.beginScoreRun(save?.score ?? 0)
     if (carry && !save) {
       const applied = takeCarry(index, heroNumber)
       if (applied) this.applyCarry(applied)
@@ -770,6 +771,7 @@ class Game extends Phaser.Scene {
     })
 
     const inv = this.inv
+    if (save.score !== this.scoreRunStart) this.beginScoreRun(save.score)
     inv.dwarf = save.hero
     inv.score = save.score
     inv.lives = save.lives
@@ -1126,6 +1128,11 @@ class Game extends Phaser.Scene {
     this.showScreen('exit')
   }
 
+  private beginScoreRun(startScore: number) {
+    this.scoreRunStart = startScore
+    this.scoreRunToken = startGlobalScoreRun(index, startScore)
+  }
+
   private finalizeScoreName() {
     if (this.scoreHighlight >= 0 && this.scoreHighlight < this.scores.entries.length) {
       const entry = this.scores.entries[this.scoreHighlight]
@@ -1133,7 +1140,7 @@ class Game extends Phaser.Scene {
       this.scores.save()
       const submission = { name: entry.name, score: entry.score }
       void this.scoreRunToken
-        .then((token) => token ?? startGlobalScoreRun(index))
+        .then((token) => token ?? startGlobalScoreRun(index, this.scoreRunStart))
         .then((token) => {
           if (token) return submitGlobalScore({ ...submission, token })
         })

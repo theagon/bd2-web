@@ -7,6 +7,7 @@ import {
   formatBoard,
   isPlausibleName,
   isPlausibleScore,
+  isPlausibleScoreRate,
   maxScoreForEpisode,
   parseSubmission,
 } from './leaderboard.mjs'
@@ -22,6 +23,7 @@ const tokenSecret = process.env.SCORES_TOKEN_SECRET || randomBytes(32).toString(
 const maxBodyBytes = 4096
 const rateLimitMax = Number(process.env.SCORES_RATE_LIMIT || 20)
 const nameRateLimitMax = Number(process.env.SCORES_NAME_RATE_LIMIT || 5)
+const startRateLimitMax = Number(process.env.SCORES_START_RATE_LIMIT || 60)
 const rateLimitWindowMs = 10 * 60 * 1000
 const duplicateWindowMs = rateLimitWindowMs
 
@@ -102,6 +104,7 @@ function addSubmission(entry) {
 
 const rateHits = new Map()
 const nameHits = new Map()
+const startHits = new Map()
 const usedRuns = new Map()
 
 function rateLimit(hits, key, max) {
@@ -214,10 +217,26 @@ const server = createServer(async (req, res) => {
           error.status === 413 ? { Connection: 'close' } : {},
         )
       }
-      const episode = body && typeof body === 'object' && !Array.isArray(body) ? body.episode : undefined
-      const maxScore = maxScoreForEpisode(episode)
+      const startRetry = rateLimit(startHits, clientIp(req), startRateLimitMax)
+      if (startRetry) {
+        return send(
+          res,
+          429,
+          { error: 'Too many score run requests. Please try again later.' },
+          { 'Retry-After': String(startRetry) },
+        )
+      }
+      const data = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
+      const maxScore = maxScoreForEpisode(data.episode)
       if (maxScore === null) return send(res, 400, { error: 'Episode is required.' })
-      return send(res, 200, { token: createRunToken(episode, tokenSecret), maxScore })
+      const startScore = data.startScore === undefined ? 0 : data.startScore
+      if (!Number.isInteger(startScore) || startScore < 0 || startScore > maxScore) {
+        return send(res, 400, { error: 'Invalid starting score.' })
+      }
+      return send(res, 200, {
+        token: createRunToken(data.episode, tokenSecret, Date.now(), startScore),
+        maxScore,
+      })
     }
     if (url.pathname === '/api/scores') {
       if (req.method === 'GET') return send(res, 200, formatBoard(seed, live))
@@ -238,8 +257,11 @@ const server = createServer(async (req, res) => {
         const run = verifyRunToken(body.token, tokenSecret)
         if (!run) return send(res, 400, { error: 'Run token is missing, invalid or expired.' })
         const maxScore = maxScoreForEpisode(run.episode)
-        if (maxScore === null || parsed.score > maxScore) {
+        if (maxScore === null || run.startScore > maxScore || parsed.score > maxScore) {
           return send(res, 400, { error: 'Score is not plausible for this episode.' })
+        }
+        if (!isPlausibleScoreRate(parsed.score, run.startScore, Date.now() - run.issued)) {
+          return send(res, 400, { error: 'Score increased too quickly for this run.' })
         }
         const retryAfter = rateLimit(rateHits, clientIp(req), rateLimitMax)
         if (retryAfter) {

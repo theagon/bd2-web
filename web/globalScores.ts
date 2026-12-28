@@ -78,12 +78,15 @@ export async function fetchGlobalScores(signal?: AbortSignal): Promise<GlobalSco
   return data
 }
 
-export async function startGlobalScoreRun(episode: number): Promise<string | null> {
+export async function startGlobalScoreRun(
+  episode: number,
+  startScore = 0,
+): Promise<string | null> {
   try {
     const response = await fetch(SCORES_START_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ episode }),
+      body: JSON.stringify({ episode, startScore }),
     })
     if (!response.ok) return null
     const data: unknown = await response.json()

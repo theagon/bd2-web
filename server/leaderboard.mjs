@@ -6,6 +6,8 @@ export const EPISODE_MAX_SCORES = [
   509000, 532000, 609000, 690000,
 ]
 export const MAX_SCORE = Math.max(...EPISODE_MAX_SCORES)
+export const MAX_SCORE_RATE_PER_MINUTE = 240000
+export const SCORE_RATE_GRACE = 1000
 export const MAX_NAME_LENGTH = 31
 export const SEED_SOURCE = '2008'
 export const LIVE_SOURCE = 'live'
@@ -36,6 +38,12 @@ export function isPlausibleScore(score, episode) {
   if (episode === undefined) return score <= MAX_SCORE
   const limit = maxScoreForEpisode(episode)
   return limit !== null && score <= limit
+}
+
+export function isPlausibleScoreRate(score, startScore, elapsedMs) {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return false
+  const gained = Math.max(0, score - startScore)
+  return gained <= SCORE_RATE_GRACE + Math.floor((elapsedMs / 60000) * MAX_SCORE_RATE_PER_MINUTE)
 }
 
 export function parseSubmission(body) {
