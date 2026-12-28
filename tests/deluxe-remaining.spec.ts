@@ -661,6 +661,119 @@ test('item sparkle sprites advance through the six star frames and expire', () =
   expect(sparkle.destroyed).toBe(true)
 })
 
+test('item sparkle fallback reuses an existing sparkle texture and never draws a missing texture', () => {
+  const frames = Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [String(i), {}]))
+  let created = 0
+  const images: { key: string }[] = []
+  const scene = {
+    textures: {
+      exists: (key: string) => key === 'sparkle',
+      get: (key: string) => (key === 'sparkle' ? { frames } : undefined),
+      createCanvas: () => {
+        created++
+        return null
+      },
+    },
+    add: {
+      image(_x: number, _y: number, key: string) {
+        const image = {
+          key,
+          setOrigin() {
+            return image
+          },
+          setVisible() {
+            return image
+          },
+          setFrame() {
+            return image
+          },
+          destroy() {},
+        }
+        images.push(image)
+        return image
+      },
+    },
+  }
+  const effects = new Effects(scene as never, { add() {} } as never)
+  expect(effects).toMatchObject({ starKey: 'sparkle', sparkles: [] })
+  effects.sparkle(150, 210)
+  expect(images).toHaveLength(1)
+  expect(images[0].key).toBe('sparkle')
+  expect(created).toBe(0)
+})
+
+test('item sparkle fallback replaces a single-frame stars image', () => {
+  const frames = Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [String(i), {}]))
+  let createdKey = ''
+  const textures: Record<string, { frames: Record<string, unknown> }> = {
+    stars: { frames: { __BASE: {} } },
+  }
+  const images: { key: string }[] = []
+  const scene = {
+    textures: {
+      exists: (key: string) => key in textures,
+      get: (key: string) => textures[key],
+      createCanvas: (key: string) => {
+        createdKey = key
+        textures[key] = {
+          frames,
+          context: { fillStyle: '', fillRect() {} },
+          add() {},
+          refresh() {},
+        }
+        return textures[key]
+      },
+    },
+    add: {
+      image(_x: number, _y: number, key: string) {
+        const image = {
+          key,
+          setOrigin() {
+            return image
+          },
+          setVisible() {
+            return image
+          },
+          setFrame() {
+            return image
+          },
+          destroy() {},
+        }
+        images.push(image)
+        return image
+      },
+    },
+  }
+  const effects = new Effects(scene as never, { add() {} } as never)
+  expect(createdKey).toBe('sparkle')
+  expect(effects).toMatchObject({ starKey: 'sparkle' })
+  effects.sparkle(150, 210)
+  expect(images).toHaveLength(1)
+  expect(images[0].key).toBe('sparkle')
+})
+
+test('item sparkles skip rendering when no star texture is available', () => {
+  const images: unknown[] = []
+  const scene = {
+    textures: {
+      exists: () => false,
+      get: () => undefined,
+      createCanvas: () => null,
+    },
+    add: {
+      image() {
+        images.push({})
+        return {}
+      },
+    },
+  }
+  const effects = new Effects(scene as never, { add() {} } as never)
+  expect(effects).toMatchObject({ starKey: '' })
+  effects.sparkle(150, 210)
+  expect(images).toHaveLength(0)
+  expect(() => effects.tick()).not.toThrow()
+})
+
 test('pickups and broken blocks show score popups and shine items emit sparkles', async ({ page }) => {
   await page.addInitScript(() => {
     let phaser
