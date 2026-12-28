@@ -2,6 +2,7 @@ import { bindControls } from './controls'
 import { touchEnabled, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
+import { Cheat, CheatInput } from './cheats'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
 import Phaser from 'phaser'
@@ -309,6 +310,8 @@ class Game extends Phaser.Scene {
   private stats!: GameStats
   private settings = new Settings()
   private scores = new HighScores()
+  private cheatInput = new CheatInput()
+  private cheated = false
   private gamepad = new GamepadInput()
   private episodeMap!: EpisodeMap
   private screen: Screen = 'none'
@@ -389,7 +392,7 @@ class Game extends Phaser.Scene {
           ].includes(event.code)
         )
           event.preventDefault()
-        if (fresh) this.action(event.code, event.key)
+        if (fresh) this.keyDown(event)
         else if (
           event.repeat &&
           !document.hidden &&
@@ -443,6 +446,9 @@ class Game extends Phaser.Scene {
     this.world = world
     this.frameCounter = 0
     this.gameNow = 0
+    this.cheated = false
+    this.cheatInput.clear()
+    delete this.game.canvas.dataset.cheated
     const e = this.episode
     for (const room of Object.values(e.rooms)) {
       room.items.forEach((item, index) => {
@@ -695,6 +701,7 @@ class Game extends Phaser.Scene {
       visited,
       keysLeft,
       taken,
+      ...(this.cheated ? { cheated: true } : {}),
     }
   }
 
@@ -798,6 +805,10 @@ class Game extends Phaser.Scene {
     this.over = false
     this.completionStats = null
     this.victory = 0
+    this.cheated = !!save.cheated
+    this.cheatInput.clear()
+    if (this.cheated) this.game.canvas.dataset.cheated = 'true'
+    else delete this.game.canvas.dataset.cheated
     this.portalTime = 0
     this.gameNow = 0
     this.combat.immune = 0
@@ -1099,7 +1110,7 @@ class Game extends Phaser.Scene {
     this.scoreTyped = ''
     this.scoreHighlight = -1
     this.scoreState = 'showing'
-    if (this.scores.qualifies(score)) {
+    if (!this.cheated && this.scores.qualifies(score)) {
       this.scoreHighlight = this.scores.insert(score)
       this.scoreState = 'entering'
     }
@@ -1125,6 +1136,41 @@ class Game extends Phaser.Scene {
 
   private leaveScores() {
     this.openMainMenu()
+  }
+
+  private completeEpisode() {
+    if (this.completed) return
+    this.completed = true
+    this.over = true
+    this.progress.complete(this.episode.name)
+    this.stats.complete()
+    if (index + 1 < 26) {
+      writeCarry({
+        from: index,
+        to: index + 1,
+        hero: this.inv.dwarf === 2 ? 2 : 1,
+        belt: this.beltData(),
+        owned: [...this.inv.owned],
+      })
+    } else {
+      clearCarry()
+    }
+    this.completionStats = {
+      episodePath: this.episode.name,
+      episodeTitle: episodeTitle(this.episode),
+      seconds: this.stats.clock.seconds,
+      itemsCollected: this.inv.itemsCollected,
+      itemsTotal: this.itemsTotal,
+      secretsCollected: this.inv.secretGemsCollected,
+      secretsTotal: this.secretsTotal,
+      score: this.inv.score,
+      moneyBet: this.inv.moneyBet,
+      moneyWon: this.inv.moneyWon,
+    }
+    this.music.interrupt('shop')
+    this.assets.require(this.assets.plan.results(), 'Loading results', () =>
+      this.showScreen('completed'),
+    )
   }
 
   private finishCompleted() {
@@ -1192,6 +1238,75 @@ class Game extends Phaser.Scene {
     if (this.repeatElapsed < SCREEN_REPEAT_INTERVAL) return
     this.repeatElapsed = 0
     this.action(code)
+  }
+
+  private keyDown(event: KeyboardEvent) {
+    const cheat = this.cheatKey(event)
+    if (cheat || (this.cheatInput.pending && (event.code === 'KeyS' || event.code === 'KeyL'))) return
+    this.action(event.code, event.key)
+  }
+
+  private cheatKey(event: KeyboardEvent): Cheat | null {
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      this.screen !== 'none' ||
+      this.over ||
+      this.assets.waiting ||
+      this.dialogMode ||
+      this.shop?.active ||
+      this.machine?.active ||
+      this.openMessage !== null
+    ) {
+      this.cheatInput.clear()
+      return null
+    }
+    const cheat = this.cheatInput.feed(event.key)
+    if (cheat) this.applyCheat(cheat)
+    return cheat
+  }
+
+  private applyCheat(cheat: Cheat) {
+    this.cheated = true
+    this.game.canvas.dataset.cheated = 'true'
+    if (cheat === 'keys') {
+      this.grantAllKeys()
+      return
+    }
+    if (cheat === 'money') {
+      this.inv.score += 10000
+      this.showHud()
+      return
+    }
+    if (cheat === 'map') {
+      this.inv.owned.add('ItemMap')
+      this.showHud()
+      return
+    }
+    if (cheat === 'compass') {
+      this.inv.owned.add('ItemCompass')
+      this.showHud()
+      return
+    }
+    this.completeEpisode()
+  }
+
+  private grantAllKeys() {
+    for (const room of Object.values(this.episode.rooms)) {
+      for (const item of room.items) {
+        if (item.name === 'KeyMain') this.picked.add(item)
+      }
+    }
+    for (const [item, sprite] of [...this.pickups]) {
+      if (item.name !== 'KeyMain') continue
+      this.pickups.delete(item)
+      this.itemSprites.delete(item)
+      sprite.destroy()
+    }
+    this.found = this.episode.keys
+    this.paintRoom(this.episode.rooms[this.hero.room], this.episode.opened)
+    this.showHud()
   }
 
   private action(code: string, key?: string) {
@@ -2643,7 +2758,7 @@ class Game extends Phaser.Scene {
     this.game.canvas.dataset.room = String(id)
     document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
     document.getElementById('room-id')!.textContent = String(id)
-    document.getElementById('room-xy')!.textContent = `X ${id % 80} · Y ${Math.floor(id / 80)}`
+    document.getElementById('room-xy')!.textContent = `X ${id % 80} В· Y ${Math.floor(id / 80)}`
     document.getElementById('location')!.hidden = false
     this.assets.warm(id)
   }
@@ -2965,37 +3080,7 @@ class Game extends Phaser.Scene {
     }
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
-      this.completed = true
-      this.over = true
-      this.progress.complete(this.episode.name)
-      this.stats.complete()
-      if (index + 1 < 26) {
-        writeCarry({
-          from: index,
-          to: index + 1,
-          hero: this.inv.dwarf === 2 ? 2 : 1,
-          belt: this.beltData(),
-          owned: [...this.inv.owned],
-        })
-      } else {
-        clearCarry()
-      }
-      this.completionStats = {
-        episodePath: this.episode.name,
-        episodeTitle: episodeTitle(this.episode),
-        seconds: this.stats.clock.seconds,
-        itemsCollected: this.inv.itemsCollected,
-        itemsTotal: this.itemsTotal,
-        secretsCollected: this.inv.secretGemsCollected,
-        secretsTotal: this.secretsTotal,
-        score: this.inv.score,
-        moneyBet: this.inv.moneyBet,
-        moneyWon: this.inv.moneyWon,
-      }
-      this.music.interrupt('shop')
-      this.assets.require(this.assets.plan.results(), 'Loading results', () =>
-        this.showScreen('completed'),
-      )
+      this.completeEpisode()
       return
     }
     if (this.inv.hp <= 0) {

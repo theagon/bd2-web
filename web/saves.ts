@@ -37,6 +37,7 @@ export interface SaveData {
   visited: string[]
   keysLeft: string[]
   taken: string[]
+  cheated?: boolean
 }
 
 export interface CarryData {
@@ -139,6 +140,7 @@ export function readSave(slot: number): SaveData | null {
     visited: strings(save.visited),
     keysLeft: strings(save.keysLeft),
     taken: strings(save.taken),
+    ...(save.cheated ? { cheated: true } : {}),
   }
 }
 

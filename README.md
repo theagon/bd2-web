@@ -76,6 +76,18 @@ On a phone, turn the screen sideways. Slide a thumb across the directional pad a
   Visit the official tavern to raise a free toast or support the game.
 </p>
 
+## Cheat codes
+
+Type these codes while playing. Any run that uses a cheat is left out of the top scores.
+
+| Code | Effect |
+| --- | --- |
+| `giveallkeys` | Gives all keys for the current episode |
+| `givemoney` | Adds 10,000 points |
+| `givemap` | Gives the Map |
+| `givecompas` | Gives the Compass |
+| `theend` | Completes the current episode |
+
 ## Work on the game
 
 Use the same asset pack for development. Run the Vite service and open [localhost:5182](http://127.0.0.1:5182/).

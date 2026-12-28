@@ -5,6 +5,7 @@ import { Inventory } from '../web/shop'
 import { touches } from '../web/weapons'
 import { episodeTitle } from '../web/titles'
 import { keyOutBlack } from '../web/colorkey'
+import { CheatInput } from '../web/cheats'
 
 // Fixed-tick checks against Creature.cpp, ct_hero.cpp and ct_spider.cpp (1.40).
 function arena(head = false) {
@@ -15,6 +16,34 @@ function arena(head = false) {
   const h = new Hero({ player: [168, 399], start: 0, rooms: { 0: { grid } }, head })
   return { h, put }
 }
+
+test('cheat input matches archived codes and resets on unrelated typing', () => {
+  const cases = [
+    ['giveallkeys', 'keys'],
+    ['givemoney', 'money'],
+    ['givemap', 'map'],
+    ['givecompas', 'compass'],
+    ['theend', 'end'],
+    ['GIVEALLKEYS', 'keys'],
+  ] as const
+  for (const [code, expected] of cases) {
+    const input = new CheatInput()
+    let result = null
+    for (const char of code) result = input.feed(char)
+    expect(result).toBe(expected)
+    expect(input.pending).toBe(false)
+  }
+  const input = new CheatInput()
+  expect(input.feed('x')).toBeNull()
+  expect(input.feed('g')).toBeNull()
+  expect(input.pending).toBe(true)
+  expect(input.feed('v')).toBeNull()
+  expect(input.feed('!')).toBeNull()
+  expect(input.pending).toBe(false)
+  for (const char of 'theen') expect(input.feed(char)).toBeNull()
+  expect(input.pending).toBe(true)
+  expect(input.feed('d')).toBe('end')
+})
 
 test('episode labels use Deluxe localized titles and keep internal names', () => {
   expect(episodeTitle({ name: 'Forest2', title: undefined })).toBe('Moon walk')
