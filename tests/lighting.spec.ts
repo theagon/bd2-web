@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
+import { planLightEffects, staticRoomLights } from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -11,6 +12,11 @@ test.beforeAll(async ({ request }) => {
 
 const WHITE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+const CORONA_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAlklEQVR4nO3QQRHAMADDsHX8Oacw9KiFwOezbd/Dfh2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIDWAB2gNUAHaA3QAVoDdIB2AVU6BHwbzyZNAAAAAElFTkSuQmCC',
   'base64',
 )
 
@@ -124,6 +130,54 @@ test('light lines block on solid cells and player light selects the water-cell q
   expect(rgbColor([255, 100, 0])).toBe(0xff6400)
 })
 
+test('light metadata drives static coronas, fires and extra white fire lights', () => {
+  const lights: Room['lights'] = [
+    [100, 110, 200, [10, 20, 30], 1, [255, 0, 0]],
+    [200, 210, 300, [0, 255, 0], 3, [0, 0, 255]],
+    [300, 310, 400, [50, 60, 70], 5, [1, 2, 3]],
+    [400, 410, 500, [0, 0, 0], 2, [0, 0, 0]],
+    [500, 510, 600, [0, 0, 0], 4, [0, 0, 0]],
+    [600, 610, 700, [0, 0, 0], 6, [0, 0, 0]],
+    [700, 710, 800, [0, 0, 0]],
+  ]
+  const plan = planLightEffects(lights)
+  expect(plan.coronas.map((corona) => [corona.type, corona.color])).toEqual([
+    [1, [255, 0, 0]],
+    [3, [0, 0, 255]],
+    [5, [50, 60, 70]],
+  ])
+  expect(
+    plan.fires.map((fire) => [fire.x, fire.y, fire.halfWidth, fire.halfHeight]),
+  ).toEqual([
+    [400, 410, 32, 32],
+    [500, 510, 16, 32],
+    [600, 610, 4, 16],
+  ])
+  expect(plan.extraLights).toEqual([
+    [400, 410, 64, [255, 255, 255]],
+    [500, 510, 64, [255, 255, 255]],
+    [600, 610, 64, [255, 255, 255]],
+  ])
+  const statics = staticRoomLights(lights, plan.extraLights)
+  expect(statics).toHaveLength(10)
+  expect(statics.slice(7)).toEqual(plan.extraLights)
+
+  const full = Array.from(
+    { length: 31 },
+    (_, i) => [i * 10, i * 10, 100, [0, 0, 0], 2, [0, 0, 0]] as Room['lights'][number],
+  )
+  expect(planLightEffects(full).extraLights).toEqual([])
+  const almostFull = full.slice(0, 30)
+  expect(planLightEffects(almostFull).extraLights).toEqual([
+    [0, 0, 64, [255, 255, 255]],
+  ])
+  expect(planLightEffects(lights.slice(0, 1).map(([x, y, r, c]) => [x, y, r, c]))).toEqual({
+    coronas: [],
+    fires: [],
+    extraLights: [],
+  })
+})
+
 test('projectiles emit weapon lights while moving and a double-radius flash on removal', () => {
   const moving = makeLights()
   const shots = makeShots()
@@ -166,7 +220,7 @@ test('projectiles emit weapon lights while moving and a double-radius flash on r
 
 async function openLitRoom(
   browser: import('@playwright/test').Browser,
-  options: { message?: boolean; water?: boolean } = {},
+  options: { message?: boolean; water?: boolean; lights?: Room['lights'] } = {},
 ) {
   const context = await browser.newContext({ viewport: { width: 800, height: 600 } })
   const page = await context.newPage()
@@ -195,6 +249,15 @@ async function openLitRoom(
   await page.route('**/game/tile29.png*', (route) =>
     route.fulfill({ contentType: 'image/png', body: WHITE_PNG }),
   )
+  await page.route('**/game/corona.png*', (route) =>
+    route.fulfill({ contentType: 'image/png', body: CORONA_PNG }),
+  )
+  await page.route('**/game/world.json*', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.assets['corona.png'] ??= ['fixture', CORONA_PNG.length]
+    await route.fulfill({ response, json })
+  })
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()
     const episode: Episode = await response.json()
@@ -204,7 +267,7 @@ async function openLitRoom(
     room.enemies = []
     room.items = []
     room.hazards = {}
-    room.lights = []
+    room.lights = options.lights ?? []
     room.ambient = [0, 0, 0]
     room.background = 'tile29'
     room.clear = 0
@@ -283,5 +346,69 @@ test('browser uses the blue player light when only the bottom-right room cell is
   expect(near[1]).toBe(0)
   expect(near[2]).toBeGreaterThan(30)
   expect(near[3]).toBe(255)
+  await context.close()
+})
+
+test('browser renders static coronas, fire effects and white fire lights', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    lights: [
+      [400, 272, 0, [0, 255, 0], 1, [255, 0, 0]],
+      [300, 272, 0, [0, 0, 255], 5, [0, 0, 0]],
+      [500, 300, 50, [0, 0, 0], 2, [255, 255, 0]],
+    ],
+  })
+  const state = () =>
+    page.evaluate(() => {
+      const scene = (
+        window as unknown as {
+          __bd2game: {
+            scene: {
+              scenes: {
+                lighting: {
+                  effectCounts: { coronas: number; fires: number; extraLights: number }
+                  effectImage: { blendMode: number; depth: number }
+                  fireCanvas: HTMLCanvasElement
+                  gridView: { colorAt(column: number, row: number): number[] }
+                }
+                textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+              }[]
+            }
+          }
+        }
+      ).__bd2game.scene.scenes[0]
+      const effectCanvas = scene.textures.get('light-effects').getSourceImage()
+      const data = effectCanvas.getContext('2d')!.getImageData(0, 0, 800, 544).data
+      const read = (x: number, y: number) =>
+        Array.from(data.slice((y * 800 + x) * 4, (y * 800 + x) * 4 + 4))
+      const firePixels = scene.lighting.fireCanvas
+        .getContext('2d')!
+        .getImageData(0, 0, 64, 64).data
+      let fireMax = 0
+      for (let i = 0; i < firePixels.length; i += 4) {
+        fireMax = Math.max(fireMax, firePixels[i], firePixels[i + 1], firePixels[i + 2])
+      }
+      return {
+        counts: scene.lighting.effectCounts,
+        blend: scene.lighting.effectImage.blendMode,
+        depth: scene.lighting.effectImage.depth,
+        red: read(400, 272),
+        blue: read(300, 272),
+        fireMax,
+        fireLight: scene.lighting.gridView.colorAt(62, 37),
+      }
+    })
+  await expect.poll(state).toMatchObject({
+    counts: { coronas: 2, fires: 1, extraLights: 1 },
+    blend: 1,
+    depth: -5.75,
+    fireMax: expect.any(Number),
+  })
+  const value = await state()
+  expect(value.fireMax).toBeGreaterThan(0)
+  expect(value.red.slice(0, 3)).toEqual([255, 0, 0])
+  expect(value.blue.slice(0, 3)).toEqual([0, 0, 255])
+  expect(value.fireLight[0]).toBeGreaterThan(100)
   await context.close()
 })
