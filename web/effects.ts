@@ -3,6 +3,10 @@ import type { ProjectileEffects } from './weapons'
 
 type Particle = { sprite: Phaser.GameObjects.Image; dx: number; dy: number; age: number; row: number }
 type Sparkle = { sprite: Phaser.GameObjects.Image; age: number }
+const STAR_FRAMES = 6
+const FALLBACK_STAR = 'sparkle'
+type SparkleTexture = { frames?: Record<string, unknown> }
+
 export class Effects implements ProjectileEffects {
   private pool: Particle[] = []
   private sparkles: Sparkle[] = []
@@ -11,24 +15,43 @@ export class Effects implements ProjectileEffects {
     private scene: Phaser.Scene,
     private group: Phaser.GameObjects.Container,
   ) {
-    const textures = scene.textures
-    if (textures?.exists && !textures.exists('stars') && textures.createCanvas) {
-      const canvas = textures.createCanvas('sparkle', 72, 12)
+    this.starKey = this.resolveStarKey()
+  }
+  private hasStarFrames(key: string) {
+    const textures = this.scene.textures
+    if (!textures?.exists || !textures.exists(key)) return false
+    const texture = textures.get?.(key) as SparkleTexture | undefined
+    if (!texture?.frames) return false
+    for (let i = 0; i < STAR_FRAMES; i++) if (!texture.frames[String(i)]) return false
+    return true
+  }
+  private ensureFallbackStar() {
+    const textures = this.scene.textures
+    if (!textures?.exists || !textures.createCanvas) return false
+    if (!textures.exists(FALLBACK_STAR)) {
+      const canvas = textures.createCanvas(FALLBACK_STAR, 72, 12)
       if (canvas) {
         const ctx = canvas.context
         ctx.fillStyle = '#ffffff'
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < STAR_FRAMES; i++) {
           const arm = i + 1
           const cx = i * 12 + 6
           const cy = 6
           ctx.fillRect(cx - 1, cy - 1 - arm, 2, arm * 2 + 2)
           ctx.fillRect(cx - 1 - arm, cy - 1, arm * 2 + 2, 2)
         }
-        for (let i = 0; i < 6; i++) canvas.add(i, 0, i * 12, 0, 12, 12)
+        for (let i = 0; i < STAR_FRAMES; i++) canvas.add(i, 0, i * 12, 0, 12, 12)
         canvas.refresh()
-        this.starKey = 'sparkle'
       }
     }
+    return this.hasStarFrames(FALLBACK_STAR)
+  }
+  private resolveStarKey() {
+    const textures = this.scene.textures
+    if (!textures?.exists || !textures.createCanvas) return this.starKey
+    if (this.hasStarFrames('stars')) return 'stars'
+    if (this.ensureFallbackStar()) return FALLBACK_STAR
+    return ''
   }
   clear() {
     this.pool = []
@@ -73,6 +96,11 @@ export class Effects implements ProjectileEffects {
   }
   sparkle(x: number, y: number) {
     if (this.sparkles.length >= 300) return
+    const textures = this.scene.textures
+    if (textures && typeof textures.createCanvas === 'function' && !textures.exists(this.starKey)) {
+      this.starKey = this.resolveStarKey()
+      if (!this.starKey) return
+    }
     const sprite = this.scene.add.image(Math.trunc(x), Math.trunc(y), this.starKey, 0)
     sprite.setOrigin(0).setVisible(false)
     this.group.add(sprite)
