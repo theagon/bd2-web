@@ -1,6 +1,6 @@
 export const BOARD_SIZE = 100
 export const RECENT_LIMIT = 50
-export const MAX_SCORE = 2147483647
+export const MAX_SCORE = 1000000
 export const MAX_NAME_LENGTH = 31
 export const SEED_SOURCE = '2008'
 export const LIVE_SOURCE = 'live'
@@ -9,11 +9,19 @@ export const SEED_DATE = '2008-09-19'
 export function normalizeName(value) {
   if (typeof value !== 'string') return null
   const name = value
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_NAME_LENGTH)
   return name || null
+}
+
+export function isPlausibleName(name) {
+  return /[\p{L}\p{N}]/u.test(name)
+}
+
+export function isPlausibleScore(score) {
+  return Number.isInteger(score) && score >= 1 && score <= MAX_SCORE
 }
 
 export function parseSubmission(body) {
@@ -22,6 +30,9 @@ export function parseSubmission(body) {
   }
   const name = normalizeName(body.name)
   if (!name) return { error: 'Name is required.' }
+  if (!isPlausibleName(name)) {
+    return { error: 'Name must contain at least one letter or number.' }
+  }
   const score = typeof body.score === 'number' ? body.score : NaN
   if (!Number.isInteger(score) || score < 1) {
     return { error: 'Score must be a positive whole number.' }

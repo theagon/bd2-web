@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { formatBoard, parseSubmission } from './leaderboard.mjs'
+import { formatBoard, isPlausibleName, isPlausibleScore, parseSubmission } from './leaderboard.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const seedPath = process.env.SCORES_SEED || join(here, 'seed-2008.json')
@@ -43,8 +43,8 @@ async function loadLive() {
     if (
       !entry ||
       typeof entry.name !== 'string' ||
-      typeof entry.score !== 'number' ||
-      !Number.isInteger(entry.score) ||
+      !isPlausibleName(entry.name) ||
+      !isPlausibleScore(entry.score) ||
       typeof entry.date !== 'string' ||
       Number.isNaN(Date.parse(entry.date))
     ) {

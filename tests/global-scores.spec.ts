@@ -131,13 +131,24 @@ test('parseSubmission trims names and rejects invalid submissions', () => {
     name: 'Ada Lovelace',
     score: 42,
   })
+  expect(parseSubmission({ name: 'Ada\u200B\nLovelace', score: 42 })).toEqual({
+    name: 'Ada Lovelace',
+    score: 42,
+  })
   expect(parseSubmission({ name: 'x'.repeat(40), score: 1 })).toEqual({
     name: 'x'.repeat(31),
     score: 1,
   })
+  expect(parseSubmission({ name: 'Ada', score: 1000000 })).toEqual({
+    name: 'Ada',
+    score: 1000000,
+  })
   expect(parseSubmission({ name: '   ', score: 1 })).toHaveProperty('error')
+  expect(parseSubmission({ name: '...', score: 1 })).toHaveProperty('error')
+  expect(parseSubmission({ name: '!!!', score: 1 })).toHaveProperty('error')
   expect(parseSubmission({ name: 'Ada', score: 0 })).toHaveProperty('error')
   expect(parseSubmission({ name: 'Ada', score: 1.5 })).toHaveProperty('error')
+  expect(parseSubmission({ name: 'Ada', score: 1000001 })).toHaveProperty('error')
   expect(parseSubmission({ name: 'Ada', score: 2147483648 })).toHaveProperty('error')
   expect(parseSubmission({ name: 'Ada', score: '42' })).toHaveProperty('error')
   expect(parseSubmission(null)).toHaveProperty('error')
@@ -165,6 +176,18 @@ test('scores API serves the merged board, stores submissions and survives a rest
       body: JSON.stringify({ name: '   ', score: 100 }),
     })
     expect(badName.status).toBe(400)
+    const symbolName = await fetch(`${server.base}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '!!!', score: 100 }),
+    })
+    expect(symbolName.status).toBe(400)
+    const implausibleScore = await fetch(`${server.base}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ada', score: 1000001 }),
+    })
+    expect(implausibleScore.status).toBe(400)
     const badJson = await fetch(`${server.base}/api/scores`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

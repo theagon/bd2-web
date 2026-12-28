@@ -71,7 +71,7 @@ function recentRow(entry: GlobalRecentEntry, index: number) {
     playerCell(entry.name),
     textCell('score', String(entry.score)),
     textCell('date', day(entry.date)),
-    textCell('date', entry.rank === null ? '—' : `#${entry.rank}`),
+    textCell('date', entry.rank === null ? '-' : `#${entry.rank}`),
   )
   return row
 }
