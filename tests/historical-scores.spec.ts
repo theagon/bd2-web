@@ -6,7 +6,7 @@ test('Hall of Fame shows latest global top scores and eight archived boards sepa
   page,
 }) => {
   await page.goto(url)
-  const link = page.locator('.guide .page-link')
+  const link = page.locator('.guide .page-link[href="./high-scores.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './high-scores.html')
   await expect(link).toHaveText('Hall of Fame')

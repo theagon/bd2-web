@@ -4,7 +4,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
 test('players page curates archived comments, tips and the guestbook link', async ({ page }) => {
   await page.goto(url)
-  const link = page.locator('.guide .page-link')
+  const link = page.locator('.guide .page-link[href="./players.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './players.html')
   await link.click()

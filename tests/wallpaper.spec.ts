@@ -4,7 +4,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
 test('desktop wallpaper page restores the archived download', async ({ page, request }) => {
   await page.goto(url)
-  const link = page.locator('.guide .page-link')
+  const link = page.locator('.guide .page-link[href="./wallpaper.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './wallpaper.html')
   await link.click()

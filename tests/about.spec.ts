@@ -18,7 +18,7 @@ test('main page exposes social metadata and links to the about page', async ({ p
     'content',
     'summary_large_image',
   )
-  const link = page.locator('.guide .page-link')
+  const link = page.locator('.guide .page-link[href="./about.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './about.html')
   await link.click()

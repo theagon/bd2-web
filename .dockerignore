@@ -8,6 +8,13 @@
 !web/ui
 !web/ui/**
 !web/index.html
+!web/about.html
+!web/high-scores.html
+!web/players.html
+!web/screenshots.html
+!web/wallpaper.html
+!web/media/bd2-wallpaper.jpg
+!web/media/screenshots/*.jpg
 !nginx.conf
 !LICENSE
 !ASSETS-LICENSE.md

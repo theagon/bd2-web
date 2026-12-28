@@ -8,7 +8,7 @@ test('screenshots gallery loads archived images from all three collections', asy
     if (response.status() >= 400) failed.push(response.url())
   })
   await page.goto(url)
-  const link = page.locator('.guide .page-link')
+  const link = page.locator('.guide .page-link[href="./screenshots.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './screenshots.html')
   await link.click()
