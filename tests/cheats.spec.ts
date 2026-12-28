@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { SAVE_PREFIX } from '../web/saves'
 import { SCORES_KEY } from '../web/scores'
 

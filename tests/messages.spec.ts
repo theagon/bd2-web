@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures'
 import type { Episode, Room } from '../web/world'
 import { touchedMessage, triangleWave } from '../web/messages'
 

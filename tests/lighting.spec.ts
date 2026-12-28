@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'

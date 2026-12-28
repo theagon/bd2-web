@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import type { Episode, World } from '../web/world'
 
 const local = process.env.GAME_URL || 'http://127.0.0.1:8082/'

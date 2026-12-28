@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { UI_FONT } from '../web/draw'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
