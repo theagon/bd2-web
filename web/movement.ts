@@ -57,11 +57,49 @@ export class Hero {
   }
 
   private blocked(dir: number) {
-    const col = Math.max(0, Math.min(49, Math.trunc((this.x + dir * 10) / 16) + dir))
+    let col = Math.trunc((this.x + dir * 10) / 16) + dir
+    let room = this.room
+    if (col < 0 || col > 49) {
+      const neighbor = this.room + dir
+      if (
+        this.level.rooms[neighbor] &&
+        Math.floor(this.room / 80) === Math.floor(neighbor / 80)
+      ) {
+        room = neighbor
+        col = col < 0 ? col + 50 : col - 50
+      }
+    }
+    col = Math.max(0, Math.min(49, col))
     const walking = !this.ascent && !this.riding && this.floor(this.y)
-    const last = Math.trunc(this.y / 16) - (walking ? 1 : 0)
-    const first = this.level.head ? Math.max(0, Math.trunc((this.y - 60) / 16)) : last
-    for (let row = first; row <= last; row++) if (solid(this.cell(col * 16, row * 16))) return true
+    const last = Math.min(34, Math.trunc(this.y / 16) - (walking ? 1 : 0))
+    const first = this.level.head
+      ? Math.max(0, Math.trunc((this.y - 60) / 16))
+      : Math.max(0, last)
+    if (first > last) return false
+    const grid = this.level.rooms[room].grid
+    for (let row = first; row <= last; row++) if (solid(grid[row]?.[col])) return true
+    return false
+  }
+
+  private snapToGround() {
+    const first = Math.max(0, Math.trunc((this.x - 10) / 16))
+    const last = Math.min(49, Math.trunc((this.x + 10) / 16))
+    let probe = this.y
+    while (probe >= 0) {
+      const row = Math.trunc(probe / 16)
+      let blocked = false
+      for (let col = first; col <= last; col++) {
+        if (solid(this.cell(col * 16, row * 16))) {
+          blocked = true
+          break
+        }
+      }
+      if (!blocked) {
+        this.y = probe
+        return true
+      }
+      probe--
+    }
     return false
   }
 
@@ -166,9 +204,11 @@ export class Hero {
       return
     }
 
+    const riding = this.riding
     if (axis) this.direction = axis > 0 ? 'right' : 'left'
     if (axis && !this.blocked(axis)) this.x += axis * (slowed ? 1 : 3)
     this.riding = undefined
+    if (!this.ascent && !riding && grounded) this.snapToGround()
     // Both positions still belong to the outgoing room. Resolve contact before
     // wrapping the rider, including when the lift crosses the upper edge.
     if (!this.ascent) {
@@ -183,6 +223,7 @@ export class Hero {
       }
     }
     this.edges()
+    if (!this.ascent && !riding && grounded) this.snapToGround()
     if (this.ascent) {
       const step = slowed ? 4 : 8
       this.y = Math.trunc(this.y - (step * this.ascent) / 288)

@@ -57,6 +57,32 @@ test('cross both room boundaries and return', () => {
   }
 })
 
+test('walking left into the Forest2 terrace climbs its one-tile steps without falling', () => {
+  const h = new Hero(level)
+  h.room = 966
+  h.x = 500
+  h.y = 431
+  for (let i = 0; i < 50; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([966, 415])
+  expect(h.x).toBeLessThan(360)
+  for (let i = 0; i < 50; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([966, 399])
+  expect(h.x).toBeGreaterThan(190)
+  for (let i = 0; i < 20; i++) h.tick(-1, false)
+  expect([h.room, h.y]).toEqual([966, 399])
+  expect(h.x).toBeGreaterThan(130)
+})
+
+test('Forest room 1377 cannot walk into the solid edge of room 1376', async ({ request }) => {
+  const forest = await (await request.get(url + 'game/episode1.json')).json()
+  const h = new Hero(forest)
+  h.room = 1377
+  h.x = 8
+  h.y = 463
+  for (let i = 0; i < 80; i++) h.tick(-1, false)
+  expect([h.room, h.x, h.y]).toEqual([1377, 8, 463])
+})
+
 test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
