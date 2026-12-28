@@ -14,6 +14,7 @@ export default defineConfig({
         about: page('about.html'),
         wallpaper: page('wallpaper.html'),
         players: page('players.html'),
+        screenshots: page('screenshots.html'),
       },
     },
   },
