@@ -827,7 +827,7 @@ test('pickups and broken blocks show score popups and shine items emit sparkles'
       }),
     )
     .toBeGreaterThan(0)
-  expect(await page.evaluate(() => {
+  const sparkleStar = await page.evaluate(() => {
     const state = window.__bd2game.scene.scenes[0]
     const effects = state.combat.effects
     const world = state.cache.json.get('world')
@@ -836,7 +836,9 @@ test('pickups and broken blocks show score popups and shine items emit sparkles'
       expected: world.assets['stars.png'] ? 'stars' : 'sparkle',
       textures: state.textures.exists(effects.starKey),
     }
-  })).toEqual({ key: 'sparkle', expected: 'sparkle', textures: true })
+  })
+  expect(sparkleStar.key).toBe(sparkleStar.expected)
+  expect(sparkleStar.textures).toBe(true)
 
   await expect
     .poll(() =>
