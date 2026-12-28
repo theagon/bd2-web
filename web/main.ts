@@ -29,6 +29,7 @@ import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave
 import { episodeTitle } from './titles'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
 import { HighScores, MAX_SCORE_NAME } from './scores'
+import { submitGlobalScore } from './globalScores'
 import { GamepadInput, PadAction } from './gamepad'
 import { EpisodeMap, WorldCell } from './maps'
 import { UI, UI_FONTS, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
@@ -1125,10 +1126,10 @@ class Game extends Phaser.Scene {
 
   private finalizeScoreName() {
     if (this.scoreHighlight >= 0 && this.scoreHighlight < this.scores.entries.length) {
-      this.scores.entries[this.scoreHighlight].name = (
-        this.scoreTyped || 'Player'
-      ).slice(0, MAX_SCORE_NAME)
+      const entry = this.scores.entries[this.scoreHighlight]
+      entry.name = (this.scoreTyped || 'Player').slice(0, MAX_SCORE_NAME)
       this.scores.save()
+      void submitGlobalScore({ name: entry.name, score: entry.score })
     }
     this.scoreState = 'showing'
     this.redrawOverlay()

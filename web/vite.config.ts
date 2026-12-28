@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 
 const page = (file: string) => new URL(file, import.meta.url).pathname
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
 
 export default defineConfig({
   base: './',
@@ -26,6 +27,7 @@ export default defineConfig({
     },
   },
   server: {
+    proxy: { '/api': env?.SCORES_URL || 'http://127.0.0.1:8081' },
     // Docker Desktop may not forward native file events from Windows.
     watch: { usePolling: true, interval: 250, ignored: ['**/web/public/**', '**/web/dist/**'] },
     fs: {

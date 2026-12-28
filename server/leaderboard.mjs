@@ -1,0 +1,81 @@
+export const BOARD_SIZE = 100
+export const RECENT_LIMIT = 50
+export const MAX_SCORE = 2147483647
+export const MAX_NAME_LENGTH = 31
+export const SEED_SOURCE = '2008'
+export const LIVE_SOURCE = 'live'
+export const SEED_DATE = '2008-09-19'
+
+export function normalizeName(value) {
+  if (typeof value !== 'string') return null
+  const name = value
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_NAME_LENGTH)
+  return name || null
+}
+
+export function parseSubmission(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Request body must be a JSON object.' }
+  }
+  const name = normalizeName(body.name)
+  if (!name) return { error: 'Name is required.' }
+  const score = typeof body.score === 'number' ? body.score : NaN
+  if (!Number.isInteger(score) || score < 1) {
+    return { error: 'Score must be a positive whole number.' }
+  }
+  if (score > MAX_SCORE) {
+    return { error: `Score cannot exceed ${MAX_SCORE}.` }
+  }
+  return { name, score }
+}
+
+export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT_LIMIT) {
+  const entries = [
+    ...seed.map((entry, index) => ({
+      name: entry.name,
+      score: entry.score,
+      source: SEED_SOURCE,
+      date: SEED_DATE,
+      order: index,
+    })),
+    ...live.map((entry, index) => ({
+      name: entry.name,
+      score: entry.score,
+      source: LIVE_SOURCE,
+      date: entry.date,
+      order: seed.length + index,
+    })),
+  ]
+  const ranked = [...entries]
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }))
+  const rankByOrder = new Map(ranked.map((entry) => [entry.order, entry.rank]))
+  const board = ranked.slice(0, limit).map(({ order, ...entry }) => entry)
+  const recent = live
+    .map((entry, index) => {
+      const rank = rankByOrder.get(seed.length + index) ?? null
+      return {
+        name: entry.name,
+        score: entry.score,
+        date: entry.date,
+        rank: rank !== null && rank <= limit ? rank : null,
+      }
+    })
+    .reverse()
+    .slice(0, recentLimit)
+
+  return {
+    board,
+    recent,
+    stats: {
+      boardSize: limit,
+      seeded: seed.length,
+      live: live.length,
+      recent: recent.length,
+      updated: live.length ? live[live.length - 1].date : null,
+    },
+  }
+}

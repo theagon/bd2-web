@@ -29,6 +29,7 @@ CMD ["npm","run","dev","--","--host","0.0.0.0","--strictPort"]
 FROM dependencies AS build
 COPY tsconfig.json .
 COPY web/ web/
+COPY server/ server/
 ARG BD2_REVISION=""
 RUN VITE_REVISION="$BD2_REVISION" npm run build
 
@@ -41,9 +42,19 @@ FROM dependencies AS tests
 RUN apk add --no-cache chromium font-dejavu
 ENV CHROMIUM_PATH=/usr/bin/chromium
 COPY --from=build /app/web/ web/
+COPY --from=build /app/server/ server/
 COPY playwright.config.ts .
 COPY tests/ tests/
 CMD ["npm","test"]
+
+FROM node:22-alpine AS scores
+WORKDIR /app
+COPY server/ ./server/
+ENV NODE_ENV=production PORT=8081 SCORES_DATA_DIR=/data
+VOLUME /data
+EXPOSE 8081
+HEALTHCHECK --interval=10s --timeout=3s --start-period=2s CMD wget -q -O /dev/null http://127.0.0.1:8081/api/health || exit 1
+CMD ["node","server/server.mjs"]
 
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf
