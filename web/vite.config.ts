@@ -13,6 +13,7 @@ export default defineConfig({
         highScores: page('high-scores.html'),
         about: page('about.html'),
         wallpaper: page('wallpaper.html'),
+        players: page('players.html'),
       },
     },
   },
