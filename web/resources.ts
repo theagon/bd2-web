@@ -7,6 +7,7 @@ const blackKeyed = new Set(['GemPurple', 'DiamondPurple'])
 
 const sizes: Record<string, [number, number]> = {
   particles: [5, 5],
+  stars: [12, 12],
   explode16: [16, 16],
   explode32: [32, 32],
   explode64: [64, 64],

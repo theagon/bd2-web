@@ -115,6 +115,7 @@ export class ResourcePlan {
     const ids = this.room(this.episode.start)
     for (const id of common) ids.add(id)
     if (this.world.assets['digitsRed.png']) ids.add('digitsRed')
+    if (this.world.assets['stars.png']) ids.add('stars')
     if (this.hasScroll()) ids.add('scroll')
     ids.add(this.episode.opened)
     ids.add(this.episode.lift)

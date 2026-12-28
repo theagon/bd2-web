@@ -11,13 +11,14 @@ import { Music } from './music'
 import { AmbientSounds } from './ambient'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
-import { hitBlock, reveal } from './blocks'
+import { hitBlockResult, reveal } from './blocks'
 import {
   countCollectibleItems,
   countHiddenGems,
   countsTowardCollected,
   itemBob,
   itemDefinition,
+  itemSparklePoint,
   revealHiddenItems,
   updateRoomItems,
 } from './items'
@@ -492,17 +493,18 @@ class Game extends Phaser.Scene {
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
-      const result = hitBlock(room, body)
-      if (result === 'broken') {
+      const hit = hitBlockResult(room, body)
+      if (hit?.result === 'broken') {
         this.combat.effects.explode(body.x, body.y)
         this.inv.score += 50
+        this.combat.popups.add(hit.x, hit.y, 50)
         this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
         this.sound.play('level.emptyblockblow')
-      } else if (result) {
+      } else if (hit) {
         this.sound.play('level.emptyblockhit')
         this.combat.effects.explode(body.x, body.y, 32)
       }
-      return !!result
+      return !!hit
     }
     this.hud = this.add.container().setDepth(100)
     this.dialog = this.add.container().setVisible(false).setDepth(2000)
@@ -2732,7 +2734,13 @@ class Game extends Phaser.Scene {
       } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) this.sound.play(sound)
-      this.inv.score += item.score + (this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0)
+      const bonus = this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0
+      this.inv.score += item.score
+      this.combat.popups.add(Math.trunc(item.x), Math.trunc(item.y), item.score)
+      if (bonus !== 0) {
+        this.inv.score += bonus
+        this.combat.popups.add(Math.trunc(item.x), Math.trunc(item.y), bonus)
+      }
       if (item.secret) this.inv.secretGemsCollected++
       else if (countsTowardCollected(name)) this.inv.itemsCollected++
       this.picked.add(item)
@@ -2740,6 +2748,15 @@ class Game extends Phaser.Scene {
       this.itemSprites.delete(item)
       sprite.destroy()
       this.showHud()
+    }
+  }
+
+  private sparkleItems() {
+    const room = this.episode.rooms[this.hero.room]
+    for (const item of room.items) {
+      if (this.picked.has(item) || !this.itemSprites.has(item)) continue
+      const point = itemSparklePoint(this.world, item, this.frameCounter)
+      if (point) this.combat.effects.sparkle(point.x, point.y)
     }
   }
 
@@ -2912,6 +2929,7 @@ class Game extends Phaser.Scene {
     const old = state()
     const lives = this.inv.lives
     this.combat.tick(this.down('fire'))
+    this.sparkleItems()
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
