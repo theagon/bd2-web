@@ -781,6 +781,8 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover', { timeout: 12000 })
   await page.waitForTimeout(180)
+  await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'gameover')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
   await page.keyboard.type('Dax')

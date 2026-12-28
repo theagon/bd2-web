@@ -98,7 +98,7 @@ test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   await page.keyboard.up('ArrowRight')
   await page.keyboard.up('Control')
 
-  // Pause opens the exit menu; Options returns to it and Exit reloads the main menu.
+  // Pause opens the exit menu; Options returns to it and Exit goes through top scores to the main menu.
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
@@ -109,6 +109,9 @@ test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
   await page.screenshot({ path: info.outputPath('menu.png') })
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.waitForTimeout(150)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')

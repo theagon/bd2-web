@@ -25,7 +25,7 @@ import { Episode, Item, Lift, World, paint } from './world'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
-import { HighScores } from './scores'
+import { HighScores, MAX_SCORE_NAME } from './scores'
 import { GamepadInput, PadAction } from './gamepad'
 import { EpisodeMap, WorldCell } from './maps'
 import { UI, UI_FONTS, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
@@ -68,7 +68,7 @@ function episodeUrl(episode: number, hero: number) {
   const next = new URLSearchParams()
   next.set('episode', String(episode + 1))
   next.set('hero', String(hero))
-  if (params.get('touch') === '1') next.set('touch', '1')
+  if (touchEnabled) next.set('touch', '1')
   return '?' + next.toString()
 }
 
@@ -387,6 +387,14 @@ class Game extends Phaser.Scene {
         )
           event.preventDefault()
         if (fresh) this.action(event.code, event.key)
+        else if (
+          event.repeat &&
+          !document.hidden &&
+          document.hasFocus() &&
+          this.screen === 'scores' &&
+          this.scoreState === 'entering'
+        )
+          this.scoresKey(event.code, event.key)
       },
     })
     this.events.once('shutdown', this.controls.destroy)
@@ -1058,6 +1066,9 @@ class Game extends Phaser.Scene {
     this.atTitle = true
     this.music?.setTracks(this.menuTracks)
     this.ambient?.reset()
+    try {
+      history.replaceState(null, '', location.pathname + (touchEnabled ? '?touch=1' : ''))
+    } catch {}
     this.game.canvas.dataset.menu = 'new'
     this.menuSelection = 0
     this.menuLoadMode = false
@@ -1074,7 +1085,8 @@ class Game extends Phaser.Scene {
     else if (this.screen === 'none') this.showScreen('map')
   }
 
-  private openScores(score: number) {
+  private openScores(score: number, menuMusic = false) {
+    if (menuMusic) this.music?.setTracks(this.menuTracks)
     this.scoreTyped = ''
     this.scoreHighlight = -1
     this.scoreState = 'showing'
@@ -1093,7 +1105,9 @@ class Game extends Phaser.Scene {
 
   private finalizeScoreName() {
     if (this.scoreHighlight >= 0 && this.scoreHighlight < this.scores.entries.length) {
-      this.scores.entries[this.scoreHighlight].name = (this.scoreTyped || 'Player').slice(0, 31)
+      this.scores.entries[this.scoreHighlight].name = (
+        this.scoreTyped || 'Player'
+      ).slice(0, MAX_SCORE_NAME)
       this.scores.save()
     }
     this.scoreState = 'showing'
@@ -1415,10 +1429,6 @@ class Game extends Phaser.Scene {
 
   private scoresKey(code: string, key?: string) {
     if (this.scoreState === 'entering') {
-      if (code === 'Escape') {
-        this.finalizeScoreName()
-        return
-      }
       if (code === 'Backspace') {
         this.scoreTyped = this.scoreTyped.slice(0, -1)
         this.redrawOverlay()
@@ -1428,7 +1438,7 @@ class Game extends Phaser.Scene {
         if (this.screenTicks > 30) this.finalizeScoreName()
         return
       }
-      if (key && key.length === 1 && key >= ' ' && this.scoreTyped.length < 31) {
+      if (key && key.length === 1 && key >= ' ' && this.scoreTyped.length < MAX_SCORE_NAME) {
         this.scoreTyped += key
         this.redrawOverlay()
       }
@@ -1620,7 +1630,7 @@ class Game extends Phaser.Scene {
         this.openDialog('load')
         break
       case 4:
-        this.exitToMainMenu()
+        this.openScores(this.inv.score, true)
         break
     }
   }
@@ -1648,8 +1658,8 @@ class Game extends Phaser.Scene {
   }
 
   private gameOverKey(code: string) {
-    if (this.screenTicks > 5 && (this.confirmCode(code) || code === 'Escape')) {
-      this.openScores(this.inv.score)
+    if (this.screenTicks > 5 && this.confirmCode(code)) {
+      this.openScores(this.inv.score, true)
     }
   }
 
@@ -2986,6 +2996,12 @@ class Game extends Phaser.Scene {
         this.down('fire')
       )
         this.openScores(this.completionStats?.score ?? 0)
+      else if (
+        this.screen === 'gameover' &&
+        this.screenTicks > 5 &&
+        this.down('fire')
+      )
+        this.openScores(this.inv.score, true)
       else if (
         this.screen === 'scores' &&
         this.scoreState === 'showing' &&
