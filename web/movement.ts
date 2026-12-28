@@ -36,9 +36,22 @@ export class Hero {
     return water(this.cell(x, y))
   }
 
+  private solidColumns(grid: string[], row: number) {
+    for (let c = Math.floor((this.x - 10) / 16); c <= Math.floor((this.x + 10) / 16); c++) {
+      if (solid(grid[row]?.[c])) return true
+    }
+    return false
+  }
+
   private floor(y: number) {
     for (let c = Math.floor((this.x - 10) / 16); c <= Math.floor((this.x + 10) / 16); c++) {
       if (solid(this.cell(c * 16, y + 1)) && !solid(this.cell(c * 16, y - 15))) return true
+    }
+    const below = this.level.rooms[this.room + 80]
+    if (y === 543 && below) {
+      for (let c = Math.floor((this.x - 10) / 16); c <= Math.floor((this.x + 10) / 16); c++) {
+        if (solid(below.grid[0]?.[c]) && !solid(this.cell(c * 16, y - 15))) return true
+      }
     }
     return false
   }
@@ -93,9 +106,28 @@ export class Hero {
     }
     this.x = Math.max(0, Math.min(799, this.x))
     const dy = this.y < 0 ? -1 : this.y >= 544 ? 1 : 0
-    if (dy && rooms[this.room + dy * 80]) {
+    const neighbor = rooms[this.room + dy * 80]
+    if (dy && neighbor) {
+      const nextY = this.y - dy * 544
+      if (dy > 0 && this.solidColumns(neighbor.grid, 0)) {
+        this.y = 543
+        return
+      }
+      if (dy < 0 && this.level.head) {
+        const first = Math.max(0, Math.trunc((nextY - 60) / 16))
+        const last = Math.trunc(nextY / 16)
+        let blocked = false
+        for (let row = first; row <= last; row++) {
+          if (this.solidColumns(neighbor.grid, row)) blocked = true
+        }
+        if (blocked) {
+          this.ascent = 0
+          this.y = 0
+          return
+        }
+      }
       this.room += dy * 80
-      this.y -= dy * 544
+      this.y = nextY
       this.reanchor()
     } else if (dy < 0) {
       this.ascent = 0
@@ -167,7 +199,7 @@ export class Hero {
       this.action = 'fall'
       for (let dy = -10; dy <= (slowed ? 3 : 5); dy++) {
         const y = this.y + dy
-        if ((y + 1) % 16 === 0 && this.floor(y)) {
+        if (y >= 0 && (y + 1) % 16 === 0 && this.floor(y)) {
           this.y = y
           this.action = axis ? 'go1' : 'stay1'
           return

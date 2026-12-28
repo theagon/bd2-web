@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { Hero, Level } from '../web/movement'
+import { Hero, Level, solid } from '../web/movement'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let level: Level
@@ -202,4 +202,27 @@ test('all episodes load from the release image', async ({ page, request }) => {
   for (const path of ['bd2-web-original/archive/BD2.dat', 'tools/export.py', 'package.json']) {
     expect((await request.get(url + path)).status()).toBe(404)
   }
+})
+
+test('Forest2 falling at room 164 lands on the solid top of room 244', () => {
+  const h = new Hero(level)
+  h.room = 164
+  h.x = 727
+  h.y = 500
+  for (let i = 0; i < 80; i++) h.tick(0, false)
+  expect([h.room, h.y]).toEqual([164, 543])
+})
+
+test('Castle room 699 cannot jump into the solid ceiling of room 619', async ({ request }) => {
+  const castle = await (await request.get(url + 'game/episode5.json')).json()
+  const h = new Hero(castle)
+  h.room = 699
+  h.x = 120
+  h.y = 95
+  for (let i = 0; i < 60; i++) {
+    h.tick(0, i === 0)
+    expect(h.room).toBe(699)
+    expect(solid(castle.rooms[h.room].grid[Math.floor(h.y / 16)]?.[Math.floor(h.x / 16)])).toBe(false)
+  }
+  expect(h.y).toBe(95)
 })
