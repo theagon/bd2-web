@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: page('index.html'),
         highScores: page('high-scores.html'),
+        about: page('about.html'),
       },
     },
   },

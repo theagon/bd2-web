@@ -32,6 +32,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Held keys and touch controls | [controls.ts](../web/controls.ts), [touch.ts](../web/touch.ts) |
 | Loading overlay, keyboard guide and fullscreen | [screen.ts](../web/screen.ts), [index.html](../web/index.html) |
 | Hall of Fame, latest global top scores and archived boards | [high-scores.html](../web/high-scores.html) |
+| About/history page and social metadata | [about.html](../web/about.html), [index.html](../web/index.html) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
 
 ## Deluxe screens and input
