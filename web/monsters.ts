@@ -144,6 +144,60 @@ export class Monster implements Shooter {
     }
     return true
   }
+  sees(target: Body | null) {
+    if (!target) return false
+    const s = this.body
+    if (this.type === 'Helicopter') {
+      const centerY = s.y - Math.trunc(s.height / 2)
+      const angle = (y: number) =>
+        (Math.trunc((Math.atan2(y - centerY, target.x - s.x) * 180) / Math.PI) + 360) % 360
+      const inCone = [target.y, target.y - s.height].some((y) => {
+        const value = angle(y)
+        return this.dir > 0 ? value >= 15 && value < 45 : value >= 135 && value < 165
+      })
+      if (Math.trunc(Math.hypot(target.x - s.x, target.y - s.y)) < 50) return true
+      if (!inCone) return false
+    }
+    if (aimed.has(this.type) || this.type === 'Bat' || this.type === 'Bee') {
+      const fromY = Math.max(0, s.y - Math.trunc(s.height / 2))
+      const toY = Math.max(0, target.y - Math.trunc(target.height / 2))
+      return this.clearLine(s.x, fromY, target.x - s.x, toY - fromY)
+    }
+    const half = Math.trunc(target.width / 2)
+    const targetLeft = target.x - half
+    const targetRight = target.x + half
+    const targetTop = target.y - target.height
+    let viewLeft: number
+    let viewRight: number
+    let viewTop: number
+    let viewBottom: number
+    if (this.type === 'Spider') {
+      viewBottom = s.y + 544
+      viewTop = s.y
+      viewLeft = s.x - s.width
+      viewRight = s.x + s.width
+    } else if (this.dir < 0) {
+      viewBottom = s.y
+      viewTop = s.y - s.height
+      viewLeft = s.x - 800
+      viewRight = s.x
+    } else {
+      viewBottom = s.y
+      viewTop = s.y - s.height
+      viewLeft = s.x
+      viewRight = s.x + 800
+    }
+    if (Math.min(targetRight, viewRight) - Math.max(viewLeft, targetLeft) < 0) return false
+    if (Math.min(target.y, viewBottom) - Math.max(viewTop, targetTop) < 0) return false
+    if (['Spider', '-bb-_Golem', '-bb-_Golem2', '-bb-_Gribarus', '-bb-_Bee'].includes(this.type))
+      return true
+    const myCenter = s.y - Math.trunc(s.height / 2)
+    const targetCenter = target.y - Math.trunc(target.height / 2)
+    return (
+      this.clearLine(s.x, myCenter, target.x - s.x, targetCenter - myCenter) &&
+      this.clearLine(s.x, s.y, target.x - s.x, targetCenter - s.y)
+    )
+  }
   private visible() {
     const t = this.goal
     if (!t) return false
