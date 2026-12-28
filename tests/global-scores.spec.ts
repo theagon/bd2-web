@@ -263,6 +263,12 @@ test('scores API serves the merged board, stores submissions and survives a rest
       body: '{',
     })
     expect(badJson.status).toBe(400)
+    const wrongType = await fetch(`${server.base}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ name: 'Ada', score: 100 }),
+    })
+    expect(wrongType.status).toBe(415)
     const tooLarge = await fetch(`${server.base}/api/scores`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -67,11 +67,28 @@ function isScores(value: unknown): value is GlobalScores {
   )
 }
 
+const REQUEST_TIMEOUT_MS = 8000
+
+async function request(url: string, init: RequestInit = {}, signal?: AbortSignal) {
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  if (signal?.aborted) controller.abort()
+  else signal?.addEventListener('abort', abort)
+  const timer = setTimeout(abort, REQUEST_TIMEOUT_MS)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  }
+}
+
 export async function fetchGlobalScores(signal?: AbortSignal): Promise<GlobalScores> {
-  const response = await fetch(SCORES_ENDPOINT, {
+  const response = await request(
+    SCORES_ENDPOINT,
+    { headers: { Accept: 'application/json' } },
     signal,
-    headers: { Accept: 'application/json' },
-  })
+  )
   if (!response.ok) throw new Error(`Scores request failed with ${response.status}`)
   const data: unknown = await response.json()
   if (!isScores(data)) throw new Error('Scores response had an unexpected shape')
@@ -83,7 +100,7 @@ export async function startGlobalScoreRun(
   startScore = 0,
 ): Promise<string | null> {
   try {
-    const response = await fetch(SCORES_START_ENDPOINT, {
+    const response = await request(SCORES_START_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ episode, startScore }),
@@ -102,7 +119,7 @@ export async function submitGlobalScore(entry: {
   token: string
 }): Promise<boolean> {
   try {
-    const response = await fetch(SCORES_ENDPOINT, {
+    const response = await request(SCORES_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(entry),

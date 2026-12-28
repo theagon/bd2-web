@@ -15,6 +15,8 @@
 !web/wallpaper.html
 !web/media/bd2-wallpaper.jpg
 !web/media/screenshots/*.jpg
+!server/*.mjs
+!server/seed-2008.json
 !nginx.conf
 !LICENSE
 !ASSETS-LICENSE.md

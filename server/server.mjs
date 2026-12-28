@@ -164,6 +164,12 @@ function send(res, status, payload, headers = {}) {
 }
 
 async function readJson(req) {
+  const contentType = req.headers['content-type'] || ''
+  if (!/^application\/json(?:;|$)/i.test(contentType.trim())) {
+    const error = new Error('Content-Type must be application/json.')
+    error.status = 415
+    throw error
+  }
   const chunks = []
   let size = 0
   for await (const chunk of req) {

@@ -60,6 +60,7 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
   test.setTimeout(30000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/api/**', (route) => route.abort())
   await clearForest2(page)
   await page.addInitScript(
     ({ key, save }) => localStorage.setItem(key, JSON.stringify(save)),
