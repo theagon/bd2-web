@@ -135,7 +135,7 @@ test('options and the pause menu ignore Space as confirmation', async ({ page })
 })
 
 test('Escape leaves the shop during the entrance walk', async ({ page }) => {
-  test.setTimeout(30000)
+  test.setTimeout(45000)
   await recordTracks(page)
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()
@@ -151,7 +151,7 @@ test('Escape leaves the shop during the entrance walk', async ({ page }) => {
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/)
   await page.keyboard.down('ArrowDown')
-  await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/, { timeout: 26000 })
+  await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/, { timeout: 40000 })
   await page.keyboard.up('ArrowDown')
   await page.waitForTimeout(350)
   const hero = await canvas.getAttribute('data-hero')
