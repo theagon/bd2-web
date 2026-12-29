@@ -71,3 +71,23 @@ export function playSound(
   tracked.push(sound)
   return started
 }
+
+export type SampleAudio = {
+  soundVolume(): number
+  musicVolume(): number
+  play(name: string, volume?: number, pan?: number): void
+}
+
+export function sceneSampleAudio(scene: Phaser.Scene): SampleAudio {
+  return {
+    soundVolume: () => 100,
+    musicVolume: () => 100,
+    play(name, volume = 100, pan = 0) {
+      if (volume <= 0) return
+      playSound(scene, undefined, name, {
+        volume: Math.min(100, volume) / 100,
+        pan: Math.max(-1, Math.min(1, pan / 100)),
+      })
+    },
+  }
+}

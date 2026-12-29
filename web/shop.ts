@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { World } from './world'
-import { playSound } from './sound'
+import { sceneSampleAudio, type SampleAudio } from './sound'
 
 export type Product = {
   name: string
@@ -22,6 +22,7 @@ const LEAVE_TICKS = 10
 const SHOP_TITLE_COLOR = '#ff8f00'
 const LABEL_COLOR = '#ff8f00'
 const SHOP_PICTURE_CYCLE = 600000
+const randomInt = () => Math.floor(Math.random() * 32768)
 
 export function shopBackground(playTime: number) {
   const cycle = cycleTime(playTime, SHOP_PICTURE_CYCLE)
@@ -192,6 +193,7 @@ export class Shop {
     private purchased: (product: Product) => void,
     private playMachine: () => void,
     private playTime: () => number,
+    private audio: SampleAudio = sceneSampleAudio(scene),
   ) {
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
@@ -258,7 +260,7 @@ export class Shop {
     this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
     this.refresh()
     this.draw()
-    playSound(this.scene, undefined, 'shop.chain')
+    this.audio.play('shop.chain', this.audio.musicVolume(), 50)
   }
   resume() {
     if (this.phase !== 'machine') return
@@ -294,7 +296,7 @@ export class Shop {
     const item = this.inv.stock[this.cursor - 1]
     if (item && this.inv.buy(this.cursor - 1)) {
       this.purchased(item)
-      playSound(this.scene, undefined, 'shop.cash')
+      this.audio.play('shop.cash', this.audio.musicVolume(), 50)
     }
     this.refresh()
     this.draw()
@@ -308,16 +310,15 @@ export class Shop {
         .chain('Traderstayleft')
     }
     if (now > this.nextWave && this.phase !== 'exit') {
-      this.nextWave = now + 3000 + Math.random() * 9000
-      playSound(this.scene, undefined, 'shop.wave', {
-        volume: Math.random(),
-        pan: Math.random() * 2 - 1,
-      })
-      if (++this.waves % 3 === 0)
-        playSound(this.scene, undefined, 'shop.gulls', {
-          volume: Math.random(),
-          pan: Math.random() * 2 - 1,
-        })
+      const volume = this.audio.soundVolume()
+      if (volume !== 0) {
+        this.audio.play('shop.wave', randomInt() % volume, randomInt() % 100)
+      }
+      this.waves++
+      this.nextWave = now + 3000 + (randomInt() % 9000)
+      if (this.waves % 3 === 0 && volume !== 0) {
+        this.audio.play('shop.gulls', randomInt() % volume, randomInt() % 100)
+      }
     }
     this.time += Math.min(100, delta)
     while (this.time >= 16) {
