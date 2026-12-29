@@ -213,7 +213,7 @@ test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', 
       __bd2game: {
         scene: {
           scenes: {
-            sound: { play(key: string, config?: Record<string, unknown>): boolean }
+            sound: { add(key: string): { play(config?: Record<string, unknown>): boolean } }
             combat: { shots: { blockHit?: (body: unknown) => boolean } }
             episode: { rooms: Record<number, { layers: unknown[]; grid: string[] }>; portals: unknown[] }
             hero: { x: number; y: number; room: number }
@@ -229,10 +229,16 @@ test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', 
     }).__bd2game.scene.scenes[0]
     const calls: { key: string; config?: Record<string, unknown> }[] = []
     ;(window as unknown as { __soundCalls: typeof calls }).__soundCalls = calls
-    const original = state.sound.play.bind(state.sound)
-    state.sound.play = (key: string, config?: Record<string, unknown>) => {
-      calls.push({ key, config })
-      return original(key, config)
+    // Packs with MAX_SOURCES play individual voices created by the sound manager.
+    const add = state.sound.add.bind(state.sound)
+    state.sound.add = (key: string) => {
+      const voice = add(key)
+      const play = voice.play.bind(voice)
+      voice.play = (config) => {
+        calls.push({ key, config: config && { ...config } })
+        return play(config)
+      }
+      return voice
     }
     const room = state.episode.rooms[965]
     state.combat.shots.blockHit!({ x: 140, y: 140, width: 8, height: 8 })
@@ -255,7 +261,7 @@ test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', 
     () =>
       (window as unknown as {
         __soundCalls: { key: string; config?: Record<string, unknown> }[]
-      }).__soundCalls.filter((call) => call.key.startsWith('level.')),
+      }).__soundCalls,
   )
   for (const key of [
     'level.emptyblockhit',
