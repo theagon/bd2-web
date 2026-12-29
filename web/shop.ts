@@ -121,9 +121,10 @@ export class Inventory {
       this.stockShelves()
       this.shopStocks.set(this.dwarf, this.stock)
     }
-    this.stock = this.stock.map((p) =>
-      p && this.permanent(p.name) && this.owned.has(p.name) ? undefined : p,
-    )
+    for (let i = 0; i < this.stock.length; i++) {
+      const p = this.stock[i]
+      if (p && this.permanent(p.name) && this.owned.has(p.name)) this.stock[i] = undefined
+    }
   }
   private permanent(name: string) {
     return name === 'ItemMap' || name === 'ItemCompass' || name === 'ItemPendant'
