@@ -254,3 +254,165 @@ test('old ghost timelines without end_down on the right still leave the down sta
   expect(state.state).toBe('empty')
   expect(ticks).toBeLessThan(120)
 })
+
+test('duplicate Tree6 definitions stay out of exported rooms', async ({ request }) => {
+  const expected: Record<string, Record<string, [number, number][]>> = {
+    '06-05-2004New4': { '92': [[256, 0]], '1137': [[432, -64]] },
+    '13-04-2004New3': {
+      '568': [[-96, -96]],
+      '1051': [[32, -128]],
+      '652': [[32, -128]],
+      '892': [[704, -96]],
+      '493': [[32, -128]],
+      '893': [[-96, -96]],
+      '1137': [[432, -64]],
+      '659': [[432, -64]],
+      '664': [[432, -64]],
+    },
+    '24-05-2004New5': {
+      '574': [[272, -64]],
+      '1216': [[272, -64]],
+      '659': [[384, -208]],
+    },
+    '29-05-2004New6': {
+      '568': [[-112, -96]],
+      '410': [[32, -128]],
+      '1371': [[80, -224]],
+      '412': [[432, -64]],
+      '652': [[32, -128]],
+      '1052': [[48, -48]],
+      '493': [[32, -64]],
+      '814': [[160, -224]],
+      '1217': [[336, -48]],
+      '982': [[496, -64]],
+      '424': [[48, -48]],
+      '664': [[432, -64]],
+      '1224': [[256, -64]],
+      '1310': [[256, -64]],
+    },
+  }
+  for (const [name, rooms] of Object.entries(expected)) {
+    const index = world.episodes.findIndex((episode) => episode.name === name)
+    expect(index, name).toBeGreaterThanOrEqual(0)
+    const episode: Episode = await (await request.get(url + `game/episode${index}.json`)).json()
+    for (const [room, points] of Object.entries(rooms)) {
+      for (const [x, y] of points) {
+        const found = episode.rooms[Number(room)].layers.some(
+          (layer) => layer[1] === x && layer[2] === y,
+        )
+        expect(found, `${name} ${room} ${x},${y}`).toBe(false)
+      }
+    }
+  }
+})
+
+test('Last1 gate names stay literal and do not turn raw forest gates into keyed gates', async ({
+  request,
+}) => {
+  const index = world.episodes.findIndex((episode) => episode.name === 'Last1')
+  expect(index).toBeGreaterThanOrEqual(0)
+  const episode: Episode = await (await request.get(url + `game/episode${index}.json`)).json()
+  expect(episode.opened).toBeTruthy()
+  for (const room of Object.values(episode.rooms)) {
+    expect(room.layers.some((layer) => layer[4] === 'gate')).toBe(false)
+  }
+  expect(episode.rooms[829].layers.find((layer) => layer[1] === 160 && layer[2] === 224)?.[4]).toBe('')
+  expect(episode.rooms[103].layers.find((layer) => layer[1] === 240 && layer[2] === 272)?.[4]).toBe('')
+})
+
+test('element alpha masks use the red channel', async ({ page, request }) => {
+  const index = world.episodes.findIndex((episode) => episode.name === '06-05-2004New4')
+  const episode: Episode = await (await request.get(url + `game/episode${index}.json`)).json()
+  expect(episode.opened).toBeTruthy()
+  await page.goto(url + `game/${episode.opened}.png`)
+  const result = await page.evaluate(async () => {
+    const bitmap = await createImageBitmap(await (await fetch(location.href)).blob())
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(bitmap, 0, 0)
+    const alpha = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
+    return {
+      width: bitmap.width,
+      height: bitmap.height,
+      pixels: [alpha(16, 239), alpha(17, 239), alpha(18, 239), alpha(19, 239)],
+    }
+  })
+  expect(result).toEqual({ width: 320, height: 240, pixels: [231, 234, 240, 203] })
+})
+
+test('TraderLeft exports a horizontally mirrored Vivarus clip for the Completed screen', async ({
+  page,
+}) => {
+  const left = world.clips.TraderLeft
+  const normal = world.clips.Trader
+  expect(left).toBeTruthy()
+  expect(left.width).toBe(normal.width)
+  expect(left.height).toBe(normal.height)
+  expect(left.timeline).toEqual(normal.timeline)
+  expect(Object.keys(left.timeline).sort()).toEqual([
+    'ask1left',
+    'ask2left',
+    'ask3left',
+    'stayleft',
+  ])
+
+  await page.goto(url + 'game/TraderLeft.png')
+  const result = await page.evaluate(
+    async ({ base, width, height, frames }) => {
+      const load = async (name: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(base + 'game/' + name)).blob())
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(bitmap, 0, 0)
+        return context
+      }
+      const leftContext = await load('TraderLeft.png')
+      const rightContext = await load('Trader.png')
+      for (const frame of frames) {
+        const sx = (frame % 10) * width
+        const sy = Math.floor(frame / 10) * height
+        const left = leftContext.getImageData(sx, sy, width, height).data
+        const right = rightContext.getImageData(sx, sy, width, height).data
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const li = (y * width + x) * 4
+            const ri = (y * width + (width - 1 - x)) * 4
+            if (
+              left[li] !== right[ri] ||
+              left[li + 1] !== right[ri + 1] ||
+              left[li + 2] !== right[ri + 2] ||
+              left[li + 3] !== right[ri + 3]
+            ) {
+              return { frame, x, y, mirrored: false }
+            }
+          }
+        }
+      }
+      return { frames: frames.length, mirrored: true }
+    },
+    {
+      base: url,
+      width: left.width,
+      height: left.height,
+      frames: [...new Set(Object.values(left.timeline).flat().map((entry) => entry[0]))],
+    },
+  )
+  expect(result).toEqual({ frames: 32, mirrored: true })
+})
+
+
+test('exported rooms keep water under special overlay glyphs', async ({ request }) => {
+  const episode: Episode = await (await request.get(url + 'game/episode5.json')).json()
+  const room = episode.rooms[1013]
+  expect(room.grid[18].slice(7, 9)).toBe('LL')
+  expect(room.grid[19].slice(8, 10)).toBe('LL')
+  expect(room.water?.[18 * 50 + 7]).toBeTruthy()
+  expect(room.water?.[18 * 50 + 8]).toBeTruthy()
+  expect(room.water?.[19 * 50 + 8]).toBeTruthy()
+  expect(room.water?.[19 * 50 + 9]).toBeTruthy()
+  expect(room.water?.[18 * 50 + 2]).toBeTruthy()
+})

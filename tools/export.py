@@ -41,13 +41,65 @@ def bitmap(name, black_key=False):
 textures = {}
 
 
+@cache
+def element_registry():
+    groups = {}
+    elements = {}
+    for ini in sorted((DATA / 'Elements').glob('*.ini')):
+        text = ini.read_text('cp1251')
+        for match in re.finditer(r'\*GROUP\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S | re.I):
+            name, body = match.group(1).strip(), match.group(2)
+            path = re.search(r'\*PATH\s+([^\r\n]+)', body, re.I)
+            groups[name.lower()] = path.group(1).strip() if path else ''
+    for ini in sorted((DATA / 'Elements').glob('*.ini')):
+        text = ini.read_text('cp1251')
+        for match in re.finditer(r'\*ELEMENT\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S | re.I):
+            name, body = match.group(1).strip(), match.group(2)
+            belongs = re.search(r'\*BELONGS_TO_GROUP\s+([^\r\n]+)', body, re.I)
+            if not belongs:
+                continue
+            group = groups.get(belongs.group(1).strip().lower())
+            if group is None:
+                continue
+            base = f'Elements/{group}/{name}'
+            key = (base + '.jpg').replace('\\', '/').lower()
+            alpha = (base + 'a.jpg').replace('\\', '/').lower()
+            elements[name.lower()] = dict(
+                image=key,
+                has_alpha=alpha in paths,
+                alpha_image=alpha,
+            )
+    return elements
+
+
+def element_info(name):
+    info = element_registry().get(name.lower())
+    if info and info['image'] in paths:
+        return info
+    return None
+
+
+def element_available(name, lib):
+    if element_info(name) is not None:
+        return True
+    if name.lower() in element_registry():
+        return False
+    return bool(lib.get(name))
+
+
+def alpha_mask(path):
+    return Image.open(resolve(path)).convert('RGB').getchannel('R')
+
+
 def texture(lib, name):
-    info = lib.get(name)
+    info = lib.get(name) or element_info(name)
+    if not info:
+        raise KeyError(name)
     key = info['image'].lower()
     if key not in textures:
         img = Image.open(resolve(key)).convert('RGBA')
         if info['has_alpha']:
-            img.putalpha(Image.open(resolve(info['alpha_image'])).convert('L'))
+            img.putalpha(alpha_mask(info['alpha_image']))
         textures[key] = f'tile{len(textures)}'
         img.save(OUT / (textures[key] + '.png'))
     return textures[key]
@@ -172,8 +224,6 @@ def export_episode(index, name):
 
     lib = elements.library_for_level(str(DATA / 'Elements'), str(resolve(folder+'episode.ini')))
     opened, closed = setting('Gate Opened'), setting('Gate Closed')
-    if name == 'Last1' and not lib.get(opened):
-        opened, closed = 'Openwodgate0012', 'Openwodgate0000'
     rooms = {}
     secret_index = 0
     gems = gem_elements()
@@ -223,6 +273,8 @@ def export_episode(index, name):
         for obj in placed:
             if not (obj['visible'] or obj['faith']):
                 continue
+            if not element_available(obj['name'], lib):
+                continue
             tile = texture(lib, obj['name'])
             kind = ''
             if obj['name'].lower() == opened.lower():
@@ -253,6 +305,8 @@ def export_episode(index, name):
             grid=rows, items=room['items'], enemies=room['creatures'],
             hazards={j*50+i:c['hostile'] for j,row in enumerate(grid['cells'])
                      for i,c in enumerate(row) if c['hostile']},
+            water={j*50+i:c.get('water', 0) for j,row in enumerate(grid['cells'])
+                   for i,c in enumerate(row) if c.get('water', 0)},
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
             clear=head['on_clear_event'],mode=head['light_mode'], lights=level_lights(path),
@@ -455,6 +509,7 @@ for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
     export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','bonus','go','jump','fall','strike'})
     bitmap(f'Weapon/Icons/{icon}.bmp').save(OUT / (hero+'Icon.png'))
 export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
+export_clips('TraderLeft','Creatures/Vivarus/CreatureLeft.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
 bitmap('Map/message.bmp').save(OUT / 'message.png')
