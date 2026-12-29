@@ -1,15 +1,39 @@
 import type Phaser from 'phaser'
+import { solid, water } from './movement'
 import type { ProjectileEffects } from './weapons'
+import type { Room } from './world'
 
 type Particle = { sprite: Phaser.GameObjects.Image; dx: number; dy: number; age: number; row: number }
 type Sparkle = { sprite: Phaser.GameObjects.Image; age: number }
+type Bubble = {
+  sprite: Phaser.GameObjects.Image
+  x: number
+  y: number
+  type: number
+  frame: number
+  counter: number
+  life: number
+  vy: number
+}
+type WaterCell = { index: number; water: number }
 const STAR_FRAMES = 6
 const FALLBACK_STAR = 'sparkle'
+const BUBBLE_FRAMES = 20
+const BUBBLE_LIFE = 150
 type SparkleTexture = { frames?: Record<string, unknown> }
+
+function waterType(hazard: number | undefined) {
+  if (hazard === 8) return 3
+  if (hazard === 10) return 2
+  return 1
+}
 
 export class Effects implements ProjectileEffects {
   private pool: Particle[] = []
   private sparkles: Sparkle[] = []
+  private bubbles: Bubble[] = []
+  private waterCells: WaterCell[] = []
+  private grid: string[] = []
   private starKey = 'stars'
   constructor(
     private scene: Phaser.Scene,
@@ -56,6 +80,77 @@ export class Effects implements ProjectileEffects {
   clear() {
     this.pool = []
     this.sparkles = []
+    for (const bubble of this.bubbles) bubble.sprite.destroy()
+    this.bubbles = []
+  }
+  setRoom(room: Pick<Room, 'grid' | 'hazards'>) {
+    this.grid = room.grid ?? []
+    this.waterCells = []
+    for (let row = 0; row < 35; row++) {
+      for (let column = 0; column < 50; column++) {
+        if (!water(this.grid[row]?.[column])) continue
+        this.waterCells.push({
+          index: row * 50 + column,
+          water: waterType(room.hazards?.[row * 50 + column]),
+        })
+      }
+    }
+  }
+  private spawnBubble(cell: WaterCell) {
+    const x = (cell.index % 50) * 16
+    const y = Math.trunc(cell.index / 50) * 16
+    const sprite = this.scene.add.image(x, y, 'particles', (cell.water - 1) * BUBBLE_FRAMES)
+    sprite.setOrigin(0).setVisible(false)
+    this.group.add(sprite)
+    this.bubbles.push({
+      sprite,
+      x,
+      y,
+      type: cell.water,
+      frame: 0,
+      counter: 1,
+      life: BUBBLE_LIFE,
+      vy: -1,
+    })
+  }
+  private tickBubbles(frameCounter?: number) {
+    if (frameCounter !== undefined && (frameCounter & 3) === 0 && this.waterCells.length) {
+      const random = Math.floor(Math.random() * 32768)
+      this.spawnBubble(this.waterCells[random % this.waterCells.length])
+    }
+    this.bubbles = this.bubbles.filter((bubble) => {
+      bubble.y += bubble.vy
+      const column = Math.max(0, Math.min(49, Math.trunc(bubble.x * 0.0625)))
+      const row = Math.max(0, Math.min(34, Math.trunc(bubble.y * 0.0625)))
+      const cell = this.grid[row]?.[column]
+      if (solid(cell) || !water(cell)) {
+        bubble.sprite.destroy()
+        return false
+      }
+      bubble.counter--
+      if (bubble.counter === 0) {
+        bubble.frame++
+        bubble.counter = 2
+        bubble.vy = -3
+        if (bubble.frame > BUBBLE_FRAMES) {
+          bubble.sprite.destroy()
+          return false
+        }
+      } else {
+        bubble.vy = 0
+      }
+      bubble.life--
+      if (bubble.life === 0) {
+        bubble.sprite.destroy()
+        return false
+      }
+      bubble.sprite.x = bubble.x
+      bubble.sprite.y = bubble.y
+      bubble.sprite.setVisible(bubble.frame > 0)
+      if (bubble.frame > 0)
+        bubble.sprite.setFrame((bubble.type - 1) * BUBBLE_FRAMES + bubble.frame - 1)
+      return true
+    })
   }
   private emit(x: number, y: number, dx: number, dy: number, row: number, size = 0) {
     if (this.pool.length >= 300) return
@@ -106,7 +201,8 @@ export class Effects implements ProjectileEffects {
     this.group.add(sprite)
     this.sparkles.push({ sprite, age: 0 })
   }
-  tick() {
+  tick(frameCounter?: number) {
+    this.tickBubbles(frameCounter)
     this.pool = this.pool.filter((p) => {
       p.age++
       const s = p.sprite

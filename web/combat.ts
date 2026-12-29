@@ -372,9 +372,9 @@ export class Combat {
     }
   }
 
-  tick(fire: boolean) {
+  tick(fire: boolean, frameCounter?: number) {
     this.frame++
-    this.effects.tick()
+    this.effects.tick(frameCounter)
     this.shots.now = this.now
     if (this.immune) this.immune--
     for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
