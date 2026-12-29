@@ -99,6 +99,20 @@ export function itemBob(frame: number, slot: number, fly: number) {
   return fly === 0 ? 0 : Math.trunc(triangleWave(frame, (slot & 15) + fly * 10) / fly)
 }
 
+export function inPickupBox(
+  item: { x: number; y: number },
+  hero: { x: number; y: number },
+  height: number,
+  halfWidth = 48,
+) {
+  return (
+    item.x > hero.x - halfWidth &&
+    item.x < hero.x + halfWidth &&
+    item.y > hero.y - height &&
+    item.y < hero.y
+  )
+}
+
 const EPISODE_KEY = 'KeyMain'
 const UNTOUCHABLE = new Set(['Teleport'])
 

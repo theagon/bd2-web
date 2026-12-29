@@ -19,6 +19,7 @@ import {
   countHiddenGems,
   countsTowardCollected,
   createItemAnimator,
+  inPickupBox,
   itemAnimatorEvent,
   itemAnimatorFrame,
   itemBob,
@@ -581,7 +582,7 @@ class Game extends Phaser.Scene {
       },
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
-      () => this.stats.clock.seconds * 1000,
+      () => this.gameNow,
     )
 
     this.music.interrupt('shop')
@@ -1244,7 +1245,7 @@ class Game extends Phaser.Scene {
     this.completionStats = {
       episodePath: this.episode.name,
       episodeTitle: episodeTitle(this.episode),
-      seconds: this.stats.clock.seconds,
+      seconds: Math.floor(this.gameNow / 1000),
       itemsCollected: this.inv.itemsCollected,
       itemsTotal: this.itemsTotal,
       secretsCollected: this.inv.secretGemsCollected,
@@ -1286,6 +1287,8 @@ class Game extends Phaser.Scene {
     const keys = this.settings.data.keys
     if (keys.fire && code === keys.fire) return 'ControlLeft'
     if (keys.jump && code === keys.jump) return 'Space'
+    if (code === 'ControlLeft' && keys.fire !== 'ControlLeft') return ''
+    if (code === 'Space' && keys.jump !== 'Space') return ''
     return this.screenCode(code)
   }
 
@@ -2986,8 +2989,7 @@ class Game extends Phaser.Scene {
   private collect() {
     const h = this.hero
     for (const [item, sprite] of this.pickups) {
-      if (item.x < h.x - 48 || item.x >= h.x + 48 || item.y < h.y - this.player.height || item.y >= h.y)
-        continue
+      if (!inPickupBox(item, h, this.player.height)) continue
       const name = item.name
       if (name === 'BagSurprise') this.combat.surprise(item.x, item.y)
       let sound = ''

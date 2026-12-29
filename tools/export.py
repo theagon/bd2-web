@@ -415,7 +415,7 @@ for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Sh
     if 'TIME' in fields:
         bitmap('Shop/Icons/'+icon).save(OUT/(name+'Icon.png'))
     goods.append(dict(name=name,title=strings.get(name,name).strip(),price=int(fields['PRICE']),
-                      quantity=int(fields.get('QUANTITY',0)),time=int(fields.get('TIME',0)),
+                      quantity=int(fields.get('QUANTITY',1)),time=int(fields.get('TIME',0)),
                       hero=int(fields.get('WHO_CAN_BUY',0)),weapon=fields['BUY_EVENT'].partition(',')[2]))
 for source in ('Shop/board.bmp','Shop/Shelf.bmp'):
     bitmap(source).save(OUT/(Path(source).stem+'.png'))
