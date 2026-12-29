@@ -455,7 +455,9 @@ export class Combat {
       if (u.data.hp > 0) continue
       const original = this.originals.get(u.data)
       if (original) {
-        this.inv.score += Math.trunc(original.max / 2)
+        const reward = Math.trunc(original.max / 2)
+        this.inv.score += reward
+        this.popups.add(Math.trunc(u.body.x), Math.trunc(u.body.y), reward)
         original.revive = this.now + 180000
       }
       if (u.type === '-bb-_Gribarus') this.shots.destroySeeds()
