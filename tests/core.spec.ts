@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { Hero, Level, solid } from '../web/movement'
 import { knightJump } from '../web/monsters'
 import { Inventory } from '../web/shop'

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures'
 import { AmbientSounds, ambientPan } from '../web/ambient'
 import { ResourcePlan } from '../web/plan'
 import { Monster } from '../web/monsters'

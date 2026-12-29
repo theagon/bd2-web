@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { Hero, Level, solid } from '../web/movement'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'

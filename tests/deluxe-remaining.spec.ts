@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 import { Combat, chooseTarget } from '../web/combat'
 import { Effects } from '../web/effects'
 import {

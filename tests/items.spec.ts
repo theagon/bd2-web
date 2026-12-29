@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { itemBob, itemDefinition, itemSparklePoint, triangleWave } from '../web/items'
 
 test('items bob with the original triangle wave and fall back for v1 packs', () => {

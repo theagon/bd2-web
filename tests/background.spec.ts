@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { Combat } from '../web/combat'
 import { Monster } from '../web/monsters'
 import { ItemMotion, flyTo, popOut, updateRoomItems, type ItemState } from '../web/items'

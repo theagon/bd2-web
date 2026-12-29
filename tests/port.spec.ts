@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { Inventory } from '../web/shop'
 import { Projectiles } from '../web/weapons'
 import type { World, Episode } from '../web/world'

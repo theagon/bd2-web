@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 import { Playtime } from '../web/playtime'
 
 test('playtime excludes spectators and idle time and retains partial minutes', () => {
