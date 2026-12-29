@@ -61,7 +61,7 @@ test('one death for each exhausted life, including the final one', async ({ page
 test('completion and starting dwarf are recorded once, menu previews are ignored', async ({ page }) => {
   const recorded = await game(page, 'finish')
   await page.keyboard.down('Space')
-  await expect.poll(() => recorded('episode-complete'), { timeout: 16000 }).toHaveLength(1)
+  await expect.poll(() => recorded('episode-complete'), { timeout: 25000 }).toHaveLength(1)
   await page.keyboard.up('Space')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight')

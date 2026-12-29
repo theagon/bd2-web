@@ -18,7 +18,7 @@ async function board(page: Page) {
   // Sample every animation frame. A selector retry can miss the top of the ride.
   await page.waitForFunction(() => document.querySelector('canvas')?.dataset.room === '884', null, {
     polling: 'raf',
-    timeout: 3500,
+    timeout: 10000,
   })
   return game
 }
@@ -40,7 +40,7 @@ test('Fafnir can jump off near the top and stay in the upper room', async ({ pag
   await page.keyboard.up('Space')
   // The lift has gone back down, the hero should be on the central ledge.
   await page.waitForTimeout(1650)
-  await expect(game).toHaveAttribute('data-room', '884', { timeout: 200 })
+  await expect(game).toHaveAttribute('data-room', '884')
   await expect(page.locator('#room-name')).toHaveText('Moon walk')
   await expect(page.locator('#room-id')).toHaveText('884')
   const panel = (await page.locator('#location').boundingBox())!

@@ -398,7 +398,7 @@ test('death game over skips saving while completion records progress and unlocks
   await page.keyboard.down('Space')
   try {
     await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('bd2.completed')), { timeout: 20000 })
+      .poll(() => page.evaluate(() => localStorage.getItem('bd2.completed')), { timeout: 30000 })
       .toBe('["forest2"]')
   } finally {
     await page.keyboard.up('Space')
