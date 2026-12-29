@@ -8,7 +8,7 @@ import { Resources } from './resources'
 import Phaser from 'phaser'
 import { Hero } from './movement'
 import { Combat, playerVisible } from './combat'
-import { Music } from './music'
+import { Music, type Track } from './music'
 import { AmbientSounds } from './ambient'
 import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
@@ -310,6 +310,9 @@ class Game extends Phaser.Scene {
   private progress!: Progress
   private inv!: Inventory
   private music!: Music
+  private shopReturn?: { tracks: Track[]; key: string }
+  private machinePreviousTrack = ''
+  private machinePreviousPlaylist?: { tracks: Track[]; key: string }
   private ambient!: AmbientSounds
   private ambientTime = 0
   private shop?: Shop
@@ -322,6 +325,7 @@ class Game extends Phaser.Scene {
   private secretsTotal = 0
   private found = 0
   private elapsed = 0
+  private musicElapsed = 0
   private portalTime = 0
   private openMessage: string | null = null
   private scrollSprites: { message: RoomMessage; sprite: Phaser.GameObjects.Image }[] = []
@@ -383,7 +387,7 @@ class Game extends Phaser.Scene {
   ]
   private uiTexture!: Phaser.Textures.CanvasTexture
   private uiImage!: Phaser.GameObjects.Image
-  private menuTracks: import('./music').Track[] = [
+  private menuTracks: Track[] = [
     ['mines2', 120],
     ['mines2', 120],
     ['shop', 180],
@@ -505,7 +509,11 @@ class Game extends Phaser.Scene {
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
     // v1 packs predate menuPlaylist; the root tracks are part of the pack.
     this.menuTracks = world.menuPlaylist ?? this.menuTracks
-    this.music = new Music(this.atTitle ? this.menuTracks : e.playlist)
+    this.music = new Music(
+      this.atTitle ? this.menuTracks : e.playlist,
+      this.atTitle ? 'menu' : 'episode:' + e.name,
+      world.musicLoops,
+    )
     this.ambient = new AmbientSounds({
       has: (name) => !!this.sampleFile(name),
       play: (name, volume, pan) => this.playSample(name, volume, pan),
@@ -578,14 +586,18 @@ class Game extends Phaser.Scene {
       },
       () => {
         touchMode(false)
-        this.music.resume()
+        if (this.shopReturn)
+          this.music.loadPlaylist(this.shopReturn.tracks, this.shopReturn.key)
       },
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
       () => this.gameNow,
     )
 
-    this.music.interrupt('shop')
+    this.shopReturn = this.music.playlistKey
+      ? { tracks: this.music.playlistTracks, key: this.music.playlistKey }
+      : undefined
+    this.music.play('shop')
     touchMode(true)
     this.repeatCode = undefined
     this.shop.open()
@@ -593,10 +605,19 @@ class Game extends Phaser.Scene {
 
   private openMachine() {
     this.machine ??= new Machine(this, this.inv, () => {
-      this.music.resume()
+      if (this.machinePreviousPlaylist)
+        this.music.loadPlaylist(
+          this.machinePreviousPlaylist.tracks,
+          this.machinePreviousPlaylist.key,
+        )
+      else if (this.machinePreviousTrack) this.music.play(this.machinePreviousTrack)
       this.shop?.resume()
     })
-    this.music.interrupt('forest')
+    this.machinePreviousTrack = this.music.currentTrack
+    this.machinePreviousPlaylist = this.music.playlistKey
+      ? { tracks: this.music.playlistTracks, key: this.music.playlistKey }
+      : undefined
+    this.music.play('forest')
     touchMode(true)
     this.repeatCode = undefined
     this.machine.open()
@@ -776,7 +797,9 @@ class Game extends Phaser.Scene {
   }
 
   private applySave(save: SaveData) {
+    const fromTitle = this.atTitle
     this.atTitle = false
+    if (fromTitle) this.music.pauseLoading()
     delete this.game.canvas.dataset.menu
     delete this.game.canvas.dataset.menuLoad
     delete this.game.canvas.dataset.storageError
@@ -862,6 +885,10 @@ class Game extends Phaser.Scene {
     this.applySettings()
 
     const show = () => {
+      if (fromTitle) {
+        this.music.loadPlaylist(this.episode.playlist, 'episode:' + this.episode.name)
+        this.music.resumeLoading()
+      }
       this.showRoom()
       this.combat.silentKill()
       this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
@@ -984,7 +1011,6 @@ class Game extends Phaser.Scene {
   private applySettings(repaint = false) {
     const data = this.settings.data
     this.music?.setVolume(data.musicVolume)
-    if (this.sound) this.sound.volume = data.soundVolume / 100
     this.gamepad.setEnabled(data.gamepad)
     if (repaint && this.surface && this.episode && this.hero) {
       const room = this.episode.rooms[this.hero.room]
@@ -1007,6 +1033,7 @@ class Game extends Phaser.Scene {
     this.repeatCode = undefined
     this.repeatElapsed = 0
     delete this.game.canvas.dataset.episodeStatus
+    if (screen === 'menu') this.ensureMenuMusic()
     this.screen = screen
     this.screenTicks = 0
     if (screen === 'title') this.titleWaitingForFireRelease = this.down('fire')
@@ -1058,7 +1085,6 @@ class Game extends Phaser.Scene {
     this.helpIdleIndex = 0
     this.helpNextIdle = 0
     this.helpNextAmbient = 0
-    this.helpAmbientCount = 0
     this.helpTrader.play(this.clipTimelines('Trader').stayleft)
     for (let i = 0; i < 2; i++) {
       const hero = this.helpHeroes[i]
@@ -1159,9 +1185,13 @@ class Game extends Phaser.Scene {
     this.showScreen('menu')
   }
 
+  private ensureMenuMusic() {
+    if (this.music.playlistKey !== 'menu')
+      this.music.loadPlaylist(this.menuTracks, 'menu')
+  }
+
   private openMainMenu() {
     this.atTitle = true
-    this.music?.setTracks(this.menuTracks)
     this.ambient?.reset()
     try {
       history.replaceState(null, '', location.pathname + (touchEnabled ? '?touch=1' : ''))
@@ -1183,7 +1213,7 @@ class Game extends Phaser.Scene {
   }
 
   private openScores(score: number, menuMusic = false) {
-    if (menuMusic) this.music?.setTracks(this.menuTracks)
+    if (menuMusic) this.ensureMenuMusic()
     this.scoreTyped = ''
     this.scoreHighlight = -1
     this.scoreState = 'showing'
@@ -1254,10 +1284,11 @@ class Game extends Phaser.Scene {
       moneyBet: this.inv.moneyBet,
       moneyWon: this.inv.moneyWon,
     }
-    this.music.interrupt('shop')
-    this.assets.require(this.assets.plan.results(), 'Loading results', () =>
-      this.showScreen('completed'),
-    )
+    this.music.loadPlaylist(this.menuTracks, 'menu')
+    this.assets.require(this.assets.plan.results(), 'Loading results', () => {
+      this.music.play('shop')
+      this.showScreen('completed')
+    })
   }
 
   private finishCompleted() {
@@ -1267,7 +1298,7 @@ class Game extends Phaser.Scene {
       this.sparks = []
       this.endingTicks = 0
       this.endingElapsed = 0
-      this.music.interrupt('bonus')
+      this.music.play('bonus')
       this.showScreen('ending')
     } else {
       this.openScores(this.completionStats.score)
@@ -1587,10 +1618,10 @@ class Game extends Phaser.Scene {
         break
       case 4:
         this.helpPage = 0
-        this.music.interrupt('shop')
-        this.assets.require(this.assets.plan.help(), 'Loading help', () =>
-          this.showScreen('help'),
-        )
+        this.assets.require(this.assets.plan.help(), 'Loading help', () => {
+          this.music.play('shop')
+          this.showScreen('help')
+        })
         break
       case 5:
         this.showScreen('credits')
@@ -1800,7 +1831,6 @@ class Game extends Phaser.Scene {
       }
     }
     if (this.screenTicks > 10 && code === 'Escape') {
-      this.music.resume()
       this.menuSelection = 4
       this.showScreen('menu')
     }
@@ -3305,7 +3335,13 @@ class Game extends Phaser.Scene {
   }
 
   update(_: number, delta: number) {
-    if (!this.started || this.assets.waiting) return
+    if (!this.started) return
+    this.musicElapsed += Math.min(delta, 250)
+    while (this.musicElapsed >= 16) {
+      this.musicElapsed -= 16
+      this.music.tick()
+    }
+    if (this.assets.waiting) return
     this.syncAnimations()
     this.pollGamepad()
     if (this.openMessage !== null) {
@@ -3332,7 +3368,6 @@ class Game extends Phaser.Scene {
         this.drawnCursorFrame = cursor
         this.redrawOverlay()
       }
-      this.music.tick()
       if (this.screen === 'title') {
         if (this.titleWaitingForFireRelease && !this.down('fire'))
           this.titleWaitingForFireRelease = false
@@ -3392,7 +3427,6 @@ class Game extends Phaser.Scene {
       this.openMessage === null
     ) {
       this.elapsed -= 16
-      this.music.tick()
       this.tick()
       this.updateHud()
       finishInputTick()

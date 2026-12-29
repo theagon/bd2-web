@@ -113,6 +113,8 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(() => {
+    const played: { src: string; currentTime: number }[] = []
+    ;(window as unknown as { __played: typeof played }).__played = played
     document.addEventListener(
       'playing',
       (event) => {
@@ -125,7 +127,10 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
     window.Audio = class extends native {
       constructor(url?: string) {
         super(url)
-        this.addEventListener('playing', () => (document.body.dataset.track = this.currentSrc))
+        this.addEventListener('playing', () => {
+          document.body.dataset.track = this.currentSrc
+          played.push({ src: this.currentSrc, currentTime: this.currentTime })
+        })
       }
     }
   })
@@ -160,10 +165,20 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
   await page.keyboard.up('d')
   await page.screenshot({ path: info.outputPath('machine-win.png') })
 
-  // Back to the shop restores its music, then leaving restores the episode music.
+  // Back to the shop restarts its theme from the beginning, then leaving fades to the episode playlist.
   await page.keyboard.press('Escape')
   await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/i, { timeout: 5000 })
+  const shop = await page.evaluate(
+    () =>
+      (window as unknown as { __played: { src: string; currentTime: number }[] }).__played.filter(
+        (entry) => /shop\.ogg/i.test(entry.src),
+      ),
+  )
+  expect(shop.length).toBeGreaterThanOrEqual(2)
+  expect(shop.at(-1)!.currentTime).toBeLessThan(0.5)
   await page.keyboard.press('Escape')
+  await page.waitForTimeout(150)
+  await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/i)
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/i, { timeout: 10000 })
 
   await page.keyboard.press('Escape')

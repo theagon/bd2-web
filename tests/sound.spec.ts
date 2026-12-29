@@ -160,6 +160,26 @@ test('a sound that fails to start is destroyed instead of tracked', () => {
   expect(destroyed()).toBe(1)
 })
 
+test('playSound filters TERRIFIC samples and fixes each voice gain at trigger time', () => {
+  const { scene, created, played } = fakeSoundScene()
+  const settings = { data: { parentMode: true, soundVolume: 40 } }
+  ;(scene as unknown as { settings: typeof settings }).settings = settings
+  const world = fakeWorld({ 'shop.chain': 2 })
+  expect(
+    playSound(scene as never, { ...world, terrificSamples: ['Shop.Chain'] }, 'Shop.Chain'),
+  ).toBe(false)
+  expect(created).toEqual([])
+  expect(played).toEqual([])
+
+  settings.data.parentMode = false
+  playSound(scene as never, world, 'shop.chain')
+  expect(created[0].config).toEqual({ volume: 0.4 })
+  settings.data.soundVolume = 100
+  playSound(scene as never, world, 'shop.chain')
+  expect(created[0].config).toEqual({ volume: 0.4 })
+  expect(created[1].config).toEqual({ volume: 1 })
+})
+
 test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', async ({ page }: { page: Page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -270,7 +290,7 @@ test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', 
     'level.teleport',
   ]) {
     expect(calls.find((call) => call.key === key)?.config).toEqual({
-      volume: 0.5,
+      volume: 0.25,
       pan: 0.5,
     })
   }
@@ -298,7 +318,7 @@ test('Level one-shot sounds use music volume, pan 50 and original MAX_SOURCES', 
         __soundCalls: { key: string; config?: Record<string, unknown> }[]
       }).__soundCalls.filter((call) => call.key === 'level.emptyblockblow').at(-1)?.config,
   )
-  expect(capped).toEqual({ volume: 1, pan: 0.5 })
+  expect(capped).toEqual({ volume: 0.5, pan: 0.5 })
   expect(errors).toEqual([])
 })
 
