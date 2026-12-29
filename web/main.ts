@@ -2769,6 +2769,7 @@ class Game extends Phaser.Scene {
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport') this.pickups.set(item, sprite)
     }
     this.combat.enter(room.enemies, this.units)
+    this.combat.effects.setRoom(room)
     this.ambient.enterScreen(String(id), room.sounds, room.links)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
@@ -3083,7 +3084,7 @@ class Game extends Phaser.Scene {
       ].join()
     const old = state()
     const lives = this.inv.lives
-    this.combat.tick(this.down('fire'))
+    this.combat.tick(this.down('fire'), this.frameCounter)
     this.sparkleItems()
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
