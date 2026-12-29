@@ -308,6 +308,7 @@ def export_clips(name, source, actions=None):
     black_key = uses_black_key(source)
     folder = source.rsplit('/', 1)[0]
     width, height = data['params']['bitmap_size']
+    offset_x = data['params'].get('offset_x', 0)
     frames = []
     seen = {}
     timeline = {}
@@ -344,7 +345,7 @@ def export_clips(name, source, actions=None):
     if name in ('Dwarf1Shop', 'Dwarf2Shop'):
         pose = 'stayright' if name == 'Dwarf1Shop' else 'stayleft'
         frames[timeline[pose][0][0]].save(OUT / ('guide-' + pose + '.png'))
-    clips[name] = dict(width=width, height=height, timeline=timeline)
+    clips[name] = dict(width=width, height=height, offsetX=offset_x, timeline=timeline)
 
 
 items = set()

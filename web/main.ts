@@ -23,7 +23,7 @@ import {
   revealHiddenItems,
   updateRoomItems,
 } from './items'
-import { Episode, Item, Lift, World, isTerrificSample, paint } from './world'
+import { creatureDisplayOrigin, Episode, Item, Lift, World, isTerrificSample, paint } from './world'
 import { playSound } from './sound'
 import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
@@ -504,6 +504,7 @@ class Game extends Phaser.Scene {
     this.objects = this.add.container().setDepth(-5)
     this.units = this.add.container().setDepth(-2)
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
+    this.setPlayerOrigin()
     this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
     this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
@@ -552,6 +553,7 @@ class Game extends Phaser.Scene {
       () => {
         this.game.canvas.dataset.hero = this.inv.name
         this.player.stop().setTexture(this.inv.name)
+        this.setPlayerOrigin()
         this.showHud()
       },
       () => {
@@ -831,6 +833,7 @@ class Game extends Phaser.Scene {
     this.controls.clear()
     this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
+    this.setPlayerOrigin()
     touchMode(false)
     this.applySettings()
 
@@ -838,6 +841,7 @@ class Game extends Phaser.Scene {
       this.showRoom()
       this.combat.silentKill()
       this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
+      this.setPlayerOrigin()
     }
     this.ambientTime = 0
     this.ambient.loadEpisode(this.episode)
@@ -920,6 +924,12 @@ class Game extends Phaser.Scene {
 
   private strings() {
     return ((this.cache.json.get('world') as World | undefined)?.strings ?? {}) as Record<string, string>
+  }
+
+  private setPlayerOrigin() {
+    const world = this.cache.json.get('world') as World | undefined
+    const origin = creatureDisplayOrigin(world?.clips[this.inv.name], this.inv.name, 1)
+    if (origin) this.player.setDisplayOrigin(origin.x, origin.y)
   }
 
   private applySettings(repaint = false) {

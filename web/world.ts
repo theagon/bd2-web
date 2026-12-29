@@ -1,7 +1,20 @@
 import Phaser from 'phaser'
 import { Level } from './movement'
 
-export type Clip = { width: number; height: number; timeline: Record<string, [number, number, string][]> }
+export type Clip = {
+  width: number
+  height: number
+  offsetX?: number
+  timeline: Record<string, [number, number, string][]>
+}
+const TRITON_OFFSET_X = 30
+
+export function creatureDisplayOrigin(clip: Clip | undefined, type: string, direction: number) {
+  if (!clip) return null
+  const offset = clip.offsetX ?? (type === '-bb-_Triton' ? TRITON_OFFSET_X : 0)
+  return { x: clip.width / 2 - direction * offset, y: clip.height - 2 }
+}
+
 export type Item = { name: string; x: number; y: number; score: number; slot?: number; secret?: boolean }
 export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: number; boss: boolean }
 export type SoundRecord = [string, number, number, number, number, number]
