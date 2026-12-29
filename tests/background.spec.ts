@@ -161,7 +161,7 @@ test('background monsters move without a target and never fire or play a targeti
     )
     for (let i = 0; i < 400; i++) {
       shots.now += 16
-      unit.tick(null, false, false)
+      unit.tick(null, false, false, false)
     }
     expect(Number.isFinite(sprite.x + sprite.y), type).toBe(true)
     expect(fired, type).toBe(0)

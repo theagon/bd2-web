@@ -128,7 +128,14 @@ export class Projectiles {
     private scene: Phaser.Scene,
     private world: World,
     private wall: (x: number, y: number) => boolean,
-    private spawn: (kind: string, x: number, y: number, hostile: boolean, life: number) => void,
+    private spawn: (
+      kind: string,
+      x: number,
+      y: number,
+      hostile: boolean,
+      life: number,
+      fromSeed?: boolean,
+    ) => void,
     private drain: (p: Point, limit: number) => void,
   ) {}
 
@@ -179,7 +186,7 @@ export class Projectiles {
         break
       }
       case 'helicopter': {
-        let direction = n + random(2 * d) - d
+        let direction = n + (d > 0 ? random(2 * d) : 0) - d
         if (direction === 0) direction = random(10)
         if (angle > 89 && angle < 270) direction = 180 - direction
         launch(direction)
@@ -296,7 +303,7 @@ export class Projectiles {
         const x = Math.trunc(b.x),
           y = Math.trunc(b.y)
         this.effects?.explode(x, y, 16)
-        this.spawn(mode === 1 ? 'Bee' : 'Bat', x, y, true, 5000 + random(10000))
+        this.spawn(mode === 1 ? 'Bee' : 'Bat', x, y, true, 5000 + random(10000), true)
         b.gone = true
         b.hit = ''
       }

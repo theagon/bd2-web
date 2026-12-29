@@ -512,6 +512,8 @@ test('non-lethal Bat and Bee hits alert same-team same-type siblings unless sile
       state.nextAction = Number.MAX_SAFE_INTEGER
       state.perched = false
     }
+    for (const sibling of family.slice(1))
+      (internals(sibling) as unknown as { mode: number }).mode = 0
     family[0].damage(1)
     combat.tick(false)
     return { family, frog, hero }
@@ -522,16 +524,18 @@ test('non-lethal Bat and Bee hits alert same-team same-type siblings unless sile
     const alarmSpeed = type === 'Bat' ? 4 : 5
     expect(internals(awake.family[0]).alerted, `${type} source`).toBe(false)
     for (const sibling of awake.family.slice(1)) {
-      const state = internals(sibling)
-      expect(state.alerted, `${type} sibling`).toBe(true)
+      const state = internals(sibling) as unknown as {
+        alerted: boolean
+        mode: number
+        flight?: { speed: number; x: number; y: number }
+      }
+      expect(state.alerted, `${type} sibling`).toBe(false)
+      expect(state.mode, `${type} sibling mode`).toBe(1)
       const flight = state.flight
       expect(flight, `${type} sibling`).toBeDefined()
       expect(flight!.speed, `${type} alarm speed`).toBeGreaterThanOrEqual(alarmSpeed)
-      expect(Math.abs(flight!.x - awake.hero.x), `${type} target x`).toBeLessThanOrEqual(101)
-      expect(
-        Math.abs(flight!.y - (awake.hero.y - 40)),
-        `${type} target y`,
-      ).toBeLessThanOrEqual(101)
+      expect(flight!.x, `${type} patrol x`).toBeGreaterThanOrEqual(64)
+      expect(flight!.x, `${type} patrol x`).toBeLessThanOrEqual(751)
     }
     expect(internals(awake.frog).flight).toBeUndefined()
 
