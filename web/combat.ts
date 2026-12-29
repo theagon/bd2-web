@@ -95,8 +95,6 @@ export class Combat {
   }
 
   private drainGold(p: Point, limit: number) {
-    const height = this.world.clips[this.inv.name]?.height ?? 64
-    if (Math.hypot(p.x - this.hero.x, p.y - (this.hero.y - height / 2)) >= 50) return
     const amount = limit < 2 ? 1 : 1 + random(limit - 1)
     if (this.inv.score > 0) this.popups.add(Math.trunc(p.x), Math.trunc(p.y), -amount)
     this.inv.score = Math.max(0, this.inv.score - amount)
@@ -303,9 +301,13 @@ export class Combat {
 
   leave() {
     if (this.current < 0) return
-    this.popups.clear()
     const state = this.rooms.get(this.current)
-    if (state) for (const unit of state.units) this.detach(unit)
+    if (state)
+      for (const unit of state.units) {
+        const sprite = unit.body
+        this.detach(unit)
+        sprite.destroy?.()
+      }
     this.units = []
     this.bosses = []
     this.bossFrame.setVisible(false)
@@ -317,9 +319,10 @@ export class Combat {
     if (this.current >= 0) this.leave()
     this.shots.group = group
     this.popups.attach(group)
-    this.effects = new Effects(this.scene, group)
-    this.shots.effects = this.effects
-    this.shots.shots = []
+    if (!this.effects) {
+      this.effects = new Effects(this.scene, group)
+      this.shots.effects = this.effects
+    }
     const roomId = this.hero.room
     const state = this.roomState(roomId, enemies)
     for (const data of enemies) this.original(data)
@@ -347,8 +350,10 @@ export class Combat {
       unit.body.destroy?.()
     }
     this.units.splice(0, this.units.length, ...survivors)
+    for (const shot of this.shots.shots) shot.sprite?.destroy()
     this.shots.shots = []
     this.popups?.clear()
+    this.effects?.clear()
     this.drawBoss()
   }
 
@@ -391,14 +396,15 @@ export class Combat {
   }
 
   private hurt(power: number, hit: string) {
-    if (this.immune || this.inv.has('Ring1') || power <= 0) return
-    this.inv.hp -= power
-    this.immune = 63
-    if (hit === 'slow') this.hero.slow = 63
-    if (this.inv.hp <= 0 && this.inv.lives > 0) {
-      this.inv.lives--
-      this.inv.hp = this.inv.maxHp
+    if (!(this.immune || this.inv.has('Ring1') || power <= 0)) {
+      this.inv.hp -= power
+      this.immune = 63
+      if (this.inv.hp <= 0 && this.inv.lives > 0) {
+        this.inv.lives--
+        this.inv.hp = this.inv.maxHp
+      }
     }
+    if (hit === 'slow' && this.hero.slow === 0) this.hero.slow = 62
   }
 
   tick(fire: boolean, frameCounter?: number) {

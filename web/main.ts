@@ -2861,7 +2861,6 @@ class Game extends Phaser.Scene {
     for (const { sprite } of this.scrollSprites) sprite.destroy()
     this.scrollSprites = []
     this.objects.removeAll(true)
-    this.units.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
     this.itemSprites.clear()
