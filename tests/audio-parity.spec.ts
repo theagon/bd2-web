@@ -1,5 +1,5 @@
 import { expect, openMenu, test, type Page } from './fixtures'
-import { FALLBACK_MUSIC_LOOPS, musicLoopStart } from '../web/music'
+import { FALLBACK_MUSIC_LOOPS, musicFadeGain, musicLoopStart } from '../web/music'
 import type { Episode, World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -362,4 +362,14 @@ test('changing sound volume leaves the sound manager master volume alone', async
     return { changed, full: state.sound.volume }
   })
   expect(levels).toEqual({ changed: 1, full: 1 })
+})
+
+
+test('music fade gain truncates to whole percentage points', () => {
+  expect(musicFadeGain(20, 100)).toBe(0.2)
+  expect(musicFadeGain(20, 99)).toBe(0.19)
+  expect(musicFadeGain(5, 99)).toBe(0.04)
+  expect(musicFadeGain(100, 99)).toBe(0.99)
+  expect(musicFadeGain(100, 1)).toBe(0.01)
+  expect(musicFadeGain(20, 0)).toBe(0)
 })
