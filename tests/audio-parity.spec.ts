@@ -145,6 +145,7 @@ test('music fades run on fixed ticks on overlay screens at high refresh rates', 
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/)
+  await page.waitForTimeout(180)
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
@@ -205,6 +206,7 @@ test('loading a save from the menu switches to the episode playlist from track z
   await expect(page.locator('body')).toHaveAttribute('data-track', /mines2\.ogg/)
 
   const loadFromMenu = async () => {
+    await page.waitForTimeout(180)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Enter')
@@ -216,6 +218,7 @@ test('loading a save from the menu switches to the episode playlist from track z
   await loadFromMenu()
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await page.waitForTimeout(180)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
@@ -317,6 +320,7 @@ test('help ambient wave counter persists across help visits', async ({ page }) =
   expect(first).toBe(1)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.waitForTimeout(180)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'help', { timeout: 12000 })
   await page.waitForTimeout(250)
