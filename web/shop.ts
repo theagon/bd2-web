@@ -71,6 +71,7 @@ export class Inventory {
   itemsCollected = 0
   secretGemsCollected = 0
   stock: (Product | undefined)[] = []
+  private maxHpOverride: number | null = null
   constructor(
     public dwarf: number,
     private goods: Product[],
@@ -85,7 +86,10 @@ export class Inventory {
     return this.belt.slots[this.belt.current]!
   }
   get maxHp() {
-    return this.has('Ring4') ? 200 : 100
+    return this.maxHpOverride ?? (this.has('Ring4') ? 200 : 100)
+  }
+  set maxHp(value: number) {
+    this.maxHpOverride = value
   }
   has(name: string) {
     return this.belt.slots.some((s) => s?.name === name)
@@ -172,6 +176,7 @@ export class Inventory {
         if (this.belt.current === i) this.belt.current = 0
       }
     }
+    this.maxHpOverride = null
     this.hp = Math.min(this.maxHp, this.hp)
   }
 }
@@ -336,7 +341,7 @@ export class Shop {
           pan: Math.random() * 2 - 1,
         })
     }
-    this.time += Math.min(100, delta)
+    this.time += Math.min(250, delta)
     while (this.time >= 16) {
       this.time -= 16
       this.ticks++

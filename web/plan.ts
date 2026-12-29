@@ -97,7 +97,8 @@ export class ResourcePlan {
 
   room(id: number) {
     const room = this.episode.rooms[id]
-    const ids = new Set([room.background])
+    const ids = new Set<string>()
+    if (room.background) ids.add(room.background)
     for (const [tile] of room.layers) ids.add(tile)
     for (const item of room.items) {
       ids.add(item.name)

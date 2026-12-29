@@ -280,7 +280,7 @@ export class Combat {
     }
   }
 
-  private removeExpiredSummons() {
+  removeExpiredSummons() {
     for (const [roomId, state] of this.rooms) {
       for (let i = state.units.length - 1; i >= 0; i--) {
         const unit = state.units[i]
@@ -419,15 +419,10 @@ export class Combat {
     if (hit === 'slow' && this.hero.slow === 0) this.hero.slow = 62
   }
 
-  tick(fire: boolean, frameCounter?: number) {
-    this.frame++
-    this.effects.tick(frameCounter)
-    this.shots.now = this.now
-    if (this.immune) this.immune--
-    for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
+  private playerAim(): Aim {
     const playerClip = this.world.clips[this.inv.name]
     const { width, height } = collisionSize(playerClip)
-    const player: Aim = {
+    return {
       x: this.hero.x,
       y: this.hero.y,
       width,
@@ -436,6 +431,17 @@ export class Combat {
       player: true,
       damage: (power, hit) => this.hurt(power, hit),
     }
+  }
+
+  advance() {
+    this.frame++
+    this.shots.now = this.now
+    if (this.immune) this.immune--
+  }
+
+  updateCreatures() {
+    for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
+    const player = this.playerAim()
     const pin = this.inv.has('ItemPin')
     for (const unit of this.units) unit.siblings = this.units
     for (const unit of this.units) {
@@ -451,9 +457,13 @@ export class Combat {
       const target = chooseTarget(u, this.units, player)
       u.tick(target, false, pin)
     }
+  }
+
+  playerTurn(fire: boolean) {
+    const player = this.playerAim()
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {
-      const hazards = this.episode.rooms[this.hero.room].hazards
+      const hazards = this.episode.rooms[this.hero.room]?.hazards ?? {}
       let total = 0
       for (
         let x = Math.max(0, Math.floor((player.x - 10) / 16));
@@ -465,11 +475,16 @@ export class Combat {
         if (total > 0) this.hurt(total / 10, '')
       }
     }
+  }
+
+  updateShots() {
+    const player = this.playerAim()
+    const playerClip = this.world.clips[this.inv.name]
     this.shots.targets = [
       {
         ...player,
-        width: playerClip?.width ?? width,
-        height: playerClip?.height ?? height,
+        width: playerClip?.width ?? player.width,
+        height: playerClip?.height ?? player.height,
       },
       ...this.units
         .filter((u) => u.targetable)
@@ -501,9 +516,26 @@ export class Combat {
       u.body.destroy?.()
       this.units.splice(i, 1)
     }
-    this.removeExpiredSummons()
+    this.drawBoss()
+  }
+
+  updateEffects(frameCounter?: number) {
+    this.effects.tick(frameCounter)
+  }
+
+  finish() {
     this.popups.tick()
     this.drawBoss()
     this.inv.tick(this.frame)
+  }
+
+  tick(fire: boolean, frameCounter?: number) {
+    this.advance()
+    this.updateCreatures()
+    this.playerTurn(fire)
+    this.updateShots()
+    this.removeExpiredSummons()
+    this.updateEffects(frameCounter)
+    this.finish()
   }
 }

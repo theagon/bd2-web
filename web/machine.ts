@@ -222,7 +222,7 @@ export class Machine {
 
   update(delta: number) {
     if (!this.showing) return
-    this.elapsed += Math.min(100, delta)
+    this.elapsed += Math.min(250, delta)
     while (this.elapsed >= 16) {
       this.elapsed -= 16
       this.tick()

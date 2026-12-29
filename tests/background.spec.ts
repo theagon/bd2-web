@@ -341,6 +341,6 @@ test('a neighbouring ArrowDig disappears and awards its score during play', asyn
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.save.1')!))
   expect(save.score).toBe(500)
   expect(save.items).toBe(0)
-  expect(save.taken).toContain('4_12_400_300')
+  expect(save.taken).not.toContain('4_12_400_300')
   expect(errors).toEqual([])
 })

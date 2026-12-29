@@ -24,12 +24,29 @@ test('hero keeps the standing pose for 33 fall timer units before falling', () =
   while (hero.y <= 399 && steps++ < 20) hero.tick(1, false, 0, false)
   expect(hero.y).toBeGreaterThan(399)
   expect(hero.action).toBe('stay1')
-  for (let tick = 0; tick < 5; tick++) {
+  for (let tick = 0; tick < 4; tick++) {
     hero.tick(1, false, 0, false)
     expect(hero.action).toBe('stay1')
   }
   hero.tick(1, false, 0, false)
   expect(hero.action).toBe('fall')
+})
+
+test('walking off a ledge switches to falling before the first fall step', () => {
+  const grid = Array.from({ length: 35 }, (_, row) =>
+    row < 25 || row > 25 ? '.'.repeat(50) : '###' + '.'.repeat(47),
+  )
+  const hero = new Hero({
+    rooms: { 0: { grid } },
+    start: 0,
+    player: [40, 399],
+    head: false,
+  })
+  while (!hero.falling && hero.x < 90) hero.tick(1, false, 0, false)
+  expect(hero.y).toBe(399)
+  expect(hero.falling).toBe(true)
+  hero.tick(1, false, 0, false)
+  expect(hero.y).toBe(404)
 })
 
 test('monsters also keep their staying animation during the first fall ticks', () => {

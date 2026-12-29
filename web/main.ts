@@ -546,7 +546,12 @@ class Game extends Phaser.Scene {
       const room = e.rooms[this.hero.room]
       const hit = hitBlockResult(room, body)
       if (hit?.result === 'broken') {
-        this.combat.effects.explode(body.x, body.y)
+        for (let i = 0; i < 4; i++) {
+          this.combat.effects.explode(
+            hit.x + (randomInt() % hit.width),
+            hit.y + (randomInt() % hit.height),
+          )
+        }
         this.inv.score += 50
         this.combat.popups.add(hit.x, hit.y, 50)
         this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
@@ -821,17 +826,7 @@ class Game extends Phaser.Scene {
     const room = episode.rooms[savedRoom] ? savedRoom : episode.start
     const x = episode.rooms[savedRoom] ? save.heroX : episode.player[0]
     const y = episode.rooms[savedRoom] ? save.heroY : episode.player[1]
-    Object.assign(this.hero, {
-      room,
-      x,
-      y,
-      ascent: 0,
-      slow: 0,
-      action: 'fall',
-      ladder: false,
-      riding: undefined,
-      inWater: false,
-    })
+    this.hero.resetAt(room, x, y)
 
     const inv = this.inv
     if (save.score !== this.scoreRunStart) this.beginScoreRun(save.score)
@@ -847,6 +842,7 @@ class Game extends Phaser.Scene {
     if (save.pendant) inv.owned.add('ItemPendant')
     if (save.map) inv.owned.add('ItemMap')
     this.restoreBelt(save.belt)
+    inv.maxHp = save.defhp
     inv.hp = save.hp
 
     this.found = save.keys
@@ -877,15 +873,10 @@ class Game extends Phaser.Scene {
     this.cheatInput.clear()
     if (this.cheated) this.game.canvas.dataset.cheated = 'true'
     else delete this.game.canvas.dataset.cheated
-    this.portalTime = 0
-    this.gameNow = 0
-    this.combat.immune = 0
     this.dialogMode = null
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
-    this.closeMessageOverlay()
-    resetMessages(episode.rooms)
     this.screen = 'none'
     delete this.game.canvas.dataset.screen
     this.uiImage?.setVisible(false)
@@ -3046,7 +3037,9 @@ class Game extends Phaser.Scene {
         scored = true
       }
       for (const item of removed) {
-        this.picked.add(item)
+        const index = room.items.indexOf(item)
+        if (index >= 0) room.items.splice(index, 1)
+        this.itemStates.delete(item)
         if (roomId !== id) continue
         this.itemSprites.get(item)?.destroy()
         this.itemSprites.delete(item)
@@ -3245,8 +3238,6 @@ class Game extends Phaser.Scene {
       x: dest.x + 32,
       y: dest.y + 62,
       room: dest.room,
-      ascent: 0,
-      ladder: false,
       riding: undefined,
     })
   }
@@ -3331,15 +3322,17 @@ class Game extends Phaser.Scene {
     this.ambientTime += 16
     const before = h.room
     for (const lift of this.lifts) {
-      const { x, y } = lift.sprite
+      const { x, y } = lift.platform
       lift.move(h.room)
-      if (h.riding === lift.sprite) {
-        h.x += lift.sprite.x - x
-        h.y += lift.sprite.y - y
+      if (h.riding === lift.platform) {
+        h.x += lift.platform.x - x
+        h.y += lift.platform.y - y
       }
     }
     this.advanceItemAnimations()
-    h.platforms = this.lifts.map((l) => l.sprite)
+    h.platforms = this.lifts.map((l) => l.platform)
+    this.combat.advance()
+    this.combat.updateCreatures()
     const inWater = h.waterAt()
     if (inWater && !h.inWater)
       this.playSample('level.watersplash', this.settings.data.musicVolume, 50)
@@ -3350,18 +3343,27 @@ class Game extends Phaser.Scene {
       +this.down('down') - +this.down('up'),
       this.combat.strike,
     )
-    this.teleport()
     if (before !== h.room) {
       this.assets.require(this.assets.plan.room(h.room), 'Loading room', () => this.showRoom())
     }
     if (this.assets.waiting || this.shop?.active) return
     const room = this.episode.rooms[h.room]
-    const block = reveal(room, h)
+    const state = () =>
+      [
+        this.inv.hp,
+        this.inv.score,
+        this.inv.lives,
+        ...this.inv.belt.slots.map((s) => (s?.item ? Math.trunc(s.remaining / 60) : s?.remaining)),
+      ].join()
+    const old = state()
+    const lives = this.inv.lives
+    this.combat.playerTurn(this.down('fire'))
+    const block = reveal(room, h, { falling: h.falling, width: 20 })
     if (block) {
       for (let i = 0; i < 4; i++)
         this.combat.effects.explode(
-          block[1] + Math.random() * block[5]!,
-          block[2] + Math.random() * block[6]!,
+          block[1] + (randomInt() % block[5]!),
+          block[2] + (randomInt() % block[6]!),
         )
       this.playSample('level.blockshow', this.settings.data.musicVolume, 50)
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
@@ -3372,37 +3374,42 @@ class Game extends Phaser.Scene {
         sprite.destroy()
         this.arrows.delete(arrow)
         this.itemSprites.delete(arrow)
-        this.picked.add(arrow)
+        this.itemStates.delete(arrow)
+        const index = room.items.indexOf(arrow)
+        if (index >= 0) room.items.splice(index, 1)
       }
     }
     this.tickItems()
     this.collect()
-    const state = () =>
-      [
-        this.inv.hp,
-        this.inv.score,
-        this.inv.lives,
-        ...this.inv.belt.slots.map((s) => (s?.item ? Math.trunc(s.remaining / 60) : s?.remaining)),
-      ].join()
-    const old = state()
-    const lives = this.inv.lives
-    this.combat.tick(this.down('fire'), this.frameCounter)
-    this.sparkleItems()
-    this.ambient.update(this.ambientTime)
-    if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
-    if (old !== state()) this.showHud()
-    this.lightRoom(room)
+    this.combat.updateShots()
+    this.combat.removeExpiredSummons()
+    this.combat.updateEffects(this.frameCounter)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
       this.openMessageOverlay(message)
       return
     }
-    if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
+    this.ambient.update(this.ambientTime)
+    const beforeTeleport = h.room
+    this.teleport()
+    if (beforeTeleport !== h.room) {
+      this.assets.require(this.assets.plan.room(h.room), 'Loading room', () => this.showRoom())
+      if (this.assets.waiting) return
+    }
+    if (this.shop?.active) return
+    const current = this.episode.rooms[h.room]
+    if (current.clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completeEpisode()
       return
     }
-    if (this.inv.hp <= 0) {
+    this.sparkleItems()
+    this.lightRoom(current)
+    if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
+    const dead = this.inv.hp <= 0
+    this.combat.finish()
+    if (old !== state()) this.showHud()
+    if (dead) {
       this.over = true
       this.showScreen('gameover')
       return
@@ -3498,7 +3505,7 @@ class Game extends Phaser.Scene {
         this.down('fire')
       this.stats.clock.tick(Math.min(delta, 250), input)
     }
-    this.elapsed += Math.min(delta, 100)
+    this.elapsed += Math.min(delta, 250)
     while (
       this.elapsed >= 16 &&
       !this.over &&
@@ -3517,9 +3524,15 @@ class Game extends Phaser.Scene {
     this.updateScrollSprites()
     if (this.animationsPaused) return
     const action = this.inv.name + this.combat.motion + h.direction
+    const fallback = this.inv.name + h.action + h.direction
+    const playable = this.anims.exists(action)
+      ? action
+      : this.anims.exists(fallback)
+        ? fallback
+        : this.inv.name + 'stay1' + h.direction
     this.player
       .setPosition(h.x, h.y)
-      .play(this.anims.exists(action) ? action : this.inv.name + h.action + h.direction, true)
+      .play(playable, true)
     this.player.setAlpha(1)
     this.player.setVisible(playerVisible(this.combat.immune, this.frameCounter))
   }
