@@ -70,10 +70,11 @@ test('a tick updates monsters before hero movement and messages before ambient a
         target[key] = original
       })
     }
+    spy(state, 'updateTeleportItems', 'updateTeleportItems')
     spy(state.combat, 'updateCreatures', 'updateCreatures')
+    spy(state, 'tickItems', 'tickItems')
     spy(state.hero, 'tick', 'hero')
     spy(state.combat, 'playerTurn', 'playerTurn')
-    spy(state, 'tickItems', 'tickItems')
     spy(state, 'collect', 'collect')
     spy(state.combat, 'updateShots', 'updateShots')
     spy(state.combat, 'updateEffects', 'updateEffects')
@@ -90,10 +91,11 @@ test('a tick updates monsters before hero movement and messages before ambient a
     return seen
   })
   const pairs = [
-    ['updateCreatures', 'hero'],
+    ['updateTeleportItems', 'updateCreatures'],
+    ['updateCreatures', 'tickItems'],
+    ['tickItems', 'hero'],
     ['hero', 'playerTurn'],
-    ['playerTurn', 'tickItems'],
-    ['tickItems', 'collect'],
+    ['playerTurn', 'collect'],
     ['collect', 'updateShots'],
     ['updateShots', 'updateEffects'],
     ['updateEffects', 'ambient'],
@@ -128,6 +130,8 @@ test('touching a message returns before ambient, teleport and belt updates', asy
     state.episode.rooms[state.hero.room].messages = [
       { x: state.hero.x, y: state.hero.y, text: 'pause', active: true },
     ]
+    spy(state, 'updateTeleportItems', 'updateTeleportItems')
+    spy(state, 'tickItems', 'tickItems')
     spy(state.combat, 'updateEffects', 'effects')
     spy(state, 'openMessageOverlay', 'message')
     spy(state.ambient, 'update', 'ambient')
@@ -149,8 +153,11 @@ test('touching a message returns before ambient, teleport and belt updates', asy
   })
   expect(result.open).toBe('pause')
   expect(result.active).toBe(false)
+  expect(result.seen).toContain('updateTeleportItems')
+  expect(result.seen).toContain('tickItems')
   expect(result.seen).toContain('effects')
   expect(result.seen).toContain('message')
+  expect(result.seen.indexOf('updateTeleportItems')).toBeLessThan(result.seen.indexOf('tickItems'))
   expect(result.seen.indexOf('effects')).toBeLessThan(result.seen.indexOf('message'))
   expect(result.seen).not.toContain('ambient')
   expect(result.seen).not.toContain('teleport')
@@ -180,8 +187,18 @@ test('loading a save keeps runtime timers and restores saved max HP and hero fal
     game.hero.ladder = true
     game.hero.riding = { x: 1, y: 2, width: 128, height: 64 }
     game.hero.fallTicks = 55
+    const ambientTime = 1234
+    game.ambientTime = ambientTime
+    const ambientLoads = { count: 0 }
+    const loadEpisode = game.ambient.loadEpisode
+    game.ambient.loadEpisode = function (...args: unknown[]) {
+      ambientLoads.count++
+      return loadEpisode.apply(this, args)
+    }
     game.applySave(save)
     const result = {
+      ambientTime: game.ambientTime,
+      ambientLoads: ambientLoads.count,
       gameNow: game.gameNow,
       portalTime: game.portalTime,
       immune: game.combat.immune,
@@ -202,6 +219,8 @@ test('loading a save keeps runtime timers and restores saved max HP and hero fal
     return result
   })
   expect(state).toMatchObject({
+    ambientTime: 1234,
+    ambientLoads: 0,
     gameNow: 24680,
     portalTime: 99999,
     immune: 42,
@@ -261,4 +280,118 @@ test('teleporting clears lift riding but keeps jump, ladder and slow state', asy
     portalTime: 6000,
   })
   expect(state.riding).toBeUndefined()
+})
+
+
+test('lethal damage waits for end-tick death and blocks teleport on the lethal tick', async ({
+  page,
+}) => {
+  await quietStart(page)
+  const state = await page.evaluate(() => {
+    const game = (window as unknown as { __bd2game: { scene: { scenes: Record<string, any>[] } } })
+      .__bd2game.scene.scenes[0]
+    const hero = game.hero
+    hero.x = 395
+    hero.y = 399
+    game.inv.hp = 100
+    game.inv.lives = 2
+    game.inv.maxHp = 100
+    game.episode.portals = [
+      { id: 1, room: 965, x: 350, y: 340, disabled: false, dest: 2, kind: 1 },
+      { id: 2, room: 966, x: 100, y: 100, disabled: false, dest: 0, kind: 0 },
+    ]
+    game.roomMessages = []
+    const room = game.episode.rooms[965]
+    room.messages = [{ x: hero.x, y: hero.y, text: 'pause', active: true }]
+    game.combat.immune = 0
+    game.combat.hurt(500, '')
+    game.tick()
+    const hit = {
+      hp: game.inv.hp,
+      lives: game.inv.lives,
+      room: hero.room,
+      openMessage: game.openMessage,
+      messageActive: room.messages[0].active,
+    }
+    game.closeMessageOverlay()
+    room.messages = []
+    game.tick()
+    const revived = { hp: game.inv.hp, lives: game.inv.lives, room: hero.room }
+    game.tick()
+    return { hit, revived, after: { room: hero.room, x: hero.x, y: hero.y } }
+  })
+  expect(state.hit).toMatchObject({
+    hp: -400,
+    lives: 2,
+    room: 965,
+    openMessage: 'pause',
+    messageActive: false,
+  })
+  expect(state.revived).toMatchObject({ hp: 100, lives: 1, room: 965 })
+  expect(state.after).toMatchObject({ room: 966, x: 132, y: 162 })
+})
+
+test('lethal damage with no lives left never opens a shop portal', async ({ page }) => {
+  await quietStart(page)
+  const state = await page.evaluate(() => {
+    const game = (window as unknown as { __bd2game: { scene: { scenes: Record<string, any>[] } } })
+      .__bd2game.scene.scenes[0]
+    const hero = game.hero
+    hero.x = 395
+    hero.y = 399
+    game.inv.hp = 100
+    game.inv.lives = 0
+    game.inv.maxHp = 100
+    game.episode.portals = [
+      { id: 1, room: 965, x: 350, y: 340, disabled: false, dest: 0, kind: 2 },
+    ]
+    game.combat.immune = 0
+    game.combat.hurt(500, '')
+    game.tick()
+    return { hp: game.inv.hp, lives: game.inv.lives, over: game.over, screen: game.screen, shop: !!game.shop?.active }
+  })
+  expect(state).toMatchObject({ hp: -400, lives: 0, over: true, screen: 'gameover', shop: false })
+})
+
+test('same-room teleports re-run room entry effects without clearing combat', async ({ page }) => {
+  await quietStart(page)
+  const state = await page.evaluate(() => {
+    const game = (window as unknown as { __bd2game: { scene: { scenes: Record<string, any>[] } } })
+      .__bd2game.scene.scenes[0]
+    const hero = game.hero
+    hero.room = 965
+    hero.x = 395
+    hero.y = 399
+    game.episode.portals = [
+      { id: 1, room: 965, x: 350, y: 340, disabled: false, dest: 2, kind: 1 },
+      { id: 2, room: 965, x: 200, y: 300, disabled: false, dest: 0, kind: 0 },
+    ]
+    game.gameNow = 1000
+    game.portalTime = 0
+    const calls: string[] = []
+    const spy = (target: Record<string, any>, key: string, name: string) => {
+      const original = target[key]
+      target[key] = function (...args: unknown[]) {
+        calls.push(name)
+        return original.apply(this, args)
+      }
+      return () => {
+        target[key] = original
+      }
+    }
+    const restore = [
+      spy(game.lighting, 'setRoom', 'lighting'),
+      spy(game.ambient, 'enterScreen', 'ambient'),
+      spy(game.combat.effects, 'setRoom', 'effects'),
+    ]
+    const beforeUnits = game.combat.units.length
+    try {
+      game.tick()
+    } finally {
+      for (const fn of restore) fn()
+    }
+    return { calls, room: hero.room, x: hero.x, y: hero.y, beforeUnits, afterUnits: game.combat.units.length }
+  })
+  expect(state.calls).toEqual(expect.arrayContaining(['lighting', 'ambient', 'effects']))
+  expect(state).toMatchObject({ room: 965, x: 232, y: 362, beforeUnits: 0, afterUnits: 0 })
 })

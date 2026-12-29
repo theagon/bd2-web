@@ -898,8 +898,6 @@ class Game extends Phaser.Scene {
       this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
       this.setPlayerOrigin()
     }
-    this.ambientTime = 0
-    this.ambient.loadEpisode(this.episode)
     const ids = new Set([
       ...this.assets.plan.room(room),
       ...this.assets.plan.addBelt(inv.belt.slots.filter((slot) => !!slot)),
@@ -2955,6 +2953,16 @@ class Game extends Phaser.Scene {
     playSound(this, undefined, sample.id, { volume: level, pan: position })
   }
 
+  private enterRoomEffects(id: number) {
+    const room = this.episode.rooms[id]
+    if (!room) return
+    this.visited.add(id)
+    this.lighting.setRoom(room)
+    this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
+    this.combat.effects?.setRoom(room)
+    this.ambient.enterScreen(String(id), room.sounds, room.links)
+  }
+
   private showRoom() {
     this.combat.leave()
     for (const { sprite } of this.scrollSprites) sprite.destroy()
@@ -2968,8 +2976,7 @@ class Game extends Phaser.Scene {
     // Changing the room origin must not count as lift motion on the next tick.
     for (const lift of this.lifts) lift.project(id)
     const room = this.episode.rooms[id]
-    this.lighting.setRoom(room)
-    this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
+    this.enterRoomEffects(id)
     if (this.textures.exists('scroll')) {
       for (const message of room.messages) {
         if (!messageActive(message)) continue
@@ -2993,7 +3000,6 @@ class Game extends Phaser.Scene {
     }
     this.combat.enter(room.enemies, this.units)
     this.combat.effects.setRoom(room)
-    this.ambient.enterScreen(String(id), room.sounds, room.links)
     this.showHud()
     this.game.canvas.dataset.room = String(id)
     document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
@@ -3201,7 +3207,7 @@ class Game extends Phaser.Scene {
     this.syncAnimations()
   }
 
-  private teleport() {
+  private updateTeleportItems() {
     const room = this.episode.rooms[this.hero.room]
     for (const item of room.items) {
       const event = itemAnimatorEvent(this.itemAnimator(item.name)).toLowerCase()
@@ -3216,22 +3222,26 @@ class Game extends Phaser.Scene {
       )
       if (p && p.kind !== 3) p.disabled = event === 'closeteleport'
     }
-    if (this.gameNow < this.portalTime) return
+  }
+
+  private teleport() {
+    if (this.inv.hp <= 0) return false
+    if (this.gameNow < this.portalTime) return false
     const h = this.hero
     const portals = this.episode.portals
     const p = portals.find(
       (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
     )
-    if (!p || (p.kind !== 1 && !this.down('down'))) return
-    if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
+    if (!p || (p.kind !== 1 && !this.down('down'))) return false
+    if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return false
     if (p.kind === 2) {
       this.playSample('level.teleport', this.settings.data.musicVolume, 50)
       this.portalTime = this.gameNow + 5000
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
-      return
+      return false
     }
     const dest = portals.find((t) => t.id === p.dest)
-    if (!dest || !this.episode.rooms[dest.room]) return
+    if (!dest || !this.episode.rooms[dest.room]) return false
     this.playSample('level.teleport', this.settings.data.musicVolume, 50)
     this.portalTime = this.gameNow + 5000
     Object.assign(h, {
@@ -3240,6 +3250,7 @@ class Game extends Phaser.Scene {
       room: dest.room,
       riding: undefined,
     })
+    return true
   }
 
   private openMessageOverlay(message: RoomMessage) {
@@ -3331,8 +3342,10 @@ class Game extends Phaser.Scene {
     }
     this.advanceItemAnimations()
     h.platforms = this.lifts.map((l) => l.platform)
+    this.updateTeleportItems()
     this.combat.advance()
     this.combat.updateCreatures()
+    this.tickItems()
     const inWater = h.waterAt()
     if (inWater && !h.inWater)
       this.playSample('level.watersplash', this.settings.data.musicVolume, 50)
@@ -3356,7 +3369,6 @@ class Game extends Phaser.Scene {
         ...this.inv.belt.slots.map((s) => (s?.item ? Math.trunc(s.remaining / 60) : s?.remaining)),
       ].join()
     const old = state()
-    const lives = this.inv.lives
     this.combat.playerTurn(this.down('fire'))
     const block = reveal(room, h, { falling: h.falling, width: 20 })
     if (block) {
@@ -3379,7 +3391,6 @@ class Game extends Phaser.Scene {
         if (index >= 0) room.items.splice(index, 1)
       }
     }
-    this.tickItems()
     this.collect()
     this.combat.updateShots()
     this.combat.removeExpiredSummons()
@@ -3391,10 +3402,12 @@ class Game extends Phaser.Scene {
     }
     this.ambient.update(this.ambientTime)
     const beforeTeleport = h.room
-    this.teleport()
+    const teleported = this.teleport()
     if (beforeTeleport !== h.room) {
       this.assets.require(this.assets.plan.room(h.room), 'Loading room', () => this.showRoom())
       if (this.assets.waiting) return
+    } else if (teleported) {
+      this.enterRoomEffects(h.room)
     }
     if (this.shop?.active) return
     const current = this.episode.rooms[h.room]
@@ -3405,15 +3418,23 @@ class Game extends Phaser.Scene {
     }
     this.sparkleItems()
     this.lightRoom(current)
-    if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
-    const dead = this.inv.hp <= 0
+    if (this.inv.hp <= 0) this.stats.death(h.room)
+    this.handleDeath()
     this.combat.finish()
     if (old !== state()) this.showHud()
-    if (dead) {
+    if (this.over) return
+  }
+
+  private handleDeath() {
+    if (this.inv.hp > 0) return
+    if (this.inv.lives === 0) {
       this.over = true
       this.showScreen('gameover')
       return
     }
+    this.inv.lives--
+    this.inv.hp = this.inv.maxHp
+    this.hero.revive()
   }
 
   update(_: number, delta: number) {

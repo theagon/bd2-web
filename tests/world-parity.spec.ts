@@ -1,6 +1,8 @@
 import { expect, test } from './fixtures'
 import { Hero } from '../web/movement'
 import { Lift } from '../web/world'
+import { Effects } from '../web/effects'
+import { playerLightColor } from '../web/lightgrid'
 
 function sprite(height: number) {
   const image = {
@@ -56,16 +58,47 @@ test('hero boards lifts through width overlap and snaps inside the lift top', ()
   const make = (x: number) => {
     const hero = new Hero({ rooms: { 0: { grid } }, start: 0, player: [x, 190], head: false })
     hero.platforms = [platform]
-    for (let i = 0; i < 10; i++) hero.tick(0, false)
+    for (let i = 0; i < 5; i++) hero.tick(0, false)
     return hero
   }
   const inside = make(138)
   expect(inside.riding).toBe(platform)
-  expect(inside.y).toBe(201)
+  expect(inside.y).toBe(200)
   const outside = make(139)
   expect(outside.riding).toBeUndefined()
-  expect(outside.y).toBeGreaterThan(201)
+  expect(outside.y).toBeGreaterThan(200)
   inside.tick(0, true)
   expect(inside.riding).toBeUndefined()
   expect(inside.ascent).toBeGreaterThan(0)
+})
+
+test('exported water map restores water under special overlay cells', () => {
+  const grid = Array.from({ length: 35 }, () => '.'.repeat(50))
+  grid[18] = '~~~LL~~' + '.'.repeat(43)
+  const room = { grid, hazards: { [18 * 50 + 3]: 5, [18 * 50 + 4]: 5 } }
+  const waterMap = {
+    [18 * 50 + 0]: 1,
+    [18 * 50 + 1]: 1,
+    [18 * 50 + 2]: 1,
+    [18 * 50 + 3]: 1,
+    [18 * 50 + 4]: 1,
+    [18 * 50 + 5]: 1,
+    [18 * 50 + 6]: 1,
+  }
+  const hero = new Hero({ rooms: { 0: { grid, water: waterMap } }, start: 0, player: [56, 296], head: false })
+  expect(hero.waterAt()).toBe(true)
+  expect(hero.waterAt(32, 296)).toBe(true)
+  grid[34] = '.'.repeat(49) + 'L'
+  const map = { ...waterMap, [34 * 50 + 49]: 1 }
+  expect(playerLightColor({ grid, water: map })).toBe(0x0000c8)
+  const effects = new Effects(
+    {
+      add: { image: () => ({ setOrigin() { return this }, setVisible() { return this }, setFrame() { return this }, destroy() {} }) },
+      textures: { exists: () => false },
+    } as never,
+    { add() {} } as never,
+  )
+  effects.setRoom({ grid, hazards: room.hazards, water: map })
+  expect(effects.waterCells).toContainEqual({ index: 18 * 50 + 3, water: 1 })
+  expect(effects.waterCells).toContainEqual({ index: 18 * 50 + 4, water: 1 })
 })

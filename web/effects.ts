@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { solid, water } from './movement'
+import { cellWater, solid } from './movement'
 import type { ProjectileEffects } from './weapons'
 import type { Room } from './world'
 
@@ -47,6 +47,7 @@ export class Effects implements ProjectileEffects {
   private slots: Slot[] = Array.from({ length: MAX_PARTICLES }, emptySlot)
   private waterCells: WaterCell[] = []
   private grid: string[] = []
+  private waterMap?: Record<number, number>
   private starKey = 'stars'
   constructor(
     private scene: Phaser.Scene,
@@ -114,12 +115,13 @@ export class Effects implements ProjectileEffects {
       if (slot.type !== 0) this.release(slot)
     }
   }
-  setRoom(room: Pick<Room, 'grid' | 'hazards'>) {
+  setRoom(room: Pick<Room, 'grid' | 'hazards' | 'water'>) {
     this.grid = room.grid ?? []
+    this.waterMap = room.water
     this.waterCells = []
     for (let row = 0; row < 35; row++) {
       for (let column = 0; column < 50; column++) {
-        if (!water(this.grid[row]?.[column])) continue
+        if (!cellWater(this.grid, this.waterMap, row, column)) continue
         this.waterCells.push({
           index: row * 50 + column,
           water: waterType(room.hazards?.[row * 50 + column]),
@@ -280,7 +282,7 @@ export class Effects implements ProjectileEffects {
     const column = Math.max(0, Math.min(49, Math.trunc(slot.x * 0.0625)))
     const row = Math.max(0, Math.min(34, Math.trunc(slot.y * 0.0625)))
     const cell = this.grid[row]?.[column]
-    if (solid(cell) || !water(cell)) {
+    if (solid(cell) || !cellWater(this.grid, this.waterMap, row, column)) {
       this.release(slot)
       return
     }

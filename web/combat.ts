@@ -411,10 +411,6 @@ export class Combat {
     if (!(this.immune || this.inv.has('Ring1') || power <= 0)) {
       this.inv.hp -= power
       this.immune = 63
-      if (this.inv.hp <= 0 && this.inv.lives > 0) {
-        this.inv.lives--
-        this.inv.hp = this.inv.maxHp
-      }
     }
     if (hit === 'slow' && this.hero.slow === 0) this.hero.slow = 62
   }
