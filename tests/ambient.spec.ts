@@ -445,6 +445,7 @@ test('parent mode mutes TERRIFIC sounds until it is disabled again', async ({ pa
     const room = episode.rooms[episode.start]
     room.sounds = []
     room.links = []
+    room.enemies = []
     episode.globalSounds = {
       'Sound 0': {
         Name: 'Forest.Wolf',
