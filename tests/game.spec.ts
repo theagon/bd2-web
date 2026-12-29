@@ -43,6 +43,8 @@ test('first visit shows the title, opens the main menu, selects a hero and start
 test('Forest2 spawn, jump and landing', () => {
   const h = new Hero(level)
   h.tick(0, false)
+  expect(h.y).toBe(397)
+  h.tick(0, false)
   expect(h.y).toBe(399)
   for (let i = 0; i < 36; i++) h.tick(0, i === 0)
   expect(h.y).toBe(235)

@@ -216,6 +216,54 @@ test('corner collisions and knight jump thresholds', () => {
   expect([55, 120, 210, 310, 450].map(knightJump)).toEqual([53, 102, 152, 201, 251])
 })
 
+test('idle stay and bonus variants replace blocked walking animation', () => {
+  const { h, put } = arena()
+  h.tick(0, false)
+  expect(h.action).toBe('stay1')
+  const random = Math.random
+  let calls = 0
+  Math.random = () => (calls++ === 0 ? 0 : 0.999)
+  try {
+    h.tick(0, false)
+  } finally {
+    Math.random = random
+  }
+  expect(h.action).toBe('bonus2')
+  const blocked = arena()
+  blocked.put(12, 23)
+  blocked.h.tick(1, false)
+  expect(blocked.h.x).toBe(168)
+  expect(blocked.h.action).toBe('stay1')
+})
+
+test('leaving the map enters an empty room and wraps instead of resetting', () => {
+  const floor = Array.from({ length: 35 }, (_, row) => (row >= 25 ? '#'.repeat(50) : '.'.repeat(50)))
+  const level: Level = {
+    rooms: { 0: { grid: floor } },
+    start: 0,
+    player: [795, 399],
+    head: false,
+  }
+  const h = new Hero(level)
+  for (let i = 0; i < 4; i++) h.tick(1, false)
+  expect(h.room).toBe(1)
+  expect(h.x).toBeLessThan(50)
+  expect(h.x).toBeGreaterThanOrEqual(0)
+  expect(level.rooms[1].grid).toHaveLength(35)
+
+  const empty: Level = {
+    rooms: { 0: { grid: Array.from({ length: 35 }, () => '.'.repeat(50)) } },
+    start: 0,
+    player: [400, 500],
+    head: false,
+  }
+  const falling = new Hero(empty)
+  for (let i = 0; i < 12; i++) falling.tick(0, false)
+  expect(falling.room).toBe(80)
+  expect(empty.rooms[80].grid).toHaveLength(35)
+  expect(falling.y).toBeLessThan(544)
+})
+
 test('faith blocks materialize and five hits remove a breakable block', async () => {
   const { hitBlock, hitBlockResult, reveal } = await import('../web/blocks')
   const room = {

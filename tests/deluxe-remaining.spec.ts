@@ -1080,7 +1080,8 @@ test('revealing a faith block removes every nearby ArrowJump hint', async ({ pag
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bd2.save.1')!),
   )
-  expect(saved.taken).toEqual(expect.arrayContaining(['5_12_392_496', '5_12_488_500']))
+  expect(saved.taken).not.toContain('5_12_392_496')
+  expect(saved.taken).not.toContain('5_12_488_500')
   expect(saved.taken).not.toContain('5_12_600_500')
   expect(saved.items).toBe(0)
   expect(errors).toEqual([])

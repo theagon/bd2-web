@@ -109,8 +109,13 @@ export function paint(
 ) {
   const ctx = surface.context
   const image = (id: string) => scene.textures.get(id).getSourceImage() as HTMLImageElement
-  ctx.fillStyle = ctx.createPattern(image(room.background), 'repeat')!
-  ctx.fillRect(0, 0, 800, 544)
+  if (room.background && scene.textures.exists(room.background)) {
+    ctx.fillStyle = ctx.createPattern(image(room.background), 'repeat')!
+    ctx.fillRect(0, 0, 800, 544)
+  } else {
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, 800, 544)
+  }
   for (const [id, x, y, flip, kind, , , , name, terrific] of room.layers) {
     if (kind === 'faith' || kind === 'broken') continue
     // The current pack predates terrific export metadata, so its three cage
@@ -132,14 +137,16 @@ export class Lift {
   x: number
   y: number
   target = 1
+  readonly route: [number, number][]
   readonly width = 128
   readonly height: number
   readonly platform = { x: 0, y: 0, width: this.width, height: 0 }
   constructor(
-    public route: [number, number][],
+    route: [number, number][],
     public sprite: Phaser.GameObjects.Image,
   ) {
-    ;[this.x, this.y] = route[0]
+    this.route = route.slice(0, 32)
+    ;[this.x, this.y] = this.route[0]
     this.height = sprite.height || 32
     this.platform.height = this.height
   }

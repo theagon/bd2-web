@@ -45,7 +45,7 @@ export function reveal(
     if (kind !== 'faith' || feet.x < x || feet.x >= x + w || feet.y < y || feet.y >= y + h / 2) continue
     layer[4] = 'revealed'
     setCells(room, layer, '#')
-    liftOutOfSolid(room, feet, options.width ?? 16, options.falling ?? false)
+    liftOutOfSolid(room, feet, options.width ?? 20, options.falling ?? false)
     return layer
   }
 }

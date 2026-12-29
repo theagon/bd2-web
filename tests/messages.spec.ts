@@ -204,7 +204,7 @@ test('message trigger bounds include lower edges and exclude upper edges', async
       delete room.hiddenItems
       room.clear = 0
       room.messages = [entry.message]
-      episode.player = [entry.x, 397]
+      episode.player = [entry.x, 399]
       await route.fulfill({ response: res, json: episode })
     })
     await page.goto(url + '?episode=1')

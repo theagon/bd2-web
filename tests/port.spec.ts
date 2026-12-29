@@ -34,6 +34,21 @@ test('Deluxe shop and independent belts', () => {
   expect(inv.belt.slots[2]?.remaining).toBe(36000)
 })
 
+test('saved max HP applies until the next inventory tick restores the ring formula', () => {
+  const inv = new Inventory(1, world.goods)
+  inv.maxHp = 150
+  expect(inv.maxHp).toBe(150)
+  inv.tick(1)
+  expect(inv.maxHp).toBe(100)
+  inv.belt.slots[0] = { name: 'Ring4', item: true, remaining: 1000, ready: 0, level: 1 }
+  inv.tick(1)
+  expect(inv.maxHp).toBe(200)
+  inv.maxHp = 250
+  expect(inv.maxHp).toBe(250)
+  inv.tick(1)
+  expect(inv.maxHp).toBe(200)
+})
+
 test('switching heroes during one shop visit keeps each shelf fixed', () => {
   const inv = new Inventory(1, world.goods)
   inv.score = 20000

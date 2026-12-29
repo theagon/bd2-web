@@ -251,7 +251,7 @@ export class Combat {
     }
   }
 
-  private removeExpiredSummons() {
+  removeExpiredSummons() {
     for (const [roomId, state] of this.rooms) {
       for (let i = state.units.length - 1; i >= 0; i--) {
         const unit = state.units[i]
@@ -378,14 +378,9 @@ export class Combat {
     }
   }
 
-  tick(fire: boolean, frameCounter?: number) {
-    this.frame++
-    this.effects.tick(frameCounter)
-    this.shots.now = this.now
-    if (this.immune) this.immune--
-    for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
+  private playerAim(): Aim {
     const { width, height } = this.world.clips[this.inv.name]
-    const player: Aim = {
+    return {
       x: this.hero.x,
       y: this.hero.y,
       width,
@@ -394,6 +389,17 @@ export class Combat {
       player: true,
       damage: (power, hit) => this.hurt(power, hit),
     }
+  }
+
+  advance() {
+    this.frame++
+    this.shots.now = this.now
+    if (this.immune) this.immune--
+  }
+
+  updateCreatures() {
+    for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
+    const player = this.playerAim()
     const pin = this.inv.has('ItemPin')
     const proximity = new Set<string>()
     const hurt = new Map<string, Monster[]>()
@@ -426,9 +432,13 @@ export class Combat {
         proximity.has(key) || (hurt.get(key)?.some((source) => source !== u) ?? false)
       u.tick(target, alarm, pin)
     }
+  }
+
+  playerTurn(fire: boolean) {
+    const player = this.playerAim()
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {
-      const hazards = this.episode.rooms[this.hero.room].hazards
+      const hazards = this.episode.rooms[this.hero.room]?.hazards ?? {}
       let total = 0
       for (
         let x = Math.max(0, Math.floor((player.x - 10) / 16));
@@ -440,6 +450,10 @@ export class Combat {
         if (total > 0) this.hurt(total / 10, '')
       }
     }
+  }
+
+  updateShots() {
+    const player = this.playerAim()
     this.shots.targets = [
       player,
       ...this.units
@@ -471,9 +485,26 @@ export class Combat {
       u.body.destroy?.()
       this.units.splice(i, 1)
     }
-    this.removeExpiredSummons()
+    this.drawBoss()
+  }
+
+  updateEffects(frameCounter?: number) {
+    this.effects.tick(frameCounter)
+  }
+
+  finish() {
     this.popups.tick()
     this.drawBoss()
     this.inv.tick(this.frame)
+  }
+
+  tick(fire: boolean, frameCounter?: number) {
+    this.advance()
+    this.updateCreatures()
+    this.playerTurn(fire)
+    this.updateShots()
+    this.removeExpiredSummons()
+    this.updateEffects(frameCounter)
+    this.finish()
   }
 }

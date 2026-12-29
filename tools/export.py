@@ -422,7 +422,7 @@ for name in sorted(enemies | {'Helicopter'}):
     export_clips(name, f'Creatures/{path}/Creature.ini', {'stay','go','strike','jump','fall','block','bonus','wait','rise','attack','explode','eye','empty','hang','down','hide'})
 for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
     export_clips(hero+'Shop',f'Creatures/{hero}/InShop.ini',{'stay','go'})
-    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','go','jump','fall','strike'})
+    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','bonus','go','jump','fall','strike'})
     bitmap(f'Weapon/Icons/{icon}.bmp').save(OUT / (hero+'Icon.png'))
 export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
