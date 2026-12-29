@@ -418,6 +418,7 @@ export class Combat {
   private playerAim(): Aim {
     const playerClip = this.world.clips[this.inv.name]
     const { width, height } = collisionSize(playerClip)
+    const inv = this.inv
     return {
       x: this.hero.x,
       y: this.hero.y,
@@ -425,6 +426,9 @@ export class Combat {
       height,
       hostile: false,
       player: true,
+      get hittable() {
+        return inv.hp > 0
+      },
       damage: (power, hit) => this.hurt(power, hit),
     }
   }
@@ -475,13 +479,21 @@ export class Combat {
 
   updateShots() {
     const player = this.playerAim()
+    const inv = this.inv
     const playerClip = this.world.clips[this.inv.name]
     this.shots.targets = [
-      {
-        ...player,
-        width: playerClip?.width ?? player.width,
-        height: playerClip?.height ?? player.height,
-      },
+      ...(this.inv.hp > 0
+        ? [
+            {
+              ...player,
+              width: playerClip?.width ?? player.width,
+              height: playerClip?.height ?? player.height,
+              get hittable() {
+                return inv.hp > 0
+              },
+            },
+          ]
+        : []),
       ...this.units
         .filter((u) => u.targetable)
         .map((u): Aim => {
@@ -492,6 +504,9 @@ export class Combat {
             width: clip?.width ?? u.body.width,
             height: clip?.height ?? u.body.height,
             hostile: u.hostile,
+            get hittable() {
+              return u.targetable
+            },
             damage: (power) => u.damage(power),
           }
         }),

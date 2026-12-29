@@ -7,7 +7,12 @@ import { positionalPan } from './pans'
 
 export type Body = { x: number; y: number; width: number; height: number }
 export type Shooter = { body: Body; hostile: boolean; type: string; dir: number }
-export type Aim = Body & { hostile: boolean; player?: boolean; damage: (power: number, hit: string) => void }
+export type Aim = Body & {
+  hostile: boolean
+  player?: boolean
+  hittable?: boolean
+  damage: (power: number, hit: string) => void
+}
 export type Point = { x: number; y: number }
 type Cooldown = { ready: number }
 export interface ProjectileEffects {
@@ -16,26 +21,74 @@ export interface ProjectileEffects {
   trail(x: number, y: number, angle: number, speed: number, age: number, name: string, count: number, moveStart?: string, spread?: number): void
 }
 export const random = (n: number) => Math.floor(Math.random() * n)
+const randomInt = () => Math.floor(Math.random() * 32768)
 const rad = Math.PI / 180
 const truncAngle = (angle: number) => ((Math.trunc(angle) % 360) + 360) % 360
 
+function hitBox(c: Body) {
+  const halfWidth = c.width >> 1
+  const halfHeight = c.height >> 1
+  const shrunkWidth = Math.trunc((halfWidth * 80) / 100)
+  const shrunkHeight = Math.trunc((halfHeight * 80) / 100)
+  const centerY = c.y - halfHeight
+  return {
+    left: c.x - shrunkWidth,
+    right: c.x + shrunkWidth,
+    top: centerY - shrunkHeight,
+    bottom: centerY + shrunkHeight,
+  }
+}
+
+function projectileCorners(p: Body) {
+  const x = Math.trunc(p.x)
+  const y = Math.trunc(p.y)
+  const halfWidth = p.width >> 1
+  const halfHeight = p.height >> 1
+  return {
+    left: x - halfWidth,
+    right: x + halfWidth,
+    top: y - halfHeight,
+    bottom: y + halfHeight,
+  }
+}
+
+function cornersInside(p: Body, c: Body) {
+  const box = hitBox(c)
+  const pbox = projectileCorners(p)
+  return [
+    [pbox.left, pbox.top],
+    [pbox.right, pbox.top],
+    [pbox.left, pbox.bottom],
+    [pbox.right, pbox.bottom],
+  ].some(([x, y]) => box.left <= x && x < box.right && box.top <= y && y < box.bottom)
+}
+
+function overlaps(p: Body, c: Body) {
+  if (cornersInside(p, c)) return true
+  const box = hitBox(c)
+  const corners = projectileCorners(p)
+  const verticalHit = (y: number) => corners.top <= y && y < corners.bottom
+  return (
+    (corners.left <= box.left &&
+      box.left < corners.right &&
+      (verticalHit(box.top) || verticalHit(box.bottom))) ||
+    (corners.left <= box.right &&
+      box.right < corners.right &&
+      (verticalHit(box.top) || verticalHit(box.bottom)))
+  )
+}
+
 // The original checks corners. Perpendicular, crossing rectangles may miss.
 export function touches(p: Body, c: Body, hero = false) {
-  const x = Math.abs(p.x - c.x),
-    y = Math.abs(p.y - c.y + c.height / 2)
-  const w = p.width / 2,
-    h = p.height / 2,
-    a = Math.trunc(c.width * 0.4),
-    b = Math.trunc(c.height * 0.4)
-  return (
-    (Math.abs(x - w) <= a && Math.abs(y - h) <= b) || (!hero && Math.abs(x - a) <= w && Math.abs(y - b) <= h)
-  )
+  return hero ? cornersInside(p, c) : overlaps(p, c)
 }
 
 class Bullet implements Body {
   age = 0
   last = -1
   gone = false
+  hostile: boolean
+  level = 1
   phase = 0
   group = 0
   facing = 0
@@ -58,7 +111,7 @@ class Bullet implements Body {
   core?: Bullet
   constructor(
     public name: string,
-    public owner: Shooter,
+    public owner: Shooter | null,
     public x: number,
     public y: number,
     public angle: number,
@@ -66,6 +119,7 @@ class Bullet implements Body {
     size: [number, number],
     public slot: Cooldown,
   ) {
+    this.hostile = owner?.hostile ?? false
     this.angle = truncAngle(angle)
     this.width = size[0]
     this.height = size[1]
@@ -139,9 +193,20 @@ export class Projectiles {
     private drain: (p: Point, limit: number) => void,
   ) {}
 
-  private add(name: string, owner: Shooter, x: number, y: number, angle: number, slot: Cooldown, level = 1) {
+  private add(
+    name: string,
+    owner: Shooter | null,
+    x: number,
+    y: number,
+    angle: number,
+    slot: Cooldown,
+    level = 1,
+    hostile = owner?.hostile ?? false,
+  ) {
     const def = this.world.arsenal[name]
     const b = new Bullet(name, owner, x, y, angle, def.levels[Math.max(0, level - 1)], def.size, slot)
+    b.hostile = hostile
+    b.level = level
     if (this.shots.length >= 100) {
       b.gone = true
       return b
@@ -217,9 +282,14 @@ export class Projectiles {
         if (!b.gone) b.faceAlong(angle)
         break
       }
-      case 'gribarus':
-        launch(n).phase = 100
+      case 'gribarus': {
+        const b = launch(n)
+        if (!b.gone) {
+          b.phase = 100
+          b.group = 100
+        }
         break
+      }
       case 'stone_rain': {
         const direction = (angle === 0 ? -d : d) + 90
         for (let i = 1; i <= n; i++) {
@@ -254,10 +324,7 @@ export class Projectiles {
         const is99 = def.start.name === 'storm99'
         const previous = is99 ? this.storm99Group : this.stormGroup
         const cleared = this.shots.filter((old) => old.group === previous)
-        if (cleared.length) {
-          this.shots = this.shots.filter((old) => old.group !== previous)
-          for (const old of cleared) this.finish(old)
-        }
+        for (const old of cleared) this.destroy(old)
         const group = previous + 1
         if (is99) this.storm99Group = group
         else this.stormGroup = group
@@ -290,11 +357,14 @@ export class Projectiles {
   }
 
   releaseSpores(limit: number) {
-    const spores = this.shots.filter((b) => b.phase === 100)
+    const spores = this.shots.filter(
+      (b) => b.name === 'bt_gribarus' && b.group === 100 && !b.gone,
+    )
     if (spores.length < limit) return false
     const mode = random(4)
     for (const b of spores) {
       b.phase = 101 + mode
+      b.group = 101 + mode
       if (mode === 0) {
         b.move = 'ball'
         b.speed = 1 + random(3)
@@ -302,10 +372,10 @@ export class Projectiles {
       else {
         const x = Math.trunc(b.x),
           y = Math.trunc(b.y)
+        b.hit = ''
+        this.destroy(b, false)
         this.effects?.explode(x, y, 16)
         this.spawn(mode === 1 ? 'Bee' : 'Bat', x, y, true, 5000 + random(10000), true)
-        b.gone = true
-        b.hit = ''
       }
     }
     return true
@@ -313,18 +383,16 @@ export class Projectiles {
 
   destroySeeds() {
     const removed = this.shots.filter(
-      (b) => b.name === 'bt_gribarus' && b.phase === 100 && !b.gone,
+      (b) => b.name === 'bt_gribarus' && b.group === 100 && !b.gone,
     )
-    if (!removed.length) return
-    this.shots = this.shots.filter((b) => !removed.includes(b))
-    for (const b of removed) this.finish(b)
+    for (const b of removed) this.destroy(b)
   }
 
   private nearestTarget(b: Bullet) {
     let best: Aim | undefined
     let bestDistance = 1e6
     for (const target of this.targets) {
-      if (target.hostile === b.owner.hostile) continue
+      if (target.hittable === false || target.hostile === b.hostile) continue
       const distance = Math.hypot(target.x - b.x, target.y - b.y)
       if (distance < bestDistance) {
         best = target
@@ -461,14 +529,15 @@ export class Projectiles {
 
   private hammer(b: Bullet) {
     b.slot.ready = this.now + 100
-    const owner = b.owner.body
+    const owner = b.owner?.body
     if (b.group === 0) {
       b.advance()
       if (b.x < 0 || b.x >= 800 || this.isWallAhead(b)) b.group = 1
       return
     }
-    b.seek({ x: owner.x, y: owner.y - Math.trunc(owner.height / 2) }, 10)
+    if (owner) b.seek({ x: owner.x, y: owner.y - Math.trunc(owner.height / 2) }, 10)
     b.advance()
+    if (!owner) return
     const halfWidth = Math.trunc(owner.width / 2)
     if (
       owner.x - halfWidth < b.x &&
@@ -476,7 +545,7 @@ export class Projectiles {
       b.y >= owner.y - owner.height &&
       b.y < owner.y
     )
-      b.gone = true
+      this.destroy(b)
   }
 
   private stoneRain(b: Bullet) {
@@ -543,7 +612,8 @@ export class Projectiles {
         this.ball(b)
         break
       case 'around': {
-        const owner = b.owner.body
+        const owner = b.owner?.body
+        if (!owner) break
         b.angle += b.turn
         const radians = b.angle * rad
         const radius = Math.min(150, (b.age + 10) * 5)
@@ -564,7 +634,13 @@ export class Projectiles {
         this.ice(b)
         break
       case 'gribarus':
-        b.spiral()
+        if (b.group === 100) b.spiral()
+        else if (b.group === 101) this.ball(b)
+        else if (b.group === 103) {
+          const target = this.aim(b)
+          if (target) b.seek(target, b.turn || 10)
+          b.advance()
+        }
         break
       case 'storm':
       case 'storm99': {
@@ -592,6 +668,15 @@ export class Projectiles {
     }
   }
 
+  private destroy(b: Bullet, withEffect = true) {
+    if (b.gone && !this.shots.includes(b)) return
+    const index = this.shots.indexOf(b)
+    if (index !== -1) this.shots.splice(index, 1)
+    b.gone = true
+    if (withEffect) this.finish(b)
+    else b.sprite?.destroy()
+  }
+
   private finish(b: Bullet) {
     b.sprite?.destroy()
     if (b.hit === 'flash') {
@@ -604,9 +689,12 @@ export class Projectiles {
         25,
       )
     } else if (b.hit === 'explode') {
-      this.effects?.burst(b.x, b.y)
-      this.add('bt_explode', b.owner, b.x, b.y, 0, b.slot)
-      playSound(this.scene, this.world, 'weapon.explosion', { pan: positionalPan(b.x) })
+      const x = Math.trunc(b.x)
+      const y = Math.trunc(b.y)
+      const hostile = b.hostile ?? b.owner?.hostile ?? false
+      this.add('bt_explode', null, x, y, 0, b.slot, 0, hostile)
+      this.effects?.burst(x, y)
+      playSound(this.scene, this.world, 'weapon.explosion', { pan: positionalPan(x) })
     } else if (b.hit === 'draingold') {
       const target = this.nearestTarget(b)
       if (!target || !target.player) return
@@ -614,75 +702,115 @@ export class Projectiles {
       const dy = target.y - Math.trunc(target.height / 2) - b.y
       if (Math.sqrt(dx * dx + dy * dy) >= 50) return
       this.drain({ x: Math.trunc(b.x), y: Math.trunc(b.y) }, b.rule.hit.params[0])
-    } else if (b.hit === 'mrv_ballistic')
-      for (let i = 0; i < 10; i++)
-        this.add('bt_mrv_b_child', b.owner, Math.trunc(b.x), Math.trunc(b.y), random(360), b.slot)
+    } else if (b.hit === 'mrv_ballistic') {
+      const x = Math.trunc(b.x)
+      const y = Math.trunc(b.y)
+      const hostile = b.hostile ?? b.owner?.hostile ?? false
+      for (let i = 0; i < 10; i++) {
+        const child = this.add('bt_mrv_b_child', null, x, y, 0, b.slot, 0, hostile)
+        if (!child.gone) child.angle = randomInt() % 360
+      }
+    }
+  }
+
+  private hitsWall(b: Bullet) {
+    const x = Math.trunc(b.x)
+    const y = Math.trunc(b.y)
+    if (x < 0 || x >= 800 || y < 0 || y >= 544) return false
+    return this.wall(x, y)
+  }
+
+  private insideBounds(b: Bullet) {
+    const wide = b.ignore
+    const left = wide ? -800 : 0
+    const top = wide ? -600 : 0
+    const right = wide ? 1600 : 800
+    const bottom = wide ? 1200 : 600
+    return left < b.x && b.x < right && top < b.y && b.y < bottom
+  }
+
+  private syncSprite(b: Bullet) {
+    if (!b.sprite) return
+    const seq = this.world.clips[b.name].timeline
+    const keys = Object.keys(seq)
+    const key = keys[Math.round((b.angle / 360) * keys.length) % keys.length] || keys[0]
+    b.sprite
+      .setPosition(b.x, b.y)
+      .setVisible(!b.invisible)
+      .play(b.name + key, true)
+  }
+
+  private checkHits() {
+    for (const b of this.shots.slice()) {
+      if (!this.shots.includes(b) || b.gone) continue
+      if (!b.invisible && b.age < 2) continue
+      for (const t of this.targets) {
+        if (t.hittable === false || t.hostile === b.hostile) continue
+        if (!touches(b, t, t.player)) continue
+        if (b.last === this.now) continue
+        b.last = this.now
+        t.damage(b.power, b.hit)
+        if (!b.solid) {
+          this.destroy(b)
+          break
+        }
+      }
+    }
+  }
+
+  private update(b: Bullet, pass: number) {
+    if (b.gone || !this.shots.includes(b)) return
+    if (b.rule.range !== b.rule.speed) this.move(b)
+    if (b.gone || !this.shots.includes(b)) return
+    if (b.showHidden)
+      this.revealHidden?.(Math.trunc(b.x), Math.trunc(b.y), Math.max(b.width, b.height))
+    if (!b.hostile && this.blockHit?.(b)) {
+      if (!b.ignore) this.destroy(b)
+      return
+    }
+    if (!b.ignore && this.hitsWall(b)) {
+      this.destroy(b)
+      return
+    }
+    if (pass === 1) {
+      if (!this.insideBounds(b)) {
+        this.destroy(b)
+        return
+      }
+      this.syncSprite(b)
+      return
+    }
+    if (b.age++ >= Math.max(1, b.ttl)) {
+      this.destroy(b)
+      return
+    }
+    this.effects?.trail(
+      b.x,
+      b.y,
+      b.angle * rad,
+      b.speed,
+      b.age,
+      b.rule.effect.name,
+      b.rule.effect.params[0],
+      b.rule.start.name,
+      b.rule.effect.params[1],
+    )
+    const { light } = b.rule
+    if (light.radius !== 0)
+      this.lights?.addDynamicLight(
+        Math.trunc(b.x),
+        Math.trunc(b.y),
+        light.radius,
+        rgbColor(light.color),
+        light.delay,
+      )
+    this.syncSprite(b)
   }
 
   tick() {
     for (let pass = 0; pass < 2; pass++) {
-      for (const b of this.shots) {
-        if (b.gone || b.last === this.now || (!b.invisible && b.age < 2)) continue
-        for (const t of this.targets) {
-          if (t.hostile === b.owner.hostile || !touches(b, t, t.player)) continue
-          t.damage(b.power, b.hit)
-          b.last = this.now
-          if (!b.solid) b.gone = true
-          break
-        }
-      }
-      for (const b of this.shots) {
-        if (b.gone) continue
-        if (b.rule.range !== b.rule.speed) this.move(b)
-        if (b.showHidden)
-          this.revealHidden?.(Math.trunc(b.x), Math.trunc(b.y), Math.max(b.width, b.height))
-        if (!b.owner.hostile && this.blockHit?.(b) && !b.ignore) b.gone = true
-        if (!b.ignore && this.wall(b.x, b.y)) b.gone = true
-        const margin = b.ignore ? 1 : 0
-        if (
-          pass &&
-          (b.x < -800 * margin ||
-            b.x >= 800 * (1 + margin) ||
-            b.y < -600 * margin ||
-            b.y >= 600 * (1 + margin))
-        )
-          b.gone = true
-        if (!pass && b.age++ >= Math.max(1, b.ttl)) b.gone = true
-        if (!pass && !b.gone) {
-          this.effects?.trail(
-            b.x,
-            b.y,
-            b.angle * rad,
-            b.speed,
-            b.age,
-            b.rule.effect.name,
-            b.rule.effect.params[0],
-            b.rule.start.name,
-            b.rule.effect.params[1],
-          )
-          const { light } = b.rule
-          if (light.radius !== 0)
-            this.lights?.addDynamicLight(
-              Math.trunc(b.x),
-              Math.trunc(b.y),
-              light.radius,
-              rgbColor(light.color),
-              light.delay,
-            )
-        }
-        if (b.sprite && !b.gone) {
-          const seq = this.world.clips[b.name].timeline
-          const keys = Object.keys(seq)
-          const key = keys[Math.round((b.angle / 360) * keys.length) % keys.length] || keys[0]
-          b.sprite
-            .setPosition(b.x, b.y)
-            .setVisible(!b.invisible)
-            .play(b.name + key, true)
-        }
-      }
-      const removed = this.shots.filter((s) => s.gone)
-      this.shots = this.shots.filter((s) => !s.gone)
-      for (const b of removed) this.finish(b)
+      this.checkHits()
+      for (const b of this.shots.slice()) this.update(b, pass)
     }
   }
 }

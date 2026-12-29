@@ -558,7 +558,7 @@ class Game extends Phaser.Scene {
         this.playSample('level.emptyblockblow', this.settings.data.musicVolume, 50)
       } else if (hit) {
         this.playSample('level.emptyblockhit', this.settings.data.musicVolume, 50)
-        this.combat.effects.explode(body.x, body.y, 32)
+        this.combat.effects.explode(Math.trunc(body.x), Math.trunc(body.y), 32)
       }
       return !!hit
     }
@@ -3372,10 +3372,12 @@ class Game extends Phaser.Scene {
     this.combat.playerTurn(this.down('fire'))
     const block = reveal(room, h, { falling: h.falling, width: 20 })
     if (block) {
+      const width = Math.max(1, block[5] || 1)
+      const height = Math.max(1, block[6] || 1)
       for (let i = 0; i < 4; i++)
         this.combat.effects.explode(
-          block[1] + (randomInt() % block[5]!),
-          block[2] + (randomInt() % block[6]!),
+          block[1] + (randomInt() % width),
+          block[2] + (randomInt() % height),
         )
       this.playSample('level.blockshow', this.settings.data.musicVolume, 50)
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
