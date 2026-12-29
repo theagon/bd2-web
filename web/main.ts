@@ -7,7 +7,7 @@ import { ResourcePlan } from './plan'
 import { Resources } from './resources'
 import Phaser from 'phaser'
 import { Hero } from './movement'
-import { Combat } from './combat'
+import { Combat, playerVisible } from './combat'
 import { Music } from './music'
 import { AmbientSounds } from './ambient'
 import { Machine } from './machine'
@@ -3231,7 +3231,8 @@ class Game extends Phaser.Scene {
     this.player
       .setPosition(h.x, h.y)
       .play(this.anims.exists(action) ? action : this.inv.name + h.action + h.direction, true)
-    this.player.setAlpha(this.combat.immune % 8 > 3 ? 0.45 : 1)
+    this.player.setAlpha(1)
+    this.player.setVisible(playerVisible(this.combat.immune, this.frameCounter))
   }
 }
 

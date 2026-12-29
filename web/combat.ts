@@ -11,6 +11,10 @@ import { playSound } from './sound'
 
 type RoomState = { units: Monster[] }
 
+export function playerVisible(immune: number, frameCounter: number) {
+  return !(immune > 0 && (frameCounter & 4) === 0)
+}
+
 export function chooseTarget(unit: Monster, units: Monster[], player: Body | null) {
   let target: Body | null = player && unit.hostile ? player : null
   let targetVisible = target ? unit.sees(target) : false
