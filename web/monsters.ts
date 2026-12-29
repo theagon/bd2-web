@@ -26,6 +26,10 @@ const walkers: Record<
   Snake: { jumpsWalls: false, jumpsGaps: false, usesStairs: false, dropsLedges: false },
 }
 const sign = (n: number) => (n < 0 ? -1 : 1)
+function angleBetween(dx: number, dy: number) {
+  const degrees = (Math.atan2(dy, dx) * 180) / Math.PI
+  return Math.trunc(degrees < 0 ? degrees + 360 : degrees)
+}
 const MEMORY_SLOTS = 20
 const MEMORY_DURATION = 3000
 
@@ -165,7 +169,7 @@ export class Monster implements Shooter {
     const s = this.slots[i]
     if (!this.goal || !s || this.now < s.ready) return false
     const a = this.aim
-      ? (Math.atan2(this.goal.y - this.body.y, this.goal.x - this.body.x) * 180) / Math.PI
+      ? angleBetween(this.goal.x - this.body.x, this.goal.y - this.body.y)
       : undefined
     return this.shots.fire(this, s, s.weapon, s.level, a)
   }
