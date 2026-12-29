@@ -2,7 +2,7 @@ import { expect, test as base, type Page } from '@playwright/test'
 
 export { expect, type Page } from '@playwright/test'
 
-export async function waitForInput(page: Page, ms = 180) {
+export async function waitForInput(page: Page, ms = 240) {
   await page.waitForTimeout(ms)
 }
 

@@ -129,7 +129,9 @@ export class ResourcePlan {
   }
 
   results() {
-    return new Set(['Trader'])
+    const ids = new Set(['Trader'])
+    if (this.world.clips.TraderLeft) ids.add('TraderLeft')
+    return ids
   }
 
   help() {
