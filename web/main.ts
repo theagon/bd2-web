@@ -3475,8 +3475,10 @@ class Game extends Phaser.Scene {
     }
     this.sparkleItems()
     this.lightRoom(current)
-    if (this.inv.hp <= 0) this.stats.death(h.room)
-    this.handleDeath()
+    if (this.inv.hp <= 0) {
+      this.handleDeath()
+      this.stats.death(h.room)
+    }
     this.combat.finish()
     if (old !== state()) this.showHud()
     if (this.over) return

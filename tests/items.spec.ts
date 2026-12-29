@@ -333,6 +333,8 @@ test('browser runs portal animation events on global ticks and pauses them with 
   })
   await page.keyboard.press('Escape')
   await expect(canvas).not.toHaveAttribute('data-screen')
-  await expect.poll(async () => (await portalState()).disabled, { timeout: 3000 }).toBe(true)
+  await expect
+    .poll(async () => (await portalState()).disabled, { timeout: 3000, intervals: [50] })
+    .toBe(true)
   await context.close()
 })
