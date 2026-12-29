@@ -667,6 +667,7 @@ test('browser redraws the light grid under exit, dialog and message overlays but
   expect(exitPixel[0]).toBeLessThan(90)
   expect(await pixel(page, 50, 300)).toEqual(exitPixel)
 
+  await page.waitForTimeout(200)
   await page.keyboard.press('Escape')
   await expect(page.locator('canvas')).not.toHaveAttribute('data-screen')
   await expect.poll(() => overlayState(page)).toMatchObject({
@@ -710,6 +711,7 @@ test('browser redraws the light grid under exit, dialog and message overlays but
   const dialogPixel = await pixel(page, 50, 300)
   expect(dialogPixel[0]).toBeGreaterThan(40)
   expect(dialogPixel[0]).toBeLessThan(90)
+  await page.waitForTimeout(200)
   await page.keyboard.press('Escape')
   await expect.poll(() => overlayState(page)).toMatchObject({
     dialogVisible: false,
