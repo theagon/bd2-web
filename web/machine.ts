@@ -2,7 +2,8 @@ import type Phaser from 'phaser'
 import type { Inventory } from './shop'
 import type { World } from './world'
 import { playSound } from './sound'
-import { UI_FONT } from './draw'
+import { UI_FONT, measureText } from './draw'
+import { CursorAnimator } from './cursor'
 
 const SYMBOLS = 6
 const SYMBOL_SIZE = 80
@@ -49,10 +50,9 @@ function shadowText(
   color: string,
   family: string,
   shadow = 1,
-  align: CanvasTextAlign = 'left',
 ) {
   ctx.font = `${size}px "${family}", Arial, sans-serif`
-  ctx.textAlign = align
+  ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   if (shadow) {
     ctx.fillStyle = '#000000'
@@ -78,6 +78,8 @@ export class Machine {
   private strings: Record<string, string>
   private keys: { a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key }
   private state: MachineState = 'betting'
+  private arrowCursor = new CursorAnimator(18, 1500)
+  private arrowClock = 0
   private selection = 0
   private counter = 0
   private openedTicks = 0
@@ -121,7 +123,8 @@ export class Machine {
       const y = FIRST_LABEL_Y + row * LABEL_STEP
       const label = this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
       const color = y > 174 ? '#ffee97' : '#fbd197'
-      shadowText(ctx, label, LABEL_RIGHT, y, 20, color, UI_FONT, 2, 'right')
+      const x = LABEL_RIGHT - measureText(ctx, label, 20, UI_FONT)
+      shadowText(ctx, label, x, y, 20, color, UI_FONT, 2)
     }
     menuTexture.refresh()
     this.menu.add(scene.add.image(0, 0, 'machine-menu').setOrigin(0))
@@ -152,7 +155,7 @@ export class Machine {
     this.reels = this.reels.map(() => (randomInt() % SYMBOLS) * SYMBOL_SIZE)
     this.remaining = [0, 0, 0]
     this.elapsed = 0
-    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, 25)
+    this.arrow.setFrame(0).setPosition(LABEL_RIGHT, 25)
     this.layer.setVisible(true)
     this.menu.setVisible(true)
     this.drawChain()
@@ -182,7 +185,7 @@ export class Machine {
   private moveSelection(step: number) {
     this.selection = (this.selection + MENU_ROWS + step) % MENU_ROWS
     this.counter = 0
-    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+    this.arrow.setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
   }
   private pollHeld() {
     if (this.counter < REPEAT_TICKS) return
@@ -231,6 +234,7 @@ export class Machine {
 
   private tick() {
     this.openedTicks++
+    this.arrowClock++
     if (this.state === 'betting') {
       this.chain = Math.min(CHAIN_REST, this.chain + CHAIN_RETURN)
       this.updateArrow()
@@ -249,11 +253,8 @@ export class Machine {
   }
 
   private updateArrow() {
-    if (this.counter < ARROW_IDLE) {
-      this.arrow.stop().setFrame(0)
-    } else if (!this.arrow.anims.isPlaying) {
-      this.arrow.play('ArrowLeftgoleft')
-    }
+    this.arrowCursor.update(this.arrowClock)
+    this.arrow.setFrame(this.counter < ARROW_IDLE ? 0 : this.arrowCursor.frame)
   }
 
   private startSpin() {
