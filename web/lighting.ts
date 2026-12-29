@@ -113,6 +113,14 @@ export class Lighting implements DynamicLights {
     this.fireCanvas.height = FIRE_SIZE
     this.fireContext = this.fireCanvas.getContext('2d')!
     this.fireImage = this.fireContext.createImageData(FIRE_SIZE, FIRE_SIZE)
+    scene.events.on(Phaser.Scenes.Events.PRE_RENDER, this.preRender, this)
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.events.off(Phaser.Scenes.Events.PRE_RENDER, this.preRender, this)
+    })
+  }
+
+  private preRender() {
+    this.drawEffects()
   }
 
   setRoom(room: Room) {
@@ -179,7 +187,6 @@ export class Lighting implements DynamicLights {
     this.grid.fill(this.pixels.data)
     this.texture.context.putImageData(this.pixels, 0, 0)
     this.texture.refresh()
-    this.drawEffects()
   }
 
   private drawEffects() {

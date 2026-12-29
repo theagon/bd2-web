@@ -3397,6 +3397,7 @@ class Game extends Phaser.Scene {
     this.combat.updateEffects(this.frameCounter)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
+      this.lighting.render(this.gameNow)
       this.openMessageOverlay(message)
       return
     }

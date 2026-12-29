@@ -752,3 +752,107 @@ test('browser redraws the light grid under an open message and keeps HUD above i
   expect(restored[0]).toBeLessThan(160)
   await context.close()
 })
+
+test('browser redraws corona effects every rendered frame while paused and freezes fire', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    ambient: [32, 32, 32],
+    lights: [
+      [300, 272, 0, [0, 0, 255], 1, [255, 0, 0]],
+      [400, 320, 40, [0, 0, 0], 2, [255, 255, 0]],
+    ],
+  })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'exit')
+  await page.waitForTimeout(120)
+  const samples = await page.evaluate(async () => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                drawCounter: number
+                fireBuffer: Uint8Array
+              }
+              textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    const lighting = scene.lighting
+    const canvas = scene.textures.get('light-effects').getSourceImage()
+    const context = canvas.getContext('2d')!
+    const hash = (data: Uint8ClampedArray | Uint8Array) => {
+      let value = 2166136261
+      for (let i = 0; i < data.length; i++) {
+        value = Math.imul(value ^ data[i], 16777619)
+      }
+      return value >>> 0
+    }
+    const random = Math.random
+    let calls = 0
+    Math.random = () => (calls++ % 2 === 0 ? 0.1 : 0.9)
+    const read = () => ({
+      counter: lighting.drawCounter,
+      effect: hash(context.getImageData(0, 0, 800, 544).data),
+      fire: hash(lighting.fireBuffer),
+    })
+    const result: ReturnType<typeof read>[] = []
+    try {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        result.push(read())
+      }
+    } finally {
+      Math.random = random
+    }
+    return result
+  })
+  expect(samples.at(-1)!.counter).toBeGreaterThanOrEqual(samples[0].counter + 4)
+  expect(new Set(samples.map((sample) => sample.effect)).size).toBeGreaterThan(1)
+  expect(new Set(samples.map((sample) => sample.fire)).size).toBe(1)
+  await context.close()
+})
+
+test('browser message-open grid excludes fresh player and message lights', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    ambient: [128, 128, 128],
+    message: true,
+    messageX: 400,
+    messageY: 397,
+  })
+  await expect(page.locator('canvas')).toHaveAttribute('data-message', 'open')
+  const state = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                dynamicCount: number
+                overlayImage: { visible: boolean }
+                gridView: { colorAt(column: number, row: number): number[] }
+              }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    return {
+      count: scene.lighting.dynamicCount,
+      overlay: scene.lighting.overlayImage.visible,
+      near: scene.lighting.gridView.colorAt(49, 45),
+    }
+  })
+  expect(state).toEqual({
+    count: 0,
+    overlay: true,
+    near: [128, 128, 128],
+  })
+  await context.close()
+})
