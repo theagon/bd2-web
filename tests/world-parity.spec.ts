@@ -56,15 +56,15 @@ test('hero boards lifts through width overlap and snaps inside the lift top', ()
   const make = (x: number) => {
     const hero = new Hero({ rooms: { 0: { grid } }, start: 0, player: [x, 190], head: false })
     hero.platforms = [platform]
-    for (let i = 0; i < 10; i++) hero.tick(0, false)
+    for (let i = 0; i < 5; i++) hero.tick(0, false)
     return hero
   }
   const inside = make(138)
   expect(inside.riding).toBe(platform)
-  expect(inside.y).toBe(201)
+  expect(inside.y).toBe(200)
   const outside = make(139)
   expect(outside.riding).toBeUndefined()
-  expect(outside.y).toBeGreaterThan(201)
+  expect(outside.y).toBeGreaterThan(200)
   inside.tick(0, true)
   expect(inside.riding).toBeUndefined()
   expect(inside.ascent).toBeGreaterThan(0)

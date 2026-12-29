@@ -78,6 +78,13 @@ export class Hero {
     return this.state === 'falling'
   }
 
+  revive() {
+    this.state = 'grounded'
+    this.stateBeforeIdle = 'grounded'
+    this.ascent = 0
+    this.ladder = false
+  }
+
   resetAt(room: number, x: number, y: number) {
     this.room = room
     this.x = x
@@ -181,7 +188,7 @@ export class Hero {
     const top = Math.trunc(p.y)
     const bottom = Math.trunc(p.height + p.y)
     let feet = this.y
-    while (top + 1 < feet && feet < bottom) feet--
+    while (top + 1 <= feet && feet < bottom) feet--
     this.y = feet
     this.riding = p
     this.updateLiftOffsets()

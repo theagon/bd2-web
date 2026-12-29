@@ -372,10 +372,6 @@ export class Combat {
     this.inv.hp -= power
     this.immune = 63
     if (hit === 'slow') this.hero.slow = 63
-    if (this.inv.hp <= 0 && this.inv.lives > 0) {
-      this.inv.lives--
-      this.inv.hp = this.inv.maxHp
-    }
   }
 
   private playerAim(): Aim {
