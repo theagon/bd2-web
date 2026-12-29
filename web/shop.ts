@@ -140,7 +140,7 @@ export class Inventory {
       const existing = slots.find((s) => s?.name === name)
       if (existing) existing.remaining = p.weapon ? existing.remaining + p.quantity : p.time * 60
       else {
-        const free = slots.findIndex((s) => !s)
+        const free = slots.findIndex((s, i) => !s && (!p.weapon || i !== 0))
         if (free < 0) return false
         slots[free] = {
           name,

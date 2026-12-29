@@ -152,3 +152,40 @@ test('a permanent shop item owned by the other hero cannot be bought twice', () 
   expect(inv.score).toBe(500)
   expect(inv.stock[0]).toBe(map)
 })
+
+test('weapon purchases skip an empty slot 0 while timed items may use it', async ({
+  request,
+}) => {
+  const world = await (await request.get(url + 'game/world.json')).json()
+  const weapon = world.goods.find((p: Product) => p.weapon && p.hero === 1)
+  expect(weapon).toBeTruthy()
+  const inv = new Inventory(1, world.goods)
+  inv.score = 100000
+  const fill = () => {
+    for (let i = 0; i < 6; i++)
+      inv.belt.slots[i] = {
+        name: 'ItemBowl',
+        item: true,
+        remaining: 10,
+        ready: 0,
+        level: 1,
+      }
+  }
+  fill()
+  inv.belt.slots[0] = undefined
+  inv.stock = [weapon, undefined, undefined, undefined, undefined, undefined]
+  expect(inv.buy(0)).toBe(false)
+  expect(inv.score).toBe(100000)
+  expect(inv.stock[0]).toBe(weapon)
+  inv.belt.slots[2] = undefined
+  expect(inv.buy(0)).toBe(true)
+  expect(inv.belt.slots[0]).toBeUndefined()
+  expect(inv.belt.slots[2]?.name).toBe(weapon.weapon)
+  const item = world.goods.find((p: Product) => p.time && !p.weapon && !p.hero)
+  expect(item).toBeTruthy()
+  fill()
+  inv.belt.slots[0] = undefined
+  inv.stock = [item, undefined, undefined, undefined, undefined, undefined]
+  expect(inv.buy(0)).toBe(true)
+  expect(inv.belt.slots[0]?.name).toBe(item.name)
+})
