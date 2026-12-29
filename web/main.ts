@@ -3285,12 +3285,13 @@ class Game extends Phaser.Scene {
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
     if (old !== state()) this.showHud()
-    this.lightRoom(room)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
+      this.lighting.render(this.gameNow)
       this.openMessageOverlay(message)
       return
     }
+    this.lightRoom(room)
     if (this.episode.rooms[h.room].clear === 1 && this.combat.cleared && !this.victory) this.victory = 600
     if (this.victory && --this.victory === 0) {
       this.completeEpisode()
