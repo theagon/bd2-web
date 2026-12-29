@@ -37,6 +37,10 @@ export class Hero {
     return water(this.cell(x, y))
   }
 
+  get falling() {
+    return !this.ascent && !this.ladder && !this.riding && !this.floor(this.y)
+  }
+
   private solidColumns(grid: string[], row: number) {
     for (let c = Math.floor((this.x - 10) / 16); c <= Math.floor((this.x + 10) / 16); c++) {
       if (solid(grid[row]?.[c])) return true

@@ -1,28 +1,62 @@
+import { solid } from './movement'
 import type { Layer, Room } from './world'
 import type { Body } from './weapons'
 
 function setCells(room: Room, layer: Layer, cell: string) {
   const [, x, y, , , w = 0, h = 0] = layer
-  for (let j = Math.max(0, Math.floor(y / 16)); j < Math.min(35, (y + h) / 16); j++) {
-    const a = Math.max(0, Math.floor(x / 16)),
-      b = Math.min(50, Math.floor((x + w) / 16))
+  const first = Math.max(0, Math.floor(x / 16))
+  const last = Math.min(50, first + Math.floor(w / 16))
+  const top = Math.max(0, Math.floor(y / 16))
+  const bottom = Math.min(35, top + Math.floor(h / 16))
+  for (let j = top; j < bottom; j++) {
     const row = room.grid[j]
-    if (b > a) room.grid[j] = row.slice(0, a) + cell.repeat(b - a) + row.slice(b)
+    if (last > first) room.grid[j] = row.slice(0, first) + cell.repeat(last - first) + row.slice(last)
   }
 }
 
-export function reveal(room: Room, feet: { x: number; y: number }) {
+function liftOutOfSolid(
+  room: Room,
+  feet: { x: number; y: number },
+  width: number,
+  falling: boolean,
+) {
+  const half = Math.trunc(width / 2)
+  const first = Math.max(0, Math.trunc((feet.x - half) / 16))
+  const last = Math.min(49, Math.trunc((feet.x + half) / 16))
+  const blocked = () => {
+    const row = Math.trunc(feet.y / 16)
+    for (let column = first; column <= last; column++) {
+      if (solid(room.grid[row]?.[column])) return true
+    }
+    return false
+  }
+  const start = feet.y
+  while (blocked()) feet.y--
+  if (falling && start - feet.y > 10) feet.y = start
+}
+
+export function reveal(
+  room: Room,
+  feet: { x: number; y: number },
+  options: { width?: number; falling?: boolean } = {},
+) {
   for (const layer of room.layers) {
     const [, x, y, , kind, w = 0, h = 0] = layer
     if (kind !== 'faith' || feet.x < x || feet.x >= x + w || feet.y < y || feet.y >= y + h / 2) continue
     layer[4] = 'revealed'
     setCells(room, layer, '#')
-    feet.y = y - 1
+    liftOutOfSolid(room, feet, options.width ?? 16, options.falling ?? false)
     return layer
   }
 }
 
-export type BlockHit = { result: 'hit' | 'broken'; x: number; y: number }
+export type BlockHit = {
+  result: 'hit' | 'broken'
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 export function hitBlockResult(room: Room, p: Body): BlockHit | undefined {
   for (const layer of room.layers) {
@@ -44,10 +78,10 @@ export function hitBlockResult(room: Room, p: Body): BlockHit | undefined {
     )
       continue
     layer[7] = hits - 1
-    if (hits > 1) return { result: 'hit', x, y }
+    if (hits > 1) return { result: 'hit', x, y, width: w, height: h }
     layer[4] = 'broken'
     setCells(room, layer, '.')
-    return { result: 'broken', x, y }
+    return { result: 'broken', x, y, width: w, height: h }
   }
 }
 

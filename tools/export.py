@@ -264,14 +264,14 @@ def export_episode(index, name):
         fields = {k.strip().lower():int(v) for k,v in
                   re.findall(r'(?im)^([\w ]+)\s*=\s*(-?\d+)\s*$',body)}
         if kind.lower() == 'lift':
-            routes.append([v for k,v in fields.items() if k.startswith('waypoint')])
+            routes.append([v for k,v in sorted(fields.items(), key=lambda item: int(item[0].split()[-1])) if k.startswith('waypoint')])
             continue
         wx,wy,px,py = (fields[k] for k in ('worldx','worldy','positionx','positiony'))
         if kind.lower() == 'waypoint':
             points[fields['uin']] = [wx*800+px,wy*544+py]
         else:
             portals.append(dict(id=fields['uin'],room=wx+80*wy,x=px,y=py,
-                                disabled=bool(fields.get('disabled')),dest=fields.get('dest',0),
+                                disabled=fields.get('disabled',1) != 0,dest=fields.get('dest',0),
                                 kind=fields.get('activation type',0)))
     routes = [[points[i] for i in route if i in points] for route in routes]
     lift = setting('Lift name')

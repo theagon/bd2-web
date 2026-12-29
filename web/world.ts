@@ -132,29 +132,37 @@ export class Lift {
   x: number
   y: number
   target = 1
+  readonly width = 128
+  readonly height: number
+  readonly platform = { x: 0, y: 0, width: this.width, height: 0 }
   constructor(
     public route: [number, number][],
     public sprite: Phaser.GameObjects.Image,
   ) {
     ;[this.x, this.y] = route[0]
+    this.height = sprite.height || 32
+    this.platform.height = this.height
   }
   move(room: number) {
     const [tx, ty] = this.route[this.target % this.route.length]
-    const distance = Math.hypot(tx - this.x, ty - this.y)
-    if (distance <= 2) {
+    const dx = tx - this.x
+    const dy = ty - this.y
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
       this.x = tx
       this.y = ty
-      this.target++
+      this.target = (this.target + 1) % this.route.length
     } else {
-      this.x += (2 * (tx - this.x)) / distance
-      this.y += (2 * (ty - this.y)) / distance
+      const scale = 2 / Math.hypot(dx, dy)
+      this.x = Math.fround(this.x + dx * scale)
+      this.y = Math.fround(this.y + dy * scale)
     }
     this.project(room)
   }
   project(room: number) {
-    this.sprite.setPosition(
-      Math.round(this.x) - (room % 80) * 800,
-      Math.round(this.y) - Math.floor(room / 80) * 544,
-    )
+    const x = Math.trunc(this.x) - (room % 80) * 800
+    const y = Math.trunc(this.y) - Math.floor(room / 80) * 544
+    this.sprite.setPosition(x, y - (this.height === 64 ? 32 : 0))
+    this.platform.x = x
+    this.platform.y = y
   }
 }

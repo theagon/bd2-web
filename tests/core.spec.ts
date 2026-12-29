@@ -232,11 +232,41 @@ test('faith blocks materialize and five hits remove a breakable block', async ()
   expect(feet.y).toBe(127)
   const impact = { x: 48, y: 70, width: 8, height: 8 }
   for (let i = 0; i < 4; i++)
-    expect(hitBlockResult(room, impact)).toEqual({ result: 'hit', x: 64, y: 64 })
+    expect(hitBlockResult(room, impact)).toEqual({ result: 'hit', x: 64, y: 64, width: 32, height: 32 })
   expect(hitBlock(room, impact)).toBe('broken')
   expect(hitBlockResult(room, impact)).toBeUndefined()
   expect(room.grid[4][4]).toBe('.')
   expect(hitBlock(room, impact)).toBeUndefined()
+})
+
+test('secret blocks lift the hero out of their full width and skip large falling pulls', async () => {
+  const { reveal } = await import('../web/blocks')
+  const room = {
+    grid: Array(35).fill('.'.repeat(50)),
+    layers: [['tile', 128, 128, false, 'faith', 32, 32, 5]],
+  } as unknown as import('../web/world').Room
+  const straddling = { x: 140, y: 129 }
+  expect(reveal(room, straddling)).toBeTruthy()
+  expect(straddling.y).toBe(127)
+  const fallingRoom = {
+    grid: Array(35).fill('.'.repeat(50)),
+    layers: [['tile', 128, 128, false, 'faith', 32, 32, 5]],
+  } as unknown as import('../web/world').Room
+  const falling = { x: 140, y: 143 }
+  expect(reveal(fallingRoom, falling, { falling: true })).toBeTruthy()
+  expect(falling.y).toBe(143)
+})
+
+test('breakable block cell updates follow integer cell counts', async () => {
+  const { hitBlockResult } = await import('../web/blocks')
+  const room = {
+    grid: Array(35).fill('B'.repeat(50)),
+    layers: [['tile', 70, 64, false, 'break', 31, 32, 1]],
+  } as unknown as import('../web/world').Room
+  expect(hitBlockResult(room, { x: 70, y: 64, width: 8, height: 8 })?.result).toBe('broken')
+  expect(room.grid[4].slice(0, 7)).toBe('BBBB.BB')
+  expect(room.grid[5].slice(0, 7)).toBe('BBBB.BB')
+  expect(room.grid[6].slice(0, 7)).toBe('BBBBBBB')
 })
 
 test('a failed purchase leaves stock and score intact, and weapons stay with their owner', () => {

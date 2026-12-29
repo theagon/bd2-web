@@ -523,7 +523,12 @@ class Game extends Phaser.Scene {
       const room = e.rooms[this.hero.room]
       const hit = hitBlockResult(room, body)
       if (hit?.result === 'broken') {
-        this.combat.effects.explode(body.x, body.y)
+        for (let i = 0; i < 4; i++) {
+          this.combat.effects.explode(
+            hit.x + (randomInt() % hit.width),
+            hit.y + (randomInt() % hit.height),
+          )
+        }
         this.inv.score += 50
         this.combat.popups.add(hit.x, hit.y, 50)
         this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
@@ -3148,14 +3153,14 @@ class Game extends Phaser.Scene {
     this.ambientTime += 16
     const before = h.room
     for (const lift of this.lifts) {
-      const { x, y } = lift.sprite
+      const { x, y } = lift.platform
       lift.move(h.room)
-      if (h.riding === lift.sprite) {
-        h.x += lift.sprite.x - x
-        h.y += lift.sprite.y - y
+      if (h.riding === lift.platform) {
+        h.x += lift.platform.x - x
+        h.y += lift.platform.y - y
       }
     }
-    h.platforms = this.lifts.map((l) => l.sprite)
+    h.platforms = this.lifts.map((l) => l.platform)
     const inWater = h.waterAt()
     if (inWater && !h.inWater)
       this.playSample('level.watersplash', this.settings.data.musicVolume, 50)
@@ -3172,12 +3177,12 @@ class Game extends Phaser.Scene {
     }
     if (this.assets.waiting || this.shop?.active) return
     const room = this.episode.rooms[h.room]
-    const block = reveal(room, h)
+    const block = reveal(room, h, { falling: h.falling })
     if (block) {
       for (let i = 0; i < 4; i++)
         this.combat.effects.explode(
-          block[1] + Math.random() * block[5]!,
-          block[2] + Math.random() * block[6]!,
+          block[1] + (randomInt() % block[5]!),
+          block[2] + (randomInt() % block[6]!),
         )
       this.playSample('level.blockshow', this.settings.data.musicVolume, 50)
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
