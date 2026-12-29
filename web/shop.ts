@@ -334,8 +334,8 @@ export class Shop {
       this.time -= 16
       this.ticks++
       if (this.phase === 'buy') {
-        this.counter++
         this.updateArrow()
+        this.counter++
         this.pollHeld()
         continue
       }

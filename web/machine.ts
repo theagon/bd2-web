@@ -233,8 +233,8 @@ export class Machine {
     this.openedTicks++
     if (this.state === 'betting') {
       this.chain = Math.min(CHAIN_REST, this.chain + CHAIN_RETURN)
-      this.counter++
       this.updateArrow()
+      this.counter++
       this.pollHeld()
     } else if (this.state === 'pulling') {
       this.chain -= CHAIN_PULL

@@ -1,5 +1,7 @@
 import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import {
+  canBind,
+  KEY_NAMES,
   DEFAULT_KEYS,
   DEFAULT_SETTINGS,
   normalizeSettings,
@@ -1098,4 +1100,19 @@ test('last episode shows the ending, then opens scores and returns to the main m
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   expect(errors).toEqual([])
+})
+
+test('option key names and bindable scancodes match the original table', () => {
+  expect(KEY_NAMES.Comma).toBe(', L')
+  expect(KEY_NAMES.NumpadDivide).toBe('/')
+  expect(KEY_NAMES.Backslash).toBe('SLASH')
+  expect(KEY_NAMES.Pause).toBe('PAUSE')
+  expect(KEY_NAMES.NumLock).toBe('NUM')
+  expect(KEY_NAMES.ScrollLock).toBe('SCROLL')
+  expect(KEY_NAMES.IntlBackslash).toBe('OEM102')
+  expect(KEY_NAMES.PrintScreen).toBe('SysReq')
+  expect(canBind('KeyF')).toBe(true)
+  expect(canBind('NumpadDivide')).toBe(true)
+  expect(canBind('Pause')).toBe(false)
+  expect(canBind('MetaLeft')).toBe(false)
 })

@@ -86,7 +86,7 @@ export const KEY_NAMES: Record<string, string> = {
   Quote: "'",
   Backquote: 'GRAVE',
   ShiftLeft: 'LSHIFT',
-  Backslash: '\\',
+  Backslash: 'SLASH',
   KeyZ: 'Z',
   KeyX: 'X',
   KeyC: 'C',
@@ -94,7 +94,7 @@ export const KEY_NAMES: Record<string, string> = {
   KeyB: 'B',
   KeyN: 'N',
   KeyM: 'M',
-  Comma: ',',
+  Comma: ', L',
   Period: '.',
   Slash: '/',
   ShiftRight: 'RSHIFT',
@@ -129,7 +129,7 @@ export const KEY_NAMES: Record<string, string> = {
   NumpadDecimal: 'NUM.',
   NumpadEnter: 'NUMENTER',
   ControlRight: 'RCONTROL',
-  NumpadDivide: 'NUM/',
+  NumpadDivide: '/',
   AltRight: 'RALT',
   Home: 'HOME',
   ArrowUp: 'UP',
@@ -141,6 +141,17 @@ export const KEY_NAMES: Record<string, string> = {
   PageDown: 'PGDN',
   Insert: 'INSERT',
   Delete: 'DELETE',
+  NumLock: 'NUM',
+  ScrollLock: 'SCROLL',
+  Pause: 'PAUSE',
+  IntlBackslash: 'OEM102',
+  PrintScreen: 'SysReq',
+}
+
+const NON_SCANCODE_KEYS = new Set(['Pause', 'NumLock', 'ScrollLock', 'IntlBackslash', 'PrintScreen'])
+
+export function canBind(code: string) {
+  return !!code && code in KEY_NAMES && !NON_SCANCODE_KEYS.has(code)
 }
 
 export function keyName(code: string) {

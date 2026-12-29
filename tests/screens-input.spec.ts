@@ -499,3 +499,302 @@ test('gamepad fire confirms and repeats in the shop and slot machine', async ({ 
     )
     .toBe(true)
 })
+
+test('help advances pages while fire stays held', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url)
+  await openMenu(page)
+  const canvas = page.locator('canvas')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'help')
+  await waitForInput(page)
+  await page.keyboard.down('ControlLeft')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__bd2game.scene.scenes[0].helpPage), {
+      timeout: 2000,
+    })
+    .toBe(8)
+  await page.keyboard.up('ControlLeft')
+})
+
+test('Pause opens the exit menu', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.keyboard.press('Pause')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+})
+
+test('weapon select switches during the strike animation', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.inv.belt.slots[0] = {
+      name: 'bt_charge',
+      remaining: 500,
+      item: false,
+      ready: 0,
+      level: 1,
+    }
+    scene.inv.belt.slots[1] = {
+      name: 'bt_axe',
+      remaining: 500,
+      item: false,
+      ready: 0,
+      level: 1,
+    }
+    scene.inv.belt.current = 0
+  })
+  await page.keyboard.down('ControlLeft')
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as any).__bd2game.scene.scenes[0].combat.strike),
+    )
+    .toBe(true)
+  await page.keyboard.press('KeyZ')
+  const result = await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    return { current: scene.inv.belt.current, motion: scene.combat.motion }
+  })
+  await page.keyboard.up('ControlLeft')
+  expect(result).toEqual({ current: 1, motion: 'strike2' })
+})
+
+test('held fire bypasses the score and completed screen tick gates', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.completionStats = {
+      episodePath: 'Forest2',
+      episodeTitle: 'Forest2',
+      seconds: 0,
+      itemsCollected: 0,
+      itemsTotal: 0,
+      secretsCollected: 0,
+      secretsTotal: 0,
+      score: 0,
+      moneyBet: 0,
+      moneyWon: 0,
+    }
+    scene.showScreen('completed')
+  })
+  await page.keyboard.down('ControlLeft')
+  await waitForInput(page, 40)
+  const result = await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.screenTicks = 0
+    scene.completedKey('Enter')
+    const completed = scene.screen
+    scene.showScreen('scores')
+    scene.scoreState = 'showing'
+    scene.screenTicks = 0
+    scene.scoresKey('Enter')
+    return { completed, scores: scene.screen }
+  })
+  await page.keyboard.up('ControlLeft')
+  expect(result).toEqual({ completed: 'scores', scores: 'menu' })
+})
+
+test('message overlay ignores raw ControlLeft after fire is rebound', async ({ page }) => {
+  await captureGame(page)
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ keys: { fire: 'KeyF' } }))
+  }, SETTINGS_KEY)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.openMessageOverlay({ x: 0, y: 0, text: 'Read me', active: true })
+  })
+  await expect(canvas).toHaveAttribute('data-message', 'open')
+  await page.keyboard.press('ControlLeft')
+  await waitForInput(page, 60)
+  await expect(canvas).toHaveAttribute('data-message', 'open')
+  await page.keyboard.press('KeyF')
+  await expect(canvas).not.toHaveAttribute('data-message')
+})
+
+test('invalid episode query values stay on the title screen', async ({ page }) => {
+  test.setTimeout(60000)
+  for (const query of ['episode=', 'episode=abc', 'episode=0', 'episode=1.5', 'episode=27']) {
+    await page.goto(url + '?' + query)
+    await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'title')
+  }
+})
+
+test('options rejects keys without an original scancode while capturing', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url)
+  await openMenu(page)
+  const canvas = page.locator('canvas')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  expect((await state(page)).optionsWaiting).toBe(5)
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Pause', key: 'Pause' }))
+  })
+  await waitForInput(page, 40)
+  expect((await state(page)).optionsWaiting).toBe(5)
+  expect((await state(page)).keys.left).toBe('')
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' }))
+  })
+  await expect.poll(async () => (await state(page)).optionsWaiting).toBe(-1)
+  expect((await state(page)).keys.left).toBe('KeyF')
+})
+
+test('menu load reports a failed pending save write', async ({ page }) => {
+  await page.addInitScript(
+    ({ key, save }) => {
+      localStorage.setItem(key, JSON.stringify(save))
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function (name: string, value: string) {
+        if (name === 'bd2.pending-load') throw new Error('storage blocked')
+        return original.call(this, name, value)
+      }
+    },
+    { key: 'bd2.save.1', save: baseSave({ episode: 1 }) },
+  )
+  await page.goto(url)
+  await openMenu(page)
+  const canvas = page.locator('canvas')
+  await page.keyboard.press('l')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-storage-error', /Load failed/)
+  await expect(canvas).toHaveAttribute('data-menu-load', 'true')
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.keyboard.press('Escape')
+  await expect(canvas).not.toHaveAttribute('data-storage-error')
+  await expect(canvas).not.toHaveAttribute('data-menu-load')
+})
+
+test('fullscreen shortcut ignores name typing and key capture', async ({ page }) => {
+  await captureGame(page)
+  await page.addInitScript(() => {
+    let calls = 0
+    Object.defineProperty(window, '__fsCalls', { get: () => calls })
+    Element.prototype.requestFullscreen = function () {
+      calls++
+      return Promise.resolve()
+    }
+  })
+  await page.goto(url)
+  await openMenu(page)
+  const canvas = page.locator('canvas')
+  await page.keyboard.press('f')
+  await expect.poll(() => page.evaluate(() => (window as any).__fsCalls)).toBe(1)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await state(page)).optionsWaiting).toBe(5)
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' }))
+  })
+  await expect.poll(async () => (await state(page)).optionsWaiting).toBe(-1)
+  expect((await state(page)).keys.left).toBe('KeyF')
+  expect(await page.evaluate(() => (window as any).__fsCalls)).toBe(1)
+  await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.openScores(5000)
+  })
+  await expect(canvas).toHaveAttribute('data-screen', 'scores')
+  await page.keyboard.press('f')
+  const typed = await page.evaluate(() => (window as any).__bd2game.scene.scenes[0].scoreTyped)
+  expect(typed).toBe('f')
+  expect(await page.evaluate(() => (window as any).__fsCalls)).toBe(1)
+})
+
+test('menu and episode pointer hitboxes stay within drawn labels', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url)
+  await openMenu(page)
+  const canvas = page.locator('canvas')
+  const box = (await canvas.boundingBox())!
+  await page.mouse.click(box.x + 300, box.y + 525)
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.mouse.click(box.x + 650, box.y + 300)
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__bd2game.scene.scenes[0].episodeHeroStep))
+    .toBe(false)
+  await page.mouse.click(box.x + 500, box.y + 572)
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+})
+
+test('gamepad next switches weapons even when keyboard next is unbound', async ({ page }) => {
+  await captureGame(page)
+  await page.addInitScript((key) => {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        gamepad: true,
+        keys: {
+          left: 'ArrowLeft',
+          right: 'ArrowRight',
+          up: 'ArrowUp',
+          down: 'ArrowDown',
+          jump: 'Space',
+          fire: 'ControlLeft',
+          next: '',
+          map: 'Tab',
+        },
+      }),
+    )
+    const pad = {
+      index: 0,
+      id: 'Playwright Pad',
+      connected: true,
+      mapping: 'standard',
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
+      axes: [0, 0, 0, 0],
+    }
+    ;(window as any).__pad = pad
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] })
+  }, SETTINGS_KEY)
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.waitForTimeout(250)
+  await page.evaluate(() => {
+    const scene = (window as any).__bd2game.scene.scenes[0]
+    scene.inv.belt.slots[0] = {
+      name: 'bt_charge',
+      remaining: 500,
+      item: false,
+      ready: 0,
+      level: 1,
+    }
+    scene.inv.belt.slots[1] = {
+      name: 'bt_axe',
+      remaining: 500,
+      item: false,
+      ready: 0,
+      level: 1,
+    }
+    scene.inv.belt.current = 0
+  })
+  await padTap(page, 3)
+  expect(
+    await page.evaluate(() => (window as any).__bd2game.scene.scenes[0].inv.belt.current),
+  ).toBe(1)
+})
