@@ -640,7 +640,9 @@ async function sampleRoom(
     const response = await route.fetch()
     const episode: Episode = await response.json()
     const room = episode.rooms[episode.start]
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.enemies = []
     room.hazards = {}
     room.messages = []

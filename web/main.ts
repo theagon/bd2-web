@@ -14,14 +14,19 @@ import { Machine } from './machine'
 import { Inventory, Shop } from './shop'
 import { hitBlockResult, reveal } from './blocks'
 import {
+  advanceItemAnimator,
   countCollectibleItems,
   countHiddenGems,
   countsTowardCollected,
+  createItemAnimator,
+  itemAnimatorEvent,
+  itemAnimatorFrame,
   itemBob,
   itemDefinition,
   itemSparklePoint,
   revealHiddenItems,
   updateRoomItems,
+  type ItemAnimatorState,
 } from './items'
 import { creatureDisplayOrigin, Episode, Item, Lift, World, isTerrificSample, paint } from './world'
 import { playSound } from './sound'
@@ -282,13 +287,14 @@ class Game extends Phaser.Scene {
   private units!: Phaser.GameObjects.Container
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
   private arrows = new Map<Item, Phaser.GameObjects.Sprite>()
-  private portalItems = new Map<Item, Phaser.GameObjects.Sprite>()
   private itemSprites = new Map<Item, Phaser.GameObjects.Sprite>()
   private itemStates = new Map<Item, import('./items').ItemState>()
-  private portalFrames = new WeakMap<Item, { index: number; time: number }>()
+  private itemAnimators = new Map<string, ItemAnimatorState>()
+  private animationsPaused = false
   private picked = new Set<Item>()
   private visited = new Set<number>()
   private hud!: Phaser.GameObjects.Container
+  private hudPanel!: Phaser.GameObjects.Image
   private hudHeart!: Phaser.GameObjects.Image
   private displayedHp = 0
   private surface!: Phaser.Textures.CanvasTexture
@@ -463,6 +469,8 @@ class Game extends Phaser.Scene {
     this.world = world
     this.frameCounter = 0
     this.gameNow = 0
+    this.animationsPaused = false
+    this.initItemAnimators()
     this.cheated = false
     this.cheatInput.clear()
     delete this.game.canvas.dataset.cheated
@@ -516,7 +524,7 @@ class Game extends Phaser.Scene {
     this.units = this.add.container().setDepth(-2)
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
     this.setPlayerOrigin()
-    this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
+    this.hudPanel = this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
     this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
@@ -535,7 +543,7 @@ class Game extends Phaser.Scene {
       return !!hit
     }
     this.hud = this.add.container().setDepth(100)
-    this.dialog = this.add.container().setVisible(false).setDepth(2000)
+    this.dialog = this.add.container().setVisible(false).setDepth(95)
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
     const action = (code: string) => this.action(code)
@@ -605,6 +613,7 @@ class Game extends Phaser.Scene {
     this.dialogOpened = this.time.now
     touchMode(true)
     this.drawDialog()
+    this.updateOverlayLayers()
   }
 
   private closeDialog() {
@@ -613,6 +622,7 @@ class Game extends Phaser.Scene {
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
+    this.updateOverlayLayers()
     if (this.screen === 'none') {
       touchMode(false)
       this.uiImage?.setVisible(false)
@@ -675,6 +685,7 @@ class Game extends Phaser.Scene {
     this.dialogArrow = undefined
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
+    this.updateOverlayLayers()
     location.search = episodeUrl(save.episode, save.hero)
     return true
   }
@@ -841,6 +852,7 @@ class Game extends Phaser.Scene {
     this.screen = 'none'
     delete this.game.canvas.dataset.screen
     this.uiImage?.setVisible(false)
+    this.updateOverlayLayers()
     this.controls.clear()
     this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
@@ -999,6 +1011,7 @@ class Game extends Phaser.Scene {
     if (screen === 'title') this.titleWaitingForFireRelease = this.down('fire')
     this.resetCursorIdle()
     this.drawnCursorFrame = 0
+    this.updateOverlayLayers()
     if (screen === 'none') {
       delete this.game.canvas.dataset.screen
       this.uiImage?.setVisible(false)
@@ -2851,7 +2864,6 @@ class Game extends Phaser.Scene {
     this.units.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
-    this.portalItems.clear()
     this.itemSprites.clear()
     const id = this.hero.room
     this.visited.add(id)
@@ -2873,14 +2885,11 @@ class Game extends Phaser.Scene {
     this.updateScrollSprites()
     for (const item of room.items) {
       if (this.picked.has(item)) continue
-      const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
+      const sprite = this.add
+        .sprite(item.x, item.y, item.name, itemAnimatorFrame(this.itemAnimator(item.name)))
       this.itemSprites.set(item, sprite)
       this.placeItem(room, item, sprite)
       if (item.name === 'ArrowJump') this.arrows.set(item, sprite)
-      if (item.name === 'Teleport') {
-        sprite.stop()
-        this.portalItems.set(item, sprite)
-      }
       this.objects.add(sprite)
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport') this.pickups.set(item, sprite)
     }
@@ -2936,7 +2945,6 @@ class Game extends Phaser.Scene {
         this.itemSprites.delete(item)
         this.pickups.delete(item)
         this.arrows.delete(item)
-        this.portalItems.delete(item)
       }
       if (roomId === id) {
         for (const [item, sprite] of this.itemSprites) {
@@ -2958,7 +2966,12 @@ class Game extends Phaser.Scene {
       this.gameNow,
     )
     for (const item of popped) {
-      const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
+      const sprite = this.add.sprite(
+        item.x,
+        item.y,
+        item.name,
+        itemAnimatorFrame(this.itemAnimator(item.name)),
+      )
       this.itemSprites.set(item, sprite)
       this.placeItem(room, item, sprite)
       this.objects.add(sprite)
@@ -3017,30 +3030,92 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private initItemAnimators() {
+    this.itemAnimators.clear()
+    const clips = new Map(
+      Object.keys(this.world.clips).map((key) => [
+        key.toLowerCase(),
+        this.world.clips[key],
+      ]),
+    )
+    for (const name of Object.keys(this.world.items ?? {})) {
+      const clip = clips.get(name.toLowerCase())
+      this.itemAnimators.set(
+        name.toLowerCase(),
+        createItemAnimator(clip?.timeline.goleft ?? []),
+      )
+    }
+  }
+
+  private itemAnimator(name: string) {
+    const key = name.toLowerCase()
+    let animator = this.itemAnimators.get(key)
+    if (!animator) {
+      const clipKey = Object.keys(this.world.clips).find(
+        (clip) => clip.toLowerCase() === key,
+      )
+      animator = createItemAnimator(
+        clipKey ? (this.world.clips[clipKey].timeline.goleft ?? []) : [],
+      )
+      this.itemAnimators.set(key, animator)
+    }
+    return animator
+  }
+
+  private advanceItemAnimations() {
+    for (const animator of this.itemAnimators.values()) advanceItemAnimator(animator)
+    for (const [item, sprite] of this.itemSprites) {
+      sprite.setFrame(itemAnimatorFrame(this.itemAnimator(item.name)))
+    }
+  }
+
+  private animationsHeld() {
+    return (
+      this.openMessage !== null ||
+      this.dialogMode !== null ||
+      this.screen === 'map' ||
+      this.screen === 'exit'
+    )
+  }
+
+  private syncAnimations() {
+    const paused = this.animationsHeld()
+    if (paused === this.animationsPaused) return
+    this.animationsPaused = paused
+    if (paused) this.anims.pauseAll()
+    else this.anims.resumeAll()
+  }
+
+  private updateOverlayLayers() {
+    const pauseShade =
+      this.screen === 'exit' ||
+      this.dialogMode !== null ||
+      this.openMessage !== null
+    if (this.uiImage) {
+      const overlayDepth =
+        this.screen === 'exit' || this.screen === 'map' || this.openMessage !== null
+          ? 90
+          : 1000
+      this.uiImage.setDepth(overlayDepth)
+    }
+    this.lighting?.setOverlayVisible(pauseShade)
+    this.syncAnimations()
+  }
+
   private teleport() {
-    const world: World = this.cache.json.get('world')
-    const timeline = world.clips.Teleport.timeline.goleft
-    for (const [item, sprite] of this.portalItems) {
-      const state = this.portalFrames.get(item) ?? { index: 0, time: 0 }
-      if (state.time >= timeline[state.index][1]) {
-        state.index = (state.index + 1) % timeline.length
-        state.time = 0
-      }
-      const [frame, , event] = timeline[state.index]
-      sprite.setFrame(frame)
-      if (!state.time && (event === 'openteleport' || event === 'closeteleport')) {
-        const p = this.episode.portals.find(
-          (t) =>
-            t.room === this.hero.room &&
-            item.x >= t.x &&
-            item.x < t.x + 64 &&
-            item.y >= t.y &&
-            item.y < t.y + 64,
-        )
-        if (p && p.kind !== 3) p.disabled = event === 'closeteleport'
-      }
-      state.time += 16
-      this.portalFrames.set(item, state)
+    const room = this.episode.rooms[this.hero.room]
+    for (const item of room.items) {
+      const event = itemAnimatorEvent(this.itemAnimator(item.name)).toLowerCase()
+      if (event !== 'openteleport' && event !== 'closeteleport') continue
+      const p = this.episode.portals.find(
+        (t) =>
+          t.room === this.hero.room &&
+          item.x >= t.x &&
+          item.x < t.x + 64 &&
+          item.y >= t.y &&
+          item.y < t.y + 64,
+      )
+      if (p && p.kind !== 3) p.disabled = event === 'closeteleport'
     }
     if (this.gameNow < this.portalTime) return
     const h = this.hero
@@ -3079,6 +3154,7 @@ class Game extends Phaser.Scene {
     }
     this.openMessage = message.text
     this.game.canvas.dataset.message = 'open'
+    this.updateOverlayLayers()
     this.drawMessageOverlay()
   }
 
@@ -3090,6 +3166,7 @@ class Game extends Phaser.Scene {
     ctx.clearRect(0, 0, 800, 600)
     this.uiTexture.refresh()
     if (this.screen === 'none') this.uiImage.setVisible(false)
+    this.updateOverlayLayers()
   }
 
   private drawMessageOverlay() {
@@ -3155,6 +3232,7 @@ class Game extends Phaser.Scene {
         h.y += lift.sprite.y - y
       }
     }
+    this.advanceItemAnimations()
     h.platforms = this.lifts.map((l) => l.sprite)
     const inWater = h.waterAt()
     if (inWater && !h.inWater)
@@ -3227,6 +3305,7 @@ class Game extends Phaser.Scene {
 
   update(_: number, delta: number) {
     if (!this.started || this.assets.waiting) return
+    this.syncAnimations()
     this.pollGamepad()
     if (this.openMessage !== null) {
       if (this.down('fire')) this.closeMessageOverlay()
@@ -3320,6 +3399,7 @@ class Game extends Phaser.Scene {
     const h = this.hero
     if (this.assets.waiting) return
     this.updateScrollSprites()
+    if (this.animationsPaused) return
     const action = this.inv.name + this.combat.motion + h.direction
     this.player
       .setPosition(h.x, h.y)
