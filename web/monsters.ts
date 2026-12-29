@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import type { World, Enemy } from './world'
+import { creatureDisplayOrigin, type World, type Enemy } from './world'
 import { random, Projectiles, type Body, type Shooter } from './weapons'
 
 type Wall = (x: number, y: number) => boolean
@@ -112,6 +112,16 @@ export class Monster implements Shooter {
   }
   setBody(body: MonsterBody) {
     this.body = body
+    this.syncDisplayOrigin()
+  }
+  private syncDisplayOrigin() {
+    const clip = this.world.clips[this.type]
+    const origin = creatureDisplayOrigin(clip, this.type, this.dir)
+    if (!origin) return
+    const body = this.body as MonsterBody & {
+      setDisplayOrigin?: (x: number, y: number) => unknown
+    }
+    body.setDisplayOrigin?.(origin.x, origin.y)
   }
   get targetable() {
     return this.vulnerable && this.data.hp > 0
@@ -148,6 +158,7 @@ export class Monster implements Shooter {
       }
     }
     this.body.setFrame(sequence[this.frame][0])
+    this.syncDisplayOrigin()
   }
   private fire(i = this.current) {
     const s = this.slots[i]
