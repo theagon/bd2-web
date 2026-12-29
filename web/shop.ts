@@ -121,10 +121,17 @@ export class Inventory {
       this.stockShelves()
       this.shopStocks.set(this.dwarf, this.stock)
     }
+    this.stock = this.stock.map((p) =>
+      p && this.permanent(p.name) && this.owned.has(p.name) ? undefined : p,
+    )
+  }
+  private permanent(name: string) {
+    return name === 'ItemMap' || name === 'ItemCompass' || name === 'ItemPendant'
   }
   buy(index: number) {
     const p = this.stock[index]
     if (!p || this.score < p.price) return false
+    if (this.permanent(p.name) && this.owned.has(p.name)) return false
     this.hp = this.maxHp
     if (p.weapon || p.time) {
       const slots = this.belt.slots
