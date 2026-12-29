@@ -27,6 +27,7 @@ import { Episode, Item, Lift, World, paint } from './world'
 import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
+import { cursorFrame } from './cursor'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
 import { HighScores, MAX_SCORE_NAME } from './scores'
 import { startGlobalScoreRun, submitGlobalScore } from './globalScores'
@@ -126,6 +127,13 @@ interface Spark {
 type ClipFrame = [number, number, string]
 
 const TRADER_ANIMATIONS = ['ask1left', 'ask2left', 'ask3left']
+
+const MENU_CURSOR_IDLE = 31
+const HERO_CURSOR_IDLE = 21
+const OPTIONS_CURSOR_IDLE = 31
+const EXIT_CURSOR_IDLE = 121
+const ARROW_RIGHT_FRAMES = 18
+const ARROW_UP_FRAMES = 16
 
 // Plays an exported clip timeline. Each entry is [sheet frame, delay ms, event].
 class TimelinePlayer {
@@ -317,6 +325,8 @@ class Game extends Phaser.Scene {
   private episodeMap!: EpisodeMap
   private screen: Screen = 'none'
   private screenTicks = 0
+  private cursorIdleAt = 0
+  private drawnCursorFrame = 0
   private menuSelection = 0
   private menuLoadMode = false
   private episodeHeroStep = false
@@ -920,6 +930,31 @@ class Game extends Phaser.Scene {
     return ((this.cache.json.get('world') as World | undefined)?.strings ?? {}) as Record<string, string>
   }
 
+  private cursorFrame(idleTicks: number, frames: number) {
+    return cursorFrame(this.time.now - this.cursorIdleAt, idleTicks, frames)
+  }
+
+  private activeCursorFrame() {
+    switch (this.screen) {
+      case 'menu':
+        return this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
+      case 'episodes':
+        return this.episodeHeroStep
+          ? this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES)
+          : this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
+      case 'options':
+        return this.cursorFrame(OPTIONS_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
+      case 'exit':
+        return this.cursorFrame(EXIT_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
+      default:
+        return null
+    }
+  }
+
+  private resetCursorIdle() {
+    this.cursorIdleAt = this.time.now
+  }
+
   private applySettings(repaint = false) {
     const data = this.settings.data
     this.music?.setVolume(data.musicVolume)
@@ -948,6 +983,8 @@ class Game extends Phaser.Scene {
     delete this.game.canvas.dataset.episodeStatus
     this.screen = screen
     this.screenTicks = 0
+    this.resetCursorIdle()
+    this.drawnCursorFrame = 0
     if (screen === 'none') {
       delete this.game.canvas.dataset.screen
       this.uiImage?.setVisible(false)
@@ -1450,11 +1487,13 @@ class Game extends Phaser.Scene {
       }
       if (code === 'ArrowUp') {
         this.menuSelection = (this.menuSelection + SAVE_SLOTS - 1) % SAVE_SLOTS
+        this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
       if (code === 'ArrowDown') {
         this.menuSelection = (this.menuSelection + 1) % SAVE_SLOTS
+        this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
@@ -1471,11 +1510,13 @@ class Game extends Phaser.Scene {
     }
     if (code === 'ArrowUp') {
       this.menuSelection = (this.menuSelection + 6) % 7
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
       this.menuSelection = (this.menuSelection + 1) % 7
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
@@ -1528,17 +1569,20 @@ class Game extends Phaser.Scene {
     if (this.episodeHeroStep) {
       if (code === 'ArrowLeft') {
         this.episodeHero = 0
+        this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
       if (code === 'ArrowRight') {
         this.episodeHero = 1
+        this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
       if (this.confirmCode(code)) {
         this.episodeHeroStep = false
         this.episodeSelection = 0
+        this.resetCursorIdle()
         this.redrawOverlay()
       }
       return
@@ -1547,11 +1591,13 @@ class Game extends Phaser.Scene {
     const count = world.episodes.length + 1
     if (code === 'ArrowUp') {
       this.episodeSelection = (this.episodeSelection + count - 1) % count
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
       this.episodeSelection = (this.episodeSelection + 1) % count
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
@@ -1611,11 +1657,13 @@ class Game extends Phaser.Scene {
     code = this.screenCode(code)
     if (code === 'ArrowUp') {
       this.optionsSelection = (this.optionsSelection + OPTION_ROWS.length - 1) % OPTION_ROWS.length
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
       this.optionsSelection = (this.optionsSelection + 1) % OPTION_ROWS.length
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
@@ -1734,11 +1782,13 @@ class Game extends Phaser.Scene {
     }
     if (code === 'ArrowUp') {
       this.exitSelection = (this.exitSelection + 4) % 5
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
       this.exitSelection = (this.exitSelection + 1) % 5
+      this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
@@ -2041,6 +2091,7 @@ class Game extends Phaser.Scene {
         break
     }
     this.uiTexture.refresh()
+    this.drawnCursorFrame = this.activeCursorFrame() ?? 0
   }
 
   private background(ctx: CanvasRenderingContext2D, url: string | null) {
@@ -2069,7 +2120,15 @@ class Game extends Phaser.Scene {
         align: 'center',
         shadow: 1,
       })
-      this.drawGameFrame(ctx, 'ArrowRight', 0, 250 - 80, this.menuSelection * 35 + 258, 80, 64)
+      this.drawGameFrame(
+        ctx,
+        'ArrowRight',
+        this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES),
+        250 - 80,
+        this.menuSelection * 35 + 258,
+        80,
+        64,
+      )
       return
     }
     delete this.game.canvas.dataset.menuLoad
@@ -2092,7 +2151,7 @@ class Game extends Phaser.Scene {
     this.drawGameFrame(
       ctx,
       'ArrowRight',
-      0,
+      this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES),
       300 - 80,
       this.menuSelection * 35 + 258,
       80,
@@ -2113,7 +2172,15 @@ class Game extends Phaser.Scene {
       const p2 = image(UI.portrait2)
       if (p1) ctx.drawImage(p1, 200, 300, 150, 150)
       if (p2) ctx.drawImage(p2, 450, 300, 150, 150)
-      this.drawGameFrame(ctx, 'ArrowUp', 0, this.episodeHero * 250 + 230, 450, 80, 80)
+      this.drawGameFrame(
+        ctx,
+        'ArrowUp',
+        this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES),
+        this.episodeHero * 250 + 230,
+        450,
+        80,
+        80,
+      )
       return
     }
     this.overlayText(ctx, strings.Episode_Select ?? 'Select episode to play', 120, 500, 26, {
@@ -2157,7 +2224,7 @@ class Game extends Phaser.Scene {
     this.drawGameFrame(
       ctx,
       'ArrowRight',
-      0,
+      this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES),
       450 - 80,
       this.episodeSelection * 20 + 15,
       80,
@@ -2229,7 +2296,15 @@ class Game extends Phaser.Scene {
       })
     }
     const arrow = this.optionsWaiting >= 0 ? 'ArrowRight' : 'ArrowLeft'
-    this.drawGameFrame(ctx, arrow, 0, 560, this.optionsSelection * 30 + 84, 80, 64)
+    this.drawGameFrame(
+      ctx,
+      arrow,
+      this.cursorFrame(OPTIONS_CURSOR_IDLE, ARROW_RIGHT_FRAMES),
+      560,
+      this.optionsSelection * 30 + 84,
+      80,
+      64,
+    )
   }
 
   private drawHelp(ctx: CanvasRenderingContext2D) {
@@ -2393,7 +2468,7 @@ class Game extends Phaser.Scene {
     this.drawGameFrame(
       ctx,
       'ArrowRight',
-      0,
+      this.cursorFrame(EXIT_CURSOR_IDLE, ARROW_RIGHT_FRAMES),
       left + 80 - 80,
       this.exitSelection * 50 + 108,
       80,
@@ -3128,6 +3203,11 @@ class Game extends Phaser.Scene {
     }
     if (this.screen !== 'none') {
       this.screenTicks++
+      const cursor = this.activeCursorFrame()
+      if (cursor !== null && cursor !== this.drawnCursorFrame) {
+        this.drawnCursorFrame = cursor
+        this.redrawOverlay()
+      }
       this.music.tick()
       if (this.screen === 'help') this.advanceHelp(delta)
       else if (this.screen === 'completed') this.advanceCompleted(delta)
