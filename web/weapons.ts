@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import type { DynamicLights } from './lighting'
 import { rgbColor } from './lightgrid'
 import type { World, Weapon } from './world'
+import { playSound } from './sound'
 
 export type Body = { x: number; y: number; width: number; height: number }
 export type Shooter = { body: Body; hostile: boolean; type: string; dir: number }
@@ -225,7 +226,8 @@ export class Projectiles {
       default:
         launch(angle)
     }
-    if (this.world.samples[def.sound.toLowerCase()]) this.scene.sound.play(def.sound.toLowerCase())
+    if (this.world.samples[def.sound.toLowerCase()])
+      playSound(this.scene, this.world, def.sound.toLowerCase())
     return true
   }
 
@@ -395,7 +397,7 @@ export class Projectiles {
     } else if (b.hit === 'explode') {
       this.effects?.burst(b.x, b.y)
       this.add('bt_explode', b.owner, b.x, b.y, 0, b.slot)
-      this.scene.sound.play('weapon.explosion')
+      playSound(this.scene, this.world, 'weapon.explosion')
     } else if (b.hit === 'draingold') this.drain(b, b.rule.hit.params[0])
     else if (b.hit === 'mrv_ballistic')
       for (let i = 0; i < 10; i++) this.add('bt_mrv_b_child', b.owner, b.x, b.y, random(360), b.slot)

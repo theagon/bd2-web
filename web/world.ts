@@ -66,6 +66,7 @@ export type World = {
   items?: Record<string, import('./items').ItemDefinition>
   samples: Record<string, string>
   terrificSamples?: string[]
+  sampleMaxSources?: Record<string, number>
   strings?: Record<string, string>
   arsenal: Record<string, { size: [number, number]; levels: Weapon[] }>
   defaults: Record<

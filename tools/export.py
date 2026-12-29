@@ -396,6 +396,7 @@ for i in range(1, 7):
     bitmap(f'Shop/SlotMachine/pic0{i}.bmp').save(OUT / f'pic0{i}.png')
 samples = {}
 terrific_samples = []
+sample_max_sources = {}
 for ini in sorted((DATA / 'Sound').glob('*.ini')):
     group = ini.stem
     for name, body in re.findall(r'\*SOUND\s+(\w+)\s*\{(.*?)\}', ini.read_text('cp1251'), re.S):
@@ -409,6 +410,9 @@ for ini in sorted((DATA / 'Sound').glob('*.ini')):
         (OUT / samples[key]).write_bytes(resolve('Sound/' + file.group(1)).read_bytes())
         if re.search(r'\*TERRIFIC\b', body, re.I):
             terrific_samples.append(key)
+        limit = re.search(r'\*MAX_SOURCES\s+(\d+)', body, re.I)
+        if limit:
+            sample_max_sources[key] = int(limit.group(1))
 for name in sorted(items):
     # Teleport's help page uses both the gameplay GO animation and GO_HELP.
     export_clips(name, 'Items/' + files[name] + '.anm', {'go'} if name == 'Teleport' else None)
@@ -440,6 +444,7 @@ bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
             episodes=episodes,clips=clips,goods=goods,items=item_meta,
             arsenal=arsenal,defaults=defaults,samples=samples,
             terrificSamples=terrific_samples,
+            sampleMaxSources=sample_max_sources,
             strings={k: v.strip() for k, v in strings.items()})), 'utf8')
 
 for sound in ('Charge','Sabre'):

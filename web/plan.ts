@@ -23,7 +23,7 @@ const common = [
   'WhiteGem',
   'KeyPickup',
   'Bottle',
-  'TeleportSound',
+  'level.teleport',
   'level.blockshow',
   'level.emptyblockhit',
   'level.emptyblockblow',
@@ -212,7 +212,6 @@ export class ResourcePlan {
 
   file(id: string) {
     if (id === 'menu') return 'menu1.jpg'
-    if (id === 'TeleportSound') return 'Teleport.ogg'
     return (
       this.world.samples[id] || [id + '.png', id + '.jpg', id + '.ogg'].find((f) => this.world.assets[f])!
     )
