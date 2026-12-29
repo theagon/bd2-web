@@ -12,6 +12,12 @@ import { positionalPan } from './pans'
 
 type RoomState = { units: Monster[] }
 
+export type CombatLayers = {
+  effects?: Phaser.GameObjects.Container
+  projectiles?: Phaser.GameObjects.Container
+  popups?: Phaser.GameObjects.Container
+}
+
 export function playerVisible(immune: number, frameCounter: number) {
   return !(immune > 0 && (frameCounter & 4) === 0)
 }
@@ -49,6 +55,7 @@ export class Combat {
   private rooms = new Map<number, RoomState>()
   private current = -1
   private bosses: Enemy[] = []
+  private monsterGroup?: Phaser.GameObjects.Container
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
   private get now() {
@@ -182,7 +189,7 @@ export class Combat {
   private attach(unit: Monster) {
     const body = unit.body
     const sprite = this.scene.add.sprite(body.x, body.y, unit.type).setOrigin(0.5, 1)
-    this.shots.group.add(sprite)
+    ;(this.monsterGroup ?? this.shots.group).add(sprite)
     unit.setBody(sprite)
     return sprite
   }
@@ -290,11 +297,16 @@ export class Combat {
     this.current = -1
   }
 
-  enter(enemies: Enemy[], group: Phaser.GameObjects.Container) {
+  enter(
+    enemies: Enemy[],
+    group: Phaser.GameObjects.Container,
+    layers: CombatLayers = {},
+  ) {
     if (this.current >= 0) this.leave()
-    this.shots.group = group
-    this.popups.attach(group)
-    this.effects = new Effects(this.scene, group)
+    this.monsterGroup = group
+    this.shots.group = layers.projectiles ?? group
+    this.popups.attach(layers.popups ?? group)
+    this.effects = new Effects(this.scene, layers.effects ?? group)
     this.shots.effects = this.effects
     this.shots.shots = []
     const roomId = this.hero.room

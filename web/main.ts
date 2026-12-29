@@ -280,6 +280,9 @@ class Game extends Phaser.Scene {
   private episode!: Episode
   private objects!: Phaser.GameObjects.Container
   private units!: Phaser.GameObjects.Container
+  private effectsLayer!: Phaser.GameObjects.Container
+  private projectilesLayer!: Phaser.GameObjects.Container
+  private popupsLayer!: Phaser.GameObjects.Container
   private pickups = new Map<Item, Phaser.GameObjects.Sprite>()
   private arrows = new Map<Item, Phaser.GameObjects.Sprite>()
   private portalItems = new Map<Item, Phaser.GameObjects.Sprite>()
@@ -514,7 +517,13 @@ class Game extends Phaser.Scene {
     )
     this.objects = this.add.container().setDepth(-5)
     this.units = this.add.container().setDepth(-2)
-    this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
+    this.effectsLayer = this.add.container().setDepth(-0.75)
+    this.projectilesLayer = this.add.container().setDepth(-0.5)
+    this.popupsLayer = this.add.container().setDepth(98)
+    this.player = this.add
+      .sprite(this.hero.x, this.hero.y, character)
+      .setOrigin(0.5, 1)
+      .setDepth(-1)
     this.setPlayerOrigin()
     this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
     this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
@@ -576,6 +585,7 @@ class Game extends Phaser.Scene {
       () => this.stats.clock.seconds * 1000,
     )
 
+    this.combat.popups.clear()
     this.music.interrupt('shop')
     touchMode(true)
     this.repeatCode = undefined
@@ -587,6 +597,7 @@ class Game extends Phaser.Scene {
       this.music.resume()
       this.shop?.resume()
     })
+    this.combat.popups.clear()
     this.music.interrupt('forest')
     touchMode(true)
     this.repeatCode = undefined
@@ -2849,6 +2860,9 @@ class Game extends Phaser.Scene {
     this.scrollSprites = []
     this.objects.removeAll(true)
     this.units.removeAll(true)
+    this.effectsLayer.removeAll(true)
+    this.projectilesLayer.removeAll(true)
+    this.popupsLayer.removeAll(true)
     this.pickups.clear()
     this.arrows.clear()
     this.portalItems.clear()
@@ -2866,7 +2880,7 @@ class Game extends Phaser.Scene {
         const sprite = this.add
           .image(message.x - 24, message.y - 60, 'scroll')
           .setOrigin(0)
-          .setDepth(-1)
+          .setDepth(-5.625)
         this.scrollSprites.push({ message, sprite })
       }
     }
@@ -2884,7 +2898,11 @@ class Game extends Phaser.Scene {
       this.objects.add(sprite)
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport') this.pickups.set(item, sprite)
     }
-    this.combat.enter(room.enemies, this.units)
+    this.combat.enter(room.enemies, this.units, {
+      effects: this.effectsLayer,
+      projectiles: this.projectilesLayer,
+      popups: this.popupsLayer,
+    })
     this.combat.effects.setRoom(room)
     this.ambient.enterScreen(String(id), room.sounds, room.links)
     this.showHud()
