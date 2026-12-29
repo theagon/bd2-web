@@ -545,3 +545,24 @@ test('Bat arrival avoids perching while a sibling is chasing', () => {
   expect(Math.abs(state.flight.x - target.x)).toBeLessThanOrEqual(101)
   expect(Math.abs(state.flight.y - target.y + target.height / 2)).toBeLessThanOrEqual(101)
 })
+
+
+test('background SkeletonArcher sink sound plays while the player is elsewhere', () => {
+  const { combat, episode, sounds } = makeCombat([])
+  const cast = combat as unknown as {
+    makeMonster(roomId: number, data: Enemy, hostile: boolean, expires: number): Monster
+    roomState(roomId: number): { units: Monster[] }
+    updateBackgroundRoom(roomId: number): void
+  }
+  const data = enemy('Archer', 180, 399, 100)
+  episode.rooms[964].enemies = [data]
+  const unit = cast.makeMonster(964, data, true, Infinity)
+  const state = unit as unknown as Internals
+  state.state = 'stay1'
+  state.use = false
+  state.attack = false
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  cast.roomState(964).units.push(unit)
+  cast.updateBackgroundRoom(964)
+  expect(sounds).toContain('creatures.skel_down')
+})

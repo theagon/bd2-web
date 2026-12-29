@@ -159,8 +159,7 @@ export class Combat {
     return unit
   }
 
-  private creatureSound(roomId: number, name: string, x: number) {
-    if (this.current !== roomId) return
+  private creatureSound(_roomId: number, name: string, x: number) {
     const key = 'creatures.' + name
     const file = this.world.samples?.[key]
     if (!file || !this.world.assets?.[file]) return
