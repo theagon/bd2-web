@@ -7,6 +7,7 @@ import {
   type DynamicLights,
 } from './lightgrid'
 import {
+  coronaHalfSize,
   CORONA_FRAMES,
   CORONA_HALF_SIZE,
   CORONA_JITTER,
@@ -186,16 +187,16 @@ export class Lighting implements DynamicLights {
     if (!image) return
     this.effectPlan.coronas.forEach((corona, index) => {
       const frame = CORONA_FRAMES[corona.type]
-      const half = CORONA_HALF_SIZE[corona.type] ?? 0
+      let half = CORONA_HALF_SIZE[corona.type] ?? 0
       const jitterRange = CORONA_JITTER[corona.type] ?? 0
       const jitter = jitterRange === 0 ? 0 : randomInt() % jitterRange
       if (!frame || half === 0) return
       if (corona.type === 5) {
-        const phase = index + this.drawCounter
-        const wave = (phase & 0x20) === 0 ? 0x20 - (phase & 0x1f) : phase & 0x1f
-        if (wave === 0) {
+        half = coronaHalfSize(5, index, this.drawCounter)
+        if (half === 0) {
           corona.x = (randomInt() & 0x1f) - 0x10 + corona.baseX
           corona.y = (randomInt() & 0x1f) - 0x10 + corona.baseY
+          return
         }
       }
       const size = half * 2
