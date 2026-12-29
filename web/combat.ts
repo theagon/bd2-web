@@ -80,11 +80,12 @@ export class Combat {
       scene,
       world,
       this.wall,
-      (name, x, y, hostile, life) => {
+      (name, x, y, hostile, life, fromSeed) => {
         this.add(
           { type_name: name, x, y, hp: episode.hp[name], dir: 0, boss: false },
           hostile,
           this.now + life,
+          fromSeed,
         )
       },
       (p, limit) => this.drainGold(p, limit),
@@ -153,15 +154,17 @@ export class Combat {
       hostile,
       expires,
       grid,
-      (name) => {
-        if (this.current !== roomId) return
-        const key = 'creatures.' + name
-        const file = this.world.samples?.[key]
-        if (!file || !this.world.assets?.[file]) return
-        playSound(this.scene, this.world, key, { pan: positionalPan(unit.body.x) })
-      },
+      (name) => this.creatureSound(roomId, name, unit.body.x),
     )
     return unit
+  }
+
+  private creatureSound(roomId: number, name: string, x: number) {
+    if (this.current !== roomId) return
+    const key = 'creatures.' + name
+    const file = this.world.samples?.[key]
+    if (!file || !this.world.assets?.[file]) return
+    playSound(this.scene, this.world, key, { pan: positionalPan(x) })
   }
 
   private roomState(roomId: number, enemies?: Enemy[]) {
@@ -200,11 +203,15 @@ export class Combat {
     )
   }
 
-  private add(data: Enemy, hostile = true, expires = Infinity) {
+  private add(data: Enemy, hostile = true, expires = Infinity, fromSeed = false) {
     if (this.current < 0) return
     const state = this.roomState(this.current)
     if (state.units.length >= 32) return
     const unit = this.makeMonster(this.current, data, hostile, expires)
+    if (data.type_name === 'Bat' && !fromSeed) {
+      unit.prepareSummonedBat()
+      this.creatureSound(this.current, 'bat', data.x)
+    }
     state.units.push(unit)
     this.attach(unit)
   }
@@ -234,7 +241,7 @@ export class Combat {
     }
 
     for (const data of room.enemies) {
-      if (data.hp > 0 || data.boss) continue
+      if (data.hp > 0) continue
       const original = this.originals.get(data)
       if (!original || original.revive > this.now || state.units.length >= 32) continue
       original.revive = Infinity
@@ -243,11 +250,12 @@ export class Combat {
     }
 
     const pin = this.inv.has('ItemPin')
+    for (const unit of state.units) unit.siblings = state.units
     for (const unit of state.units.slice()) {
       if (unit.expires !== Infinity) continue
       const original = this.originals.get(unit.data)
       if (original && unit.data.hp > 0 && unit.data.hp < original.max) unit.data.hp++
-      unit.tick(null, false, pin)
+      unit.tick(null, false, pin, false)
     }
   }
 
@@ -330,11 +338,15 @@ export class Combat {
   }
 
   private drawBoss() {
+    const hasBoss = this.bosses.length > 0
     const total = this.bosses.reduce((sum, b) => sum + this.originals.get(b)!.max, 0)
     const hp = this.bosses.reduce((sum, b) => sum + Math.max(0, b.hp), 0)
-    this.bossFrame.setVisible(hp > 0)
-    this.bossBar.setVisible(hp > 0)
-    if (hp > 0) this.bossBar.setCrop(0, 0, Math.floor((360 * hp) / total), 40)
+    this.bossFrame.setVisible(hasBoss)
+    this.bossBar.setVisible(hasBoss && hp > 0)
+    if (hp > 0) {
+      const width = total > 0 ? Math.min(360, Math.floor((360 * hp) / total)) : 0
+      this.bossBar.setCrop(0, 0, width, 40)
+    }
   }
 
   private fireWeapon(
@@ -395,25 +407,11 @@ export class Combat {
       damage: (power, hit) => this.hurt(power, hit),
     }
     const pin = this.inv.has('ItemPin')
-    const proximity = new Set<string>()
-    const hurt = new Map<string, Monster[]>()
-    const team = (unit: Monster) => `${unit.hostile ? 'enemy' : 'ally'}:${unit.type}`
-    for (const u of this.units) {
-      if (
-        (u.type === 'Bee' || u.type === 'Bat') &&
-        !pin &&
-        Math.hypot(u.body.x - player.x, u.body.y - player.y) < 200
-      )
-        proximity.add(team(u))
-      if (u.hurtAlarm) {
-        if (!pin) {
-          const key = team(u)
-          const list = hurt.get(key) ?? []
-          list.push(u)
-          hurt.set(key, list)
-        }
-        u.hurtAlarm = false
-      }
+    for (const unit of this.units) unit.siblings = this.units
+    for (const unit of this.units) {
+      if (!unit.hurtAlarm) continue
+      unit.alertSiblings(pin)
+      unit.hurtAlarm = false
     }
     for (const u of this.units.slice()) {
       if (u.expires <= this.now) {
@@ -421,10 +419,7 @@ export class Combat {
         continue
       }
       const target = chooseTarget(u, this.units, player)
-      const key = team(u)
-      const alarm =
-        proximity.has(key) || (hurt.get(key)?.some((source) => source !== u) ?? false)
-      u.tick(target, alarm, pin)
+      u.tick(target, false, pin)
     }
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {

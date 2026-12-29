@@ -111,7 +111,14 @@ export class Projectiles {
     private scene: Phaser.Scene,
     private world: World,
     private wall: (x: number, y: number) => boolean,
-    private spawn: (kind: string, x: number, y: number, hostile: boolean, life: number) => void,
+    private spawn: (
+      kind: string,
+      x: number,
+      y: number,
+      hostile: boolean,
+      life: number,
+      fromSeed?: boolean,
+    ) => void,
     private drain: (p: Point, limit: number) => void,
   ) {}
 
@@ -153,7 +160,8 @@ export class Projectiles {
         launch(left ? 180 + (n || random(10)) : 360 - (n || random(10)))
         break
       case 'helicopter': {
-        const a = n + random(2 * d) - d
+        let a = n + (d > 0 ? random(2 * d) : 0) - d
+        if (a === 0) a = random(10)
         launch(left ? 180 - a : a)
         break
       }
@@ -244,7 +252,7 @@ export class Projectiles {
       } else if (mode === 2) b.move = 'seek'
       else {
         this.effects?.burst(b.x, b.y)
-        this.spawn(mode === 1 ? 'Bee' : 'Bat', b.x, b.y, true, 5000 + random(10000))
+        this.spawn(mode === 1 ? 'Bee' : 'Bat', b.x, b.y, true, 5000 + random(10000), true)
         b.gone = true
         b.hit = ''
       }
