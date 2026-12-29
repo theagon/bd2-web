@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import type { World } from './world'
+import { playSound } from './sound'
 
 export type Product = {
   name: string
@@ -257,7 +258,7 @@ export class Shop {
     this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
     this.refresh()
     this.draw()
-    this.scene.sound.play('shop.chain')
+    playSound(this.scene, undefined, 'shop.chain')
   }
   resume() {
     if (this.phase !== 'machine') return
@@ -293,7 +294,7 @@ export class Shop {
     const item = this.inv.stock[this.cursor - 1]
     if (item && this.inv.buy(this.cursor - 1)) {
       this.purchased(item)
-      this.scene.sound.play('shop.cash')
+      playSound(this.scene, undefined, 'shop.cash')
     }
     this.refresh()
     this.draw()
@@ -308,9 +309,15 @@ export class Shop {
     }
     if (now > this.nextWave && this.phase !== 'exit') {
       this.nextWave = now + 3000 + Math.random() * 9000
-      this.scene.sound.play('shop.wave', { volume: Math.random(), pan: Math.random() * 2 - 1 })
+      playSound(this.scene, undefined, 'shop.wave', {
+        volume: Math.random(),
+        pan: Math.random() * 2 - 1,
+      })
       if (++this.waves % 3 === 0)
-        this.scene.sound.play('shop.gulls', { volume: Math.random(), pan: Math.random() * 2 - 1 })
+        playSound(this.scene, undefined, 'shop.gulls', {
+          volume: Math.random(),
+          pan: Math.random() * 2 - 1,
+        })
     }
     this.time += Math.min(100, delta)
     while (this.time >= 16) {

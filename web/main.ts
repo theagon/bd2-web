@@ -24,6 +24,7 @@ import {
   updateRoomItems,
 } from './items'
 import { Episode, Item, Lift, World, paint } from './world'
+import { playSound } from './sound'
 import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
@@ -512,9 +513,9 @@ class Game extends Phaser.Scene {
         this.inv.score += 50
         this.combat.popups.add(hit.x, hit.y, 50)
         this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
-        this.sound.play('level.emptyblockblow')
+        this.playSample('level.emptyblockblow', this.settings.data.musicVolume, 50)
       } else if (hit) {
-        this.sound.play('level.emptyblockhit')
+        this.playSample('level.emptyblockhit', this.settings.data.musicVolume, 50)
         this.combat.effects.explode(body.x, body.y, 32)
       }
       return !!hit
@@ -1026,7 +1027,7 @@ class Game extends Phaser.Scene {
     const pan = randomInt() % 100
     const master = this.settings.data.soundVolume
     try {
-      this.sound.play(key, {
+      playSound(this, undefined, key, {
         volume: master > 0 ? Math.min(volume, master) / master : 0,
         pan: pan / 100,
       })
@@ -1672,7 +1673,7 @@ class Game extends Phaser.Scene {
     this.applySettings(repaint)
     if (this.optionsSelection === 1) {
       try {
-        this.sound.play('weapon.fireball', { volume: 1 })
+        playSound(this, undefined, 'weapon.fireball', { volume: 1 })
       } catch {}
     }
     this.redrawOverlay()
@@ -2724,7 +2725,7 @@ class Game extends Phaser.Scene {
     if (setting <= 0 || volume <= 0) return
     const level = Math.min(volume, setting) / setting
     const position = Math.max(-1, Math.min(1, pan / 100))
-    this.sound.play(sample.id, { volume: level, pan: position })
+    playSound(this, undefined, sample.id, { volume: level, pan: position })
   }
 
   private showRoom() {
@@ -2848,7 +2849,7 @@ class Game extends Phaser.Scene {
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport')
         this.pickups.set(item, sprite)
       if (/^(Diamond|Gem)/.test(item.name))
-        this.sound.play(item.name.replace(/^(Diamond|Gem)/, '') + 'Gem')
+        playSound(this, undefined, item.name.replace(/^(Diamond|Gem)/, '') + 'Gem')
     }
   }
 
@@ -2871,7 +2872,7 @@ class Game extends Phaser.Scene {
           this.paintRoom(this.episode.rooms[h.room], this.episode.opened)
       } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
-      if (sound) this.sound.play(sound)
+      if (sound) playSound(this, undefined, sound)
       const bonus = this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0
       this.inv.score += item.score
       this.combat.popups.add(Math.trunc(item.x), Math.trunc(item.y), item.score)
@@ -2932,14 +2933,14 @@ class Game extends Phaser.Scene {
     if (!p || (p.kind !== 1 && !this.down('down'))) return
     if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
-      this.sound.play('TeleportSound')
+      this.playSample('level.teleport', this.settings.data.musicVolume, 50)
       this.portalTime = this.gameNow + 5000
       this.assets.require(this.assets.plan.shop(), 'Loading shop', () => this.openShop())
       return
     }
     const dest = portals.find((t) => t.id === p.dest)
     if (!dest || !this.episode.rooms[dest.room]) return
-    this.sound.play('TeleportSound')
+    this.playSample('level.teleport', this.settings.data.musicVolume, 50)
     this.portalTime = this.gameNow + 5000
     Object.assign(h, {
       x: dest.x + 32,
@@ -3060,7 +3061,7 @@ class Game extends Phaser.Scene {
           block[1] + Math.random() * block[5]!,
           block[2] + Math.random() * block[6]!,
         )
-      this.sound.play('level.blockshow')
+      this.playSample('level.blockshow', this.settings.data.musicVolume, 50)
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
       const centerX = block[1] + (block[5] || 0) / 2
       for (const [arrow, sprite] of [...this.arrows]) {

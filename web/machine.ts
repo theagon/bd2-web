@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import type { Inventory } from './shop'
 import type { World } from './world'
+import { playSound } from './sound'
 import { UI_FONT } from './draw'
 
 const SYMBOLS = 6
@@ -186,7 +187,7 @@ export class Machine {
       if (this.bet !== 0) {
         this.state = 'pulling'
         this.menu.setVisible(false)
-        this.scene.sound.play('shop.chain')
+        playSound(this.scene, undefined, 'shop.chain')
       }
       return
     }
@@ -200,7 +201,7 @@ export class Machine {
     const total = this.bet + amount
     if (total <= this.inv.score) {
       this.bet = total
-      this.scene.sound.play('shop.cash')
+      playSound(this.scene, undefined, 'shop.cash')
     }
     this.drawDigits()
   }
@@ -259,7 +260,7 @@ export class Machine {
       this.resolve()
       return
     }
-    this.scene.sound.play('shop.chain2')
+    playSound(this.scene, undefined, 'shop.chain2')
   }
 
   private resolve() {
