@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { Monster, type MonsterBody } from '../web/monsters'
+import { knightJump, Monster, type MonsterBody } from '../web/monsters'
 import { Combat } from '../web/combat'
 import { Hero } from '../web/movement'
 import { Inventory } from '../web/shop'
@@ -69,18 +69,23 @@ function makeMonster(
       return this
     },
   }
-  const calls: { weapon: string; angle?: number; dir: number }[] = []
+  const calls: { weapon: string; angle?: number; dir: number; x?: number; y?: number }[] = []
   const sounds: string[] = []
+  const spores: number[] = []
   const shots = {
     now: 0,
+    releaseSpores(limit: number) {
+      spores.push(limit)
+      return true
+    },
     fire(
-      owner: { dir: number },
+      owner: { dir: number; body?: { x: number; y: number } },
       slot: { ready: number; level?: number },
       weapon: string,
       _level?: number,
       angle?: number,
     ) {
-      calls.push({ weapon, angle, dir: owner.dir })
+      calls.push({ weapon, angle, dir: owner.dir, x: owner.body?.x, y: owner.body?.y })
       const arsenal = world.arsenal[weapon]
       const rule = arsenal?.levels[Math.max(0, (slot.level ?? 1) - 1)] ?? arsenal?.levels[0]
       slot.ready = shots.now + (rule?.reloadMs ?? 0)
@@ -103,11 +108,12 @@ function makeMonster(
     alarm = false,
     pin = false,
     currentRoom = true,
+    player?: Target | null,
   ) => {
     shots.now += 16
-    unit.tick(target, alarm, pin, currentRoom)
+    unit.tick(target, alarm, pin, currentRoom, player)
   }
-  return { unit, data, body, shots, calls, sounds, frames, tick }
+  return { unit, data, body, shots, calls, sounds, spores, frames, tick }
 }
 
 type Internals = Record<string, any>
@@ -544,4 +550,672 @@ test('Bat arrival avoids perching while a sibling is chasing', () => {
   expect(state.flight).toBeDefined()
   expect(Math.abs(state.flight.x - target.x)).toBeLessThanOrEqual(101)
   expect(Math.abs(state.flight.y - target.y + target.height / 2)).toBeLessThanOrEqual(101)
+})
+
+
+test('background SkeletonArcher sink sound plays while the player is elsewhere', () => {
+  const { combat, episode, sounds } = makeCombat([])
+  const cast = combat as unknown as {
+    makeMonster(roomId: number, data: Enemy, hostile: boolean, expires: number): Monster
+    roomState(roomId: number): { units: Monster[] }
+    updateBackgroundRoom(roomId: number): void
+  }
+  const data = enemy('Archer', 180, 399, 100)
+  episode.rooms[964].enemies = [data]
+  const unit = cast.makeMonster(964, data, true, Infinity)
+  const state = unit as unknown as Internals
+  state.state = 'stay1'
+  state.use = false
+  state.attack = false
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  cast.roomState(964).units.push(unit)
+  cast.updateBackgroundRoom(964)
+  expect(sounds).toContain('creatures.skel_down')
+})
+
+const floor = (row = 25) => (x: number, y: number) =>
+  Math.floor(y / 16) >= row
+
+test('aggression starts active for pre-step, flips after it, and uses strict timing', () => {
+  const original = Math.random
+  try {
+    Math.random = () => 0
+    const snake = makeMonster('Snake', { x: 180, y: 399, dir: 1, wall: floor() })
+    const state = snake.unit as unknown as Internals
+    snake.tick(null)
+    expect(state.use).toBe(false)
+    expect(snake.body.x).toBe(182)
+    expect(state.nextAction).toBe(3016)
+    snake.tick(null)
+    expect(snake.body.x).toBe(182)
+    state.nextAction = 3024
+    while (snake.shots.now < 3008) snake.tick(null)
+    snake.tick(null)
+    expect(snake.shots.now).toBe(3024)
+    expect(state.use).toBe(false)
+    expect(snake.body.x).toBe(182)
+    snake.tick(null)
+    expect(state.use).toBe(true)
+    expect(snake.body.x).toBe(182)
+    snake.tick(null)
+    expect(snake.body.x).toBe(184)
+
+    const archer = makeMonster('Archer', {
+      x: 180,
+      y: 399,
+      wall: floor(),
+    })
+    const archerState = archer.unit as unknown as Internals
+    archer.tick({ x: 700, y: 399, width: 64, height: 64 })
+    expect(archerState.state).toBe('rise')
+    expect(archer.sounds).toContain('skel_archer')
+    expect(archerState.use).toBe(false)
+    let sank = false
+    for (let i = 0; i < 400 && !sank; i++) {
+      archer.tick({ x: 700, y: 399, width: 64, height: 64 })
+      if (archerState.state === 'down') sank = true
+    }
+    expect(sank).toBe(true)
+    expect(archer.sounds).toContain('skel_down')
+
+    const knight = makeMonster('-bb-_Knight', { x: 180, y: 399, dir: 1, wall: floor() })
+    const knightState = knight.unit as unknown as Internals
+    knight.tick({ x: 480, y: 399, width: 64, height: 64 })
+    expect(knight.body.x).toBe(180)
+    expect(knight.calls).toEqual([])
+    expect(knightState.jump).toBeGreaterThan(0)
+    expect(knight.body.y).toBeLessThan(399)
+    expect(knightState.use).toBe(true)
+
+    const frog = makeMonster('Frog', { x: 180, y: 399, dir: 1, wall: floor() })
+    const frogState = frog.unit as unknown as Internals
+    frog.tick(null)
+    expect(frog.body.x).toBe(182)
+    frog.tick(null)
+    expect(frog.body.x).toBe(182)
+    expect(frogState.hopping).toBe(false)
+  } finally {
+    Math.random = original
+  }
+})
+
+test('generic attack starts throttle facing and face left on equal x', () => {
+  const original = Math.random
+  try {
+    Math.random = () => 0.5
+    const early = makeMonster('Orc', { x: 180, y: 399, dir: 1, wall: floor() })
+    const earlyState = early.unit as unknown as Internals
+    earlyState.nextAction = Number.MAX_SAFE_INTEGER
+    earlyState.attackRange = 400
+    early.tick({ x: 180, y: 399, width: 64, height: 64 })
+    expect(earlyState.attack).toBe('strike1')
+    expect(earlyState.dir).toBe(1)
+
+    const late = makeMonster('Orc', { x: 180, y: 399, dir: 1, wall: floor() })
+    const lateState = late.unit as unknown as Internals
+    lateState.nextAction = Number.MAX_SAFE_INTEGER
+    lateState.attackRange = 400
+    late.shots.now = 1000
+    late.tick({ x: 180, y: 399, width: 64, height: 64 })
+    expect(lateState.attack).toBe('strike1')
+    expect(lateState.dir).toBe(-1)
+
+    const wood = makeMonster('WoodArcher', { x: 180, y: 399, dir: 1, wall: floor() })
+    const woodState = wood.unit as unknown as Internals
+    woodState.nextAction = Number.MAX_SAFE_INTEGER
+    wood.shots.now = 1000
+    wood.tick({ x: 180, y: 399, width: 64, height: 64 })
+    expect(woodState.dir).toBe(-1)
+  } finally {
+    Math.random = original
+  }
+})
+
+test('reverse and eye turning require strictly more than 500 ms since the last turn', () => {
+  const unit = makeMonster('Orc', { x: 180, y: 399, dir: 1, wall: floor() }).unit
+  const state = unit as unknown as Internals
+  state.dir = 1
+  state.lastTurn = 0
+  for (const [now, expected] of [
+    [16, 1],
+    [500, 1],
+    [501, -1],
+  ] as const) {
+    state.now = now
+    state.reverse()
+    expect(state.dir, `now ${now}`).toBe(expected)
+  }
+  state.now = 1001
+  state.reverse()
+  expect(state.dir).toBe(-1)
+  state.now = 1002
+  state.reverse()
+  expect(state.dir).toBe(1)
+})
+
+test('visited memory fills every inactive slot on one call', () => {
+  const monster = makeMonster('Snake', { x: 180, y: 399, wall: floor() })
+  const state = monster.unit as unknown as Internals
+  state.use = false
+  state.now = 16
+  expect(state.rememberPosition()).toBe(false)
+  expect(state.visited.every((spot: { active: boolean }) => spot.active)).toBe(true)
+  expect(state.visited.every((spot: { x: number; y: number }) => spot.x === 180 && spot.y === 399)).toBe(true)
+})
+
+test('direct-fire monsters shoot before this tick movement', () => {
+  for (const type of ['Dendroid', 'Frog', 'Bat', 'Bee']) {
+    const unit = makeMonster(type, { x: 180, y: 399, wall: floor() })
+    const state = unit.unit as unknown as Internals
+    state.nextAction = Number.MAX_SAFE_INTEGER
+    if (type === 'Bat' || type === 'Bee') state.mode = 1
+    unit.tick(null)
+    expect(unit.calls[0].x, type).toBe(180)
+    expect(unit.calls[0].y, type).toBe(399)
+  }
+  const frog = makeMonster('Frog', { x: 180, y: 399, wall: floor() })
+  ;(frog.unit as unknown as Internals).nextAction = Number.MAX_SAFE_INTEGER
+  frog.tick(null)
+  expect(frog.calls[0].x).toBe(180)
+  expect(frog.body.x).toBe(182)
+
+  const spider = makeMonster('Spider', {
+    x: 180,
+    y: 100,
+    wall: (x, y) => y >= 351,
+  })
+  const spiderState = spider.unit as unknown as Internals
+  spiderState.nextAction = Number.MAX_SAFE_INTEGER
+  spider.tick({ x: 180, y: 200, width: 64, height: 64 })
+  expect(spider.calls[0].y).toBe(100)
+  expect(spider.body.y).toBe(104)
+})
+
+test('attack range and jump selection refresh truncated distance after movement', () => {
+  const crossing = makeMonster('Orc', { x: 180, y: 399, dir: 1, wall: floor() })
+  const state = crossing.unit as unknown as Internals
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  state.attackRange = 80
+  crossing.tick({ x: 261, y: 399, width: 64, height: 64 })
+  expect(crossing.body.x).toBe(182)
+  expect(state.attackRange).toBe(80)
+  expect(state.attack).toBe('strike1')
+
+  const edge = makeMonster('WoodArcher', { x: 50, y: 399, dir: 1, wall: floor() })
+  const woodState = edge.unit as unknown as Internals
+  edge.shots.now = 1000
+  woodState.attackRange = 800
+  woodState.nextAction = Number.MAX_SAFE_INTEGER
+  edge.tick({ x: 850, y: 399, width: 64, height: 64 })
+  expect(woodState.attack).toBe('')
+  edge.tick({ x: 849.9, y: 399, width: 64, height: 64 })
+  expect(woodState.attack).toBe('strike1')
+  for (const distance of [56, 119, 120, 209, 210, 309, 310, 449, 450, 500])
+    expect(knightJump(distance)).toBe(knightJumpValue(distance))
+})
+
+function knightJumpValue(distance: number) {
+  if (distance < 120) return Math.trunc(((distance - 50) * 50) / 65) + 50
+  if (distance < 210) return Math.trunc(((distance - 115) * 50) / 90) + 100
+  if (distance < 310) return Math.trunc(((distance - 205) * 50) / 100) + 150
+  if (distance < 450) return Math.trunc(((distance - 305) * 50) / 140) + 200
+  return 251
+}
+
+test('reload readiness re-arms strictly after reloadEnd and only after the attack check', () => {
+  const archer = makeMonster('WoodArcher', { x: 180, y: 399, dir: 1, wall: floor() })
+  const state = archer.unit as unknown as Internals
+  state.attackRange = 800
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  archer.tick({ x: 200, y: 399, width: 64, height: 64 })
+  expect(state.attack).toBe('strike1')
+  state.attack = ''
+  state.weaponReady = false
+  state.slots[0].ready = 2000
+  archer.shots.now = 2000 - 16
+  archer.tick({ x: 200, y: 399, width: 64, height: 64 })
+  expect(state.weaponReady).toBe(false)
+  expect(state.attack).toBe('')
+  archer.shots.now = 2000
+  archer.tick({ x: 200, y: 399, width: 64, height: 64 })
+  expect(state.weaponReady).toBe(true)
+  expect(state.attack).toBe('')
+  archer.tick({ x: 200, y: 399, width: 64, height: 64 })
+  expect(state.attack).toBe('strike1')
+
+  const rising = makeMonster('Archer', { x: 180, y: 399, dir: 1, wall: floor() })
+  const rise = rising.unit as unknown as Internals
+  rise.state = 'wait'
+  rise.use = true
+  rise.weaponReady = false
+  rise.slots[0].ready = 999999
+  rise.attackRange = 800
+  rising.tick({ x: 400, y: 399, width: 64, height: 64 })
+  expect(rise.state).toBe('rise')
+  rising.tick({ x: 400, y: 399, width: 64, height: 64 })
+  expect(rise.weaponReady).toBe(true)
+  let attackStarted = false
+  for (let i = 0; i < 100 && !attackStarted; i++) {
+    rising.tick({ x: 400, y: 399, width: 64, height: 64 })
+    if (rise.state === 'stay1' && rise.attack === 'strike1') attackStarted = true
+  }
+  expect(attackStarted).toBe(true)
+})
+
+test('screen edges flip facing and toggle stairs mode in jump, fall and flying movement', () => {
+  const scene = floor()
+  const orc = makeMonster('Orc', { x: 780, y: 399, dir: 1, wall: scene })
+  const state = orc.unit as unknown as Internals
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  state.jump = 160
+  orc.tick(null)
+  expect(state.dir).toBe(-1)
+  expect(state.stairsMode).toBe(2)
+  state.dir = -1
+  state.stairsMode = 3
+  orc.body.x = 10
+  orc.tick(null)
+  expect(state.dir).toBe(1)
+  expect(state.stairsMode).toBe(2)
+
+  const fish = makeMonster('Zealot', { x: 795, y: 300, dir: 1 })
+  const fishState = fish.unit as unknown as Internals
+  fishState.nextAction = Number.MAX_SAFE_INTEGER
+  fish.tick(null)
+  expect(fishState.dir).toBe(-1)
+  expect(fishState.stairsMode).toBe(2)
+})
+
+test('falling lands on body-width support and keeps falling in narrow shafts', () => {
+  const ledge = (x: number, y: number) =>
+    Math.floor(y / 16) === 25 && Math.floor(x / 16) === 14
+  const orc = makeMonster('Orc', { x: 180, y: 300, wall: ledge })
+  const state = orc.unit as unknown as Internals
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  state.falling = true
+  for (let i = 0; i < 40 && state.falling; i++) orc.tick(null)
+  expect(state.falling).toBe(false)
+  expect(orc.body.y).toBe(399)
+
+  const shaft = (x: number, y: number) => {
+    const column = Math.floor(x / 16)
+    const row = Math.floor(y / 16)
+    if (row === 25) return column >= 7 && column <= 14
+    if (row >= 18 && row <= 24) return column === 6 || column === 15
+    return false
+  }
+  const trapped = makeMonster('Orc', { x: 180, y: 399, wall: shaft })
+  const trappedState = trapped.unit as unknown as Internals
+  trappedState.nextAction = Number.MAX_SAFE_INTEGER
+  trappedState.falling = true
+  for (let i = 0; i < 5; i++) trapped.tick(null)
+  expect(trappedState.falling).toBe(true)
+})
+
+test('body-span wall probes stop Fish, Zealot, Knight and Spider at off-center contact', () => {
+  const headWall = (x: number, y: number) => {
+    const column = Math.floor(x / 16)
+    const row = Math.floor(y / 16)
+    return column === 15 && row === 16
+  }
+  const fish = makeMonster('Fish', { x: 200, y: 300, dir: 1, wall: headWall })
+  const fishState = fish.unit as unknown as Internals
+  fishState.nextAction = Number.MAX_SAFE_INTEGER
+  fish.tick(null)
+  expect(fish.body.x).toBe(200)
+
+  const footWall = (x: number, y: number) => {
+    const column = Math.floor(x / 16)
+    const row = Math.floor(y / 16)
+    return column === 15 && row === 18
+  }
+  const zealot = makeMonster('Zealot', { x: 200, y: 300, dir: 1, wall: footWall })
+  const zealotState = zealot.unit as unknown as Internals
+  zealotState.nextAction = Number.MAX_SAFE_INTEGER
+  zealot.tick(null)
+  expect(zealot.body.x).toBe(200)
+
+  const knightWall = (x: number, y: number) => {
+    const column = Math.floor(x / 16)
+    const row = Math.floor(y / 16)
+    return column === 19 && row === 13
+  }
+  const knight = makeMonster('-bb-_Knight', { x: 200, y: 399, dir: 1, wall: knightWall })
+  const knightState = knight.unit as unknown as Internals
+  knightState.nextAction = Number.MAX_SAFE_INTEGER
+  knightState.jump = 160
+  knight.tick(null)
+  expect(knight.body.x).toBe(200)
+
+  const spiderFloor = (x: number, y: number) => {
+    const column = Math.floor(x / 16)
+    const row = Math.floor(y / 16)
+    return column === 14 && row === 6
+  }
+  const spider = makeMonster('Spider', { x: 180, y: 100, wall: spiderFloor })
+  const spiderState = spider.unit as unknown as Internals
+  spiderState.nextAction = Number.MAX_SAFE_INTEGER
+  spiderState.phase = 1
+  spider.tick(null)
+  expect(spiderState.phase).toBe(-1)
+  expect(spider.body.y).toBe(96)
+})
+
+test('flight target selectors share non-solid non-water cells', () => {
+  const map = new Map<string, string>()
+  const cell = (x: number, y: number) =>
+    map.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) ?? '.'
+  const wall = (x: number, y: number) => 'B#$'.includes(cell(x, y))
+  for (const [ch, expected] of [
+    ['=', true],
+    ['-', true],
+    ['$', false],
+    ['L', true],
+    ['w', true],
+    ['~', false],
+  ] as const) {
+    const monster = makeMonster('Bat', { x: 180, y: 300, cell, wall })
+    const state = monster.unit as unknown as Internals
+    map.clear()
+    map.set('20,10', ch)
+    expect(state.freeCell(20, 10), ch).toBe(expected)
+  }
+
+  const onlyFree = (x: number, y: number) =>
+    `${Math.floor(x / 16)},${Math.floor(y / 16)}` === '20,10' ? '=' : '~'
+  const queen = makeMonster('-bb-_Bee', { x: 180, y: 399, cell: onlyFree, wall: () => false })
+  const queenState = queen.unit as unknown as Internals
+  queenState.pickQueenTarget()
+  expect(queenState.targetX).toBeGreaterThanOrEqual(320)
+  expect(queenState.targetX).toBeLessThanOrEqual(335)
+  expect(queenState.targetY).toBeGreaterThanOrEqual(160)
+  expect(queenState.targetY).toBeLessThanOrEqual(175)
+
+  const bat = makeMonster('Bat', { x: 180, y: 300, cell: onlyFree, wall: () => false })
+  const batState = bat.unit as unknown as Internals
+  batState.mode = 0
+  batState.pickFlightTarget(null, false, 2, false)
+  expect(batState.targetX).toBeGreaterThanOrEqual(320)
+  expect(batState.targetX).toBeLessThanOrEqual(335)
+  expect(batState.targetY).toBe(208)
+})
+
+test('Knight takeoff is a transition, landing extends the aggression timer, and early breaks act at once', () => {
+  const original = Math.random
+  try {
+    Math.random = () => 0.5
+    const knight = makeMonster('-bb-_Knight', { x: 180, y: 399, dir: 1, wall: floor() })
+    const state = knight.unit as unknown as Internals
+    const target = { x: 400, y: 399, width: 64, height: 64 }
+    knight.tick(target)
+    expect(knight.body.x).toBe(180)
+    expect(knight.body.y).toBe(391)
+    expect(knight.calls).toEqual([])
+    expect(state.motion.startsWith('jump')).toBe(false)
+
+    const landing = makeMonster('-bb-_Knight', { x: 180, y: 394, wall: floor() })
+    const landingState = landing.unit as unknown as Internals
+    landingState.nextAction = Number.MAX_SAFE_INTEGER
+    landingState.falling = true
+    landingState.fallVelocity = 80
+    landing.tick(null)
+    expect(landingState.falling).toBe(false)
+    expect(landing.body.y).toBe(399)
+    expect(landingState.guard).toBe(landing.shots.now + 1000)
+    expect(landingState.nextAction).toBe(landingState.guard)
+    expect(landing.calls.map((call) => call.weapon)).toContain('bt_knight_foot')
+
+    const blocked = makeMonster('-bb-_Knight', { x: 180, y: 399, wall: floor() })
+    const blockedState = blocked.unit as unknown as Internals
+    blocked.tick(target)
+    blockedState.guard = blocked.shots.now + 1000
+    blockedState.nextAction = blockedState.guard
+    blockedState.attack = ''
+    blocked.unit.damage(10)
+    expect(blockedState.guard).toBe(blocked.shots.now + 1000)
+    expect(blockedState.nextAction).toBe(blockedState.guard)
+
+    const airborne = makeMonster('-bb-_Knight', { x: 180, y: 300, wall: floor() })
+    const airborneState = airborne.unit as unknown as Internals
+    airborneState.jump = 120
+    airborne.unit.damage(10)
+    expect(airborneState.guard).toBe(0)
+
+    const breaker = makeMonster('-bb-_Knight', { x: 180, y: 399, wall: floor() })
+    const breakerState = breaker.unit as unknown as Internals
+    breaker.tick({ x: 500, y: 399, width: 64, height: 64 })
+    breakerState.guard = breaker.shots.now + 1000
+    breakerState.nextAction = breakerState.guard
+    breakerState.attack = ''
+    breakerState.use = true
+    breakerState.jump = 0
+    breaker.body.x = 180
+    Math.random = () => 0
+    const callsBefore = breaker.calls.length
+    breaker.tick({ x: 500, y: 399, width: 64, height: 64 })
+    expect(breakerState.guard).toBe(0)
+    expect(breakerState.jump).toBeGreaterThan(0)
+    expect(breaker.body.x).toBe(180)
+    expect(breaker.calls.length - callsBefore).toBe(1)
+  } finally {
+    Math.random = original
+  }
+})
+
+test('Helicopter faces the target during slot 0 attacks and uses collision height for its cone', () => {
+  const chopper = makeMonster('Helicopter', { x: 300, y: 200, dir: 1 })
+  const state = chopper.unit as unknown as Internals
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  state.current = 0
+  state.attack = 'strike1'
+  state.flight = { x: 500, y: 200, fromX: 300, fromY: 200, speed: 3 }
+  chopper.tick({ x: 100, y: 200, width: 64, height: 64 })
+  expect(state.dir).toBe(-1)
+  expect(chopper.body.x).toBe(300)
+
+  const cone = makeMonster('Helicopter', { x: 200, y: 300, dir: 1 })
+  const coneState = cone.unit as unknown as Internals
+  coneState.nextAction = Number.MAX_SAFE_INTEGER
+  coneState.attackRange = 1000
+  const target = { x: 270, y: 346, width: 64, height: 64 }
+  expect(cone.unit.sees(target)).toBe(true)
+  cone.tick(target)
+  expect(coneState.attack).toBe('strike1')
+})
+
+test('summoned Bats choose the nearest opposing body and fly linearly past it', () => {
+  const { combat, episode } = makeCombat([enemy('Frog', 300, 399, 60), enemy('Frog', 700, 399, 60)])
+  const room = episode.rooms[965]
+  room.grid = Array.from({ length: 35 }, (_, row) => {
+    if (row === 25) return '#'.repeat(50)
+    if (row >= 14 && row <= 24) return (row === 20 ? '.'.repeat(16) + '#' : '.').padEnd(50, '.')
+    return '.'.repeat(50)
+  })
+  const owner = {
+    body: { x: 180, y: 399, width: 96, height: 80 },
+    type: 'Dwarf1',
+    dir: 1,
+    hostile: false,
+  }
+  expect(combat.shots.fire(owner, { ready: 0 }, 'bt_summon_bat')).toBe(true)
+  const bat = combat.units.find((unit) => unit.type === 'Bat')!
+  const state = bat as unknown as Internals
+  expect(state.mode).toBe(-1)
+  expect(state.flight?.x).toBe(300)
+  expect(state.flight?.y).toBe(399)
+
+  const standalone = makeMonster('Bat', { x: 100, y: 300 })
+  const loneState = standalone.unit as unknown as Internals
+  loneState.nextAction = Number.MAX_SAFE_INTEGER
+  standalone.unit.prepareSummonedBat({ x: 200, y: 300, width: 32, height: 32 })
+  for (let i = 0; i < 40 && standalone.body.x <= 200; i++) standalone.tick(null)
+  expect(loneState.mode).toBe(-1)
+  expect(loneState.flight).toBeDefined()
+  expect(standalone.body.x).toBeGreaterThan(200)
+})
+
+test('surviving Bat damage alerts siblings immediately in the same tick', () => {
+  const first = makeMonster('Bat', { x: 200, y: 300, hp: 30 })
+  const second = makeMonster('Bat', { x: 300, y: 300, hp: 30 })
+  const firstState = first.unit as unknown as Internals
+  const secondState = second.unit as unknown as Internals
+  secondState.mode = 0
+  secondState.flight = undefined
+  first.unit.siblings = [first.unit, second.unit]
+  first.unit.damage(5)
+  expect(secondState.mode).toBe(1)
+  expect(secondState.flight).toBeDefined()
+  expect(secondState.flight!.speed).toBeGreaterThanOrEqual(4)
+  expect(firstState.hurtAlarm).toBe(false)
+})
+
+test('Ghost shows one EMPTY tick before eye rise and targets the player', () => {
+  const original = Math.random
+  try {
+    Math.random = () => 0
+    const ghost = makeMonster('Ghost', { x: 180, y: 100, hp: 100, wall: () => true })
+    const state = ghost.unit as unknown as Internals
+    const player = { x: 400, y: 350, width: 64, height: 64 }
+    ghost.tick(player)
+    expect(state.use).toBe(false)
+    expect(state.state).toBe('empty')
+    const emptyFrame = ghost.frames[ghost.frames.length - 1]
+    state.nextAction = 0
+    ghost.tick(player)
+    expect(state.state).toBe('eye_rise')
+    expect(ghost.frames[ghost.frames.length - 1]).toBe(emptyFrame)
+    ghost.tick(player)
+    expect(ghost.frames[ghost.frames.length - 1]).not.toBe(emptyFrame)
+
+    const allied = makeMonster('Ghost', { x: 180, y: 100, hp: 100, wall: () => true })
+    const alliedState = allied.unit as unknown as Internals
+    alliedState.nextAction = Number.MAX_SAFE_INTEGER
+    alliedState.use = true
+    alliedState.state = 'rise'
+    alliedState.event = 'end_rise'
+    const enemy = { x: 700, y: 100, width: 64, height: 64 }
+    const hero = { x: 260, y: 100, width: 64, height: 64 }
+    allied.tick(enemy, false, false, true, hero)
+    expect(allied.sounds).toContain('ghost')
+    expect(alliedState.targetX).toBeGreaterThanOrEqual(255)
+    expect(alliedState.targetX).toBeLessThanOrEqual(264)
+    expect(alliedState.targetY).toBeGreaterThanOrEqual(95)
+    expect(alliedState.targetY).toBeLessThanOrEqual(104)
+  } finally {
+    Math.random = original
+  }
+})
+
+test('Gribarus freezes its controller without a live player and keys seeds by group', () => {
+  const monster = makeMonster('-bb-_Gribarus', { x: 200, y: 399, wall: floor() })
+  const state = monster.unit as unknown as Internals
+  const target = { x: 500, y: 399, width: 64, height: 64 }
+  state.nextAction = Number.MAX_SAFE_INTEGER
+  state.phase = 2
+  state.event = 'strikehit'
+  monster.tick(target, false, false, true, null)
+  expect(state.phase).toBe(2)
+  expect(monster.spores).toEqual([])
+  expect(monster.calls).toEqual([])
+  state.event = 'strikehit'
+  monster.tick(target, false, false, true, target)
+  expect(monster.spores.length).toBeGreaterThan(0)
+  expect(monster.calls.length).toBeGreaterThan(0)
+})
+
+test('Bee and Butterfly rest, re-target while resting, and resume one tick after aggression toggles', () => {
+  const original = Math.random
+  try {
+    Math.random = () => 0.5
+    const bee = makeMonster('Bee', { x: 180, y: 300 })
+    const beeState = bee.unit as unknown as Internals
+    beeState.nextAction = Number.MAX_SAFE_INTEGER
+    beeState.use = false
+    let picks = 0
+    const pick = beeState.pickFlightTarget.bind(bee.unit)
+    beeState.pickFlightTarget = (...args: unknown[]) => {
+      picks++
+      return pick(...args)
+    }
+    bee.tick(null)
+    bee.tick(null)
+    expect(picks).toBe(2)
+    expect(beeState.flight).toBeUndefined()
+    expect(bee.body.x).toBe(180)
+    beeState.nextAction = 0
+    bee.tick(null)
+    expect(picks).toBe(3)
+    expect(beeState.use).toBe(true)
+    expect(beeState.flight).toBeUndefined()
+    bee.tick(null)
+    expect(beeState.flight).toBeDefined()
+    expect(bee.body.x).not.toBe(180)
+
+    const fly = makeMonster('Fly', { x: 180, y: 300 })
+    const flyState = fly.unit as unknown as Internals
+    flyState.nextAction = Number.MAX_SAFE_INTEGER
+    flyState.use = true
+    flyState.flySpeed = 2
+    fly.tick(null)
+    expect(flyState.use).toBe(false)
+    expect(flyState.flight).toBeUndefined()
+    expect(fly.body.x).toBe(180)
+    flyState.nextAction = 0
+    fly.tick(null)
+    expect(flyState.use).toBe(true)
+    expect(flyState.flight).toBeUndefined()
+    expect(fly.body.x).toBe(180)
+    fly.tick(null)
+    expect(flyState.flight).toBeDefined()
+    expect(fly.body.x).not.toBe(180)
+
+    const arriving = makeMonster('Fly', { x: 200, y: 300 })
+    const arrivingState = arriving.unit as unknown as Internals
+    arrivingState.nextAction = Number.MAX_SAFE_INTEGER
+    arrivingState.use = true
+    arrivingState.flySpeed = 2
+    arrivingState.flight = { x: 202, y: 301, fromX: 200, fromY: 300, speed: 2 }
+    arriving.tick(null)
+    expect(arriving.body.x).toBeGreaterThanOrEqual(202)
+    expect(arrivingState.use).toBe(true)
+    expect(arrivingState.flight).toBeUndefined()
+    arriving.tick(null)
+    expect(arrivingState.use).toBe(false)
+    expect(arrivingState.flight).toBeUndefined()
+  } finally {
+    Math.random = original
+  }
+})
+
+test('stationary and resting grounded creatures still fall and land', () => {
+  const ground = floor()
+  const snake = makeMonster('Snake', { x: 180, y: 200, wall: ground })
+  const snakeState = snake.unit as unknown as Internals
+  snakeState.nextAction = Number.MAX_SAFE_INTEGER
+  snakeState.use = false
+  snake.tick(null)
+  expect(snakeState.falling).toBe(true)
+  expect(snake.body.y).toBe(200)
+  snake.tick(null)
+  expect(snake.body.y).toBe(205)
+  for (let i = 0; i < 100 && snakeState.falling; i++) snake.tick(null)
+  expect(snakeState.falling).toBe(false)
+  expect(snake.body.y).toBe(399)
+
+  const archer = makeMonster('WoodArcher', { x: 180, y: 200, wall: ground })
+  const archerState = archer.unit as unknown as Internals
+  archerState.nextAction = Number.MAX_SAFE_INTEGER
+  archer.tick(null)
+  expect(archerState.falling).toBe(true)
+  expect(archer.body.y).toBe(200)
+
+  const idle = makeMonster('WoodArcher', {
+    x: 180,
+    y: 399,
+    wall: (x, y) => Math.floor(y / 16) === 25 && Math.floor(x / 16) === 0,
+  })
+  const idleState = idle.unit as unknown as Internals
+  idleState.nextAction = Number.MAX_SAFE_INTEGER
+  idle.tick(null)
+  expect(idleState.falling).toBe(true)
 })

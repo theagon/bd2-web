@@ -220,10 +220,9 @@ test('neighbours regenerate, respawn only while away and drop expired summons', 
   const original = internal.originals.get(alive)!
   expect(original.max).toBe(60)
   frog.data.hp = 20
-  const before = frog.body.x
   for (let i = 0; i < 5; i++) combat.tick(false)
   expect(frog.data.hp).toBe(25)
-  expect(frog.body.x).not.toBe(before)
+  expect(frog.body.x).toBeGreaterThan(alive.x)
   for (let i = 0; i < 500; i++) combat.tick(false)
   expect(combat.shots.shots).toHaveLength(0)
   expect(inv.hp).toBe(inv.maxHp)

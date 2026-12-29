@@ -376,11 +376,16 @@ test('Ghost scans with its eye ray, turns after looking and ignores seeking when
 })
 
 test('Triton raises its storm after damage, then jumps arc-height 80 on the club reload', () => {
-  const triton = makeMonster('-bb-_Triton', { x: 200, y: 399, hp: 1000 })
+  const triton = makeMonster('-bb-_Triton', {
+    x: 640,
+    y: 399,
+    hp: 1000,
+    wall: (_x, y) => Math.floor(y / 16) >= 25,
+  })
   internals(triton.unit).nextAction = Number.MAX_SAFE_INTEGER
   internals(triton.unit).current = 0
   internals(triton.unit).attackRange = 60
-  const target = { x: 680, y: 350, width: 64, height: 64 }
+  const target = { x: 160, y: 350, width: 64, height: 64 }
   for (let i = 0; i < 10; i++) triton.tick(target)
   expect(triton.calls).toEqual([])
   expect(internals(triton.unit).current).toBe(0)
@@ -412,14 +417,14 @@ test('Triton raises its storm after damage, then jumps arc-height 80 on the club
   for (let i = 0; i < 300; i++) {
     triton.tick(target)
     minY = Math.min(minY, triton.body.y)
-    if (triton.body.x <= -280) {
+    if (triton.body.x <= 160) {
       finished = true
       break
     }
   }
   expect(finished).toBe(true)
   expect(minY).toBe(120)
-  expect([triton.body.x, triton.body.y]).toEqual([-280, 399])
+  expect([triton.body.x, triton.body.y]).toEqual([160, 399])
   expect(triton.calls).toContain('bt_club')
 })
 
