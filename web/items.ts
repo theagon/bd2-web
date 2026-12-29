@@ -188,6 +188,7 @@ export function updateRoomItems(
 ) {
   const breakable = [...room.layers].reverse().find((layer) => layer[4] === 'break')
   const removed: Item[] = []
+  const popups: { x: number; y: number; value: number }[] = []
   let score = 0
 
   for (const item of room.items) {
@@ -237,6 +238,11 @@ export function updateRoomItems(
     if (item.name.toLowerCase() === 'arrowdig' && state.motion === ItemMotion.Resting) {
       if (!breakable) {
         score += item.score
+        popups.push({
+          x: Math.trunc(item.x),
+          y: Math.trunc(item.y),
+          value: item.score,
+        })
         removed.push(item)
         continue
       }
@@ -247,5 +253,5 @@ export function updateRoomItems(
     if (state.expiresAt <= now) removed.push(item)
   }
 
-  return { removed, score }
+  return { removed, score, popups }
 }

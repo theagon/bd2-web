@@ -76,7 +76,7 @@ test('revealing hidden gems checks radius, pops them out, lands and expires', ()
   expect(gem.y).toBe(14 * 16 - 16)
 
   const expired = updateRoomItems(room, states, new Set(), 1000 + HIDDEN_ITEM_LIFETIME)
-  expect(expired).toEqual({ removed: [gem], score: 0 })
+  expect(expired).toEqual({ removed: [gem], score: 0, popups: [] })
 })
 
 test('hidden gems without a gap and floor below are lost', () => {
