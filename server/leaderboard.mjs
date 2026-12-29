@@ -9,6 +9,20 @@ export const MAX_SCORE = Math.max(...EPISODE_MAX_SCORES)
 export const MAX_SCORE_RATE_PER_MINUTE = 240000
 export const SCORE_RATE_GRACE = 1000
 export const MAX_NAME_LENGTH = 31
+export const MAX_REASON_LENGTH = 200
+export const SUSPICIOUS_CEILING_RATIO = 0.9
+export const SUSPICIOUS_RATE_RATIO = 0.8
+export const SUSPICIOUS_RATE_MIN_GAIN = 20000
+export const SUSPICIOUS_START_RATIO = 0.5
+export const SUSPICIOUS_START_WINDOW_MS = 5 * 60 * 1000
+export const REPEATED_CLIENT_WINDOW_MS = 10 * 60 * 1000
+export const REPEATED_CLIENT_LIMIT = 2
+export const SUSPICIOUS_FLAGS = [
+  'near-episode-ceiling',
+  'fast-score-gain',
+  'high-start-score',
+  'repeated-client',
+]
 export const SEED_SOURCE = '2008'
 export const LIVE_SOURCE = 'live'
 export const SEED_DATE = '2008-09-19'
@@ -44,6 +58,34 @@ export function isPlausibleScoreRate(score, startScore, elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return false
   const gained = Math.max(0, score - startScore)
   return gained <= SCORE_RATE_GRACE + Math.floor((elapsedMs / 60000) * MAX_SCORE_RATE_PER_MINUTE)
+}
+
+export function suspiciousFlags({ score, episode, startScore = 0, elapsedMs }) {
+  const maxScore = maxScoreForEpisode(episode) ?? MAX_SCORE
+  const flags = []
+  const elapsedKnown = Number.isFinite(elapsedMs) && elapsedMs >= 0
+  if (score >= Math.ceil(maxScore * SUSPICIOUS_CEILING_RATIO)) {
+    flags.push('near-episode-ceiling')
+  }
+  if (
+    startScore >= Math.ceil(maxScore * SUSPICIOUS_START_RATIO) ||
+    (startScore > 0 &&
+      elapsedKnown &&
+      elapsedMs <= SUSPICIOUS_START_WINDOW_MS &&
+      score >= SUSPICIOUS_RATE_MIN_GAIN &&
+      startScore >= score * SUSPICIOUS_START_RATIO)
+  ) {
+    flags.push('high-start-score')
+  }
+  if (elapsedKnown) {
+    const gained = Math.max(0, score - startScore)
+    const allowance =
+      SCORE_RATE_GRACE + Math.floor((elapsedMs / 60000) * MAX_SCORE_RATE_PER_MINUTE)
+    if (gained >= SUSPICIOUS_RATE_MIN_GAIN && gained >= allowance * SUSPICIOUS_RATE_RATIO) {
+      flags.push('fast-score-gain')
+    }
+  }
+  return flags
 }
 
 export function parseSubmission(body) {

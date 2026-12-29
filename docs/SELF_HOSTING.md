@@ -38,13 +38,16 @@ The browser runs the game. Your server needs no user accounts or analytics servi
 
 To enable moderation, add a private `SCORES_ADMIN_TOKEN` to your local `.env` file, for example `SCORES_ADMIN_TOKEN=replace-with-a-long-random-value`, and recreate the `scores` service. Keep the token out of Git. Without it, the admin command is disabled. Hidden live scores disappear from both Top 100 and New scores; restored scores return to both. The original 2008 entries cannot be changed by this command.
 
+Accepted submissions keep the starting score, elapsed run time, a truncated HMAC of the client address and advisory flags (`near-episode-ceiling`, `fast-score-gain`, `high-start-score`, `repeated-client`) so suspicious runs can be reviewed. Flags never hide a score automatically. Use `list --flagged` or `list --hidden` to filter rows and `list --json` for full records with run metadata and moderation history. Hide and restore accept an optional reason, stored with the action timestamp.
+
 ```sh
 docker compose up -d --force-recreate scores
 docker compose exec scores node server/admin.mjs list
-docker compose exec scores node server/admin.mjs hide 3
-docker compose exec scores node server/admin.mjs restore 3
+docker compose exec scores node server/admin.mjs list --flagged
+docker compose exec scores node server/admin.mjs hide 3 "suspicious score"
+docker compose exec scores node server/admin.mjs restore 3 "reviewed"
 ```
 
-Use the id printed by `list`, not a Top 100 rank. Hiding and restoring take effect immediately and survive restarts.
+Use the id printed by `list`, not a Top 100 rank. Ids are 1-based positions in the stored live list, so keep hidden entries in place and do not reorder or compact `scores.json`. Hiding and restoring take effect immediately and survive restarts.
 
 The support link opens the [official tavern](https://bravedwarves.com/support/) in a new tab. On touch screens, open the pause menu to find it. The game runs independently of the tavern. The ZIP and Docker game image contain no payment details or tavern videos.

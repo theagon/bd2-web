@@ -11,6 +11,7 @@ import {
   isPlausibleScore,
   isPlausibleScoreRate,
   parseSubmission,
+  suspiciousFlags,
 } from '../server/leaderboard.mjs'
 import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from '../server/runTokens.mjs'
 
@@ -247,6 +248,27 @@ test('parseSubmission trims names and rejects invalid submissions', () => {
   expect(isPlausibleScoreRate(500, 5000, 60000)).toBe(true)
 })
 
+test('suspiciousFlags marks accepted scores for review', () => {
+  expect(
+    suspiciousFlags({ score: 50000, episode: 25, startScore: 0, elapsedMs: 300000 }),
+  ).toEqual([])
+  expect(
+    suspiciousFlags({ score: 690000, episode: 25, startScore: 0, elapsedMs: 300000 }),
+  ).toContain('near-episode-ceiling')
+  expect(
+    suspiciousFlags({ score: 200000, episode: 25, startScore: 0, elapsedMs: 60000 }),
+  ).toContain('fast-score-gain')
+  expect(
+    suspiciousFlags({ score: 5000, episode: 25, startScore: 400000, elapsedMs: 1000 }),
+  ).toEqual(['high-start-score'])
+  expect(
+    suspiciousFlags({ score: 690000, episode: 25, startScore: 689000, elapsedMs: 1000 }),
+  ).toEqual(['near-episode-ceiling', 'high-start-score'])
+  expect(
+    suspiciousFlags({ score: 100000, episode: 25, startScore: 99000, elapsedMs: 1000 }),
+  ).toEqual(['high-start-score'])
+})
+
 test('run tokens verify, reject tampering and expire', () => {
   const secret = 'test-secret'
   const now = Date.parse('2026-12-28T10:00:00.000Z')
@@ -390,6 +412,13 @@ test('scores API serves the merged board, stores submissions and survives a rest
     const stored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
     expect(stored.submissions.map((entry: { name: string }) => entry.name)).toEqual(['Grace', 'Low score'])
     expect(stored.submissions.map((entry: { episode: number }) => entry.episode)).toEqual([25, 25])
+    expect(stored.submissions[0]).toMatchObject({
+      startScore: 500000,
+      flags: ['high-start-score'],
+    })
+    expect(stored.submissions[0].elapsedMs).toBeGreaterThanOrEqual(0)
+    expect(stored.submissions[0].client).toMatch(/^[a-f0-9]{16}$/)
+    expect(stored.submissions[1].flags).toBeUndefined()
 
     await server.stop()
     server = await startScores({ SCORES_DATA_DIR: dir, SCORES_RATE_LIMIT: '100' })
@@ -414,19 +443,15 @@ test('admin command hides and restores live scores without changing the 2008 boa
     SCORES_ADMIN_TOKEN: adminToken,
   }
   let server = await startScores(serverEnv)
-  const admin = (command: string, id?: number) =>
-    spawnSync(
-      process.execPath,
-      [adminPath, command, ...(id === undefined ? [] : [String(id)])],
-      {
-        env: {
-          ...process.env,
-          SCORES_ADMIN_URL: server.base,
-          SCORES_ADMIN_TOKEN: adminToken,
-        },
-        encoding: 'utf8',
+  const admin = (...args: string[]) =>
+    spawnSync(process.execPath, [adminPath, ...args], {
+      env: {
+        ...process.env,
+        SCORES_ADMIN_URL: server.base,
+        SCORES_ADMIN_TOKEN: adminToken,
       },
-    )
+      encoding: 'utf8',
+    })
   try {
     const unauthenticated = await fetch(`${server.base}/admin/scores`)
     expect(unauthenticated.status).toBe(401)
@@ -459,15 +484,41 @@ test('admin command hides and restores live scores without changing the 2008 boa
 
     const listed = admin('list')
     expect(listed.status).toBe(0)
-    expect(listed.stdout).toMatch(/1\s+visible\s+25\s+500000\s+\S+\s+Grace/)
-    expect(listed.stdout).toMatch(/2\s+visible\s+25\s+400000\s+\S+\s+Bad entry/)
+    expect(listed.stdout).toMatch(
+      /1\s+visible\s+25\s+500000\s+500000\s+\S+\s+high-start-score\s+\S+\s+-\s+Grace/,
+    )
+    expect(listed.stdout).toMatch(
+      /2\s+visible\s+25\s+400000\s+400000\s+\S+\s+high-start-score\s+\S+\s+-\s+Bad entry/,
+    )
+    expect(listed.stdout).toMatch(
+      /3\s+visible\s+25\s+5000\s+5000\s+\S+\s+repeated-client\s+\S+\s+-\s+Low score/,
+    )
+    const listedJson = admin('list', '--json')
+    expect(listedJson.status).toBe(0)
+    const listedEntries = JSON.parse(listedJson.stdout)
+    expect(listedEntries[0]).toMatchObject({
+      startScore: 500000,
+      flags: ['high-start-score'],
+    })
+    expect(listedEntries[0].elapsedMs).toBeGreaterThanOrEqual(0)
+    expect(listedEntries[0].client).toMatch(/^[a-f0-9]{16}$/)
+    expect(listedEntries[2].flags).toEqual(['repeated-client'])
+    const flagged = admin('list', '--flagged', '--json')
+    expect(flagged.status).toBe(0)
+    expect(JSON.parse(flagged.stdout)).toHaveLength(3)
 
-    const hidden = admin('hide', 2)
+    const hidden = admin('hide', '2', 'automated', 'cheat')
     expect(hidden.status).toBe(0)
     expect(hidden.stdout).toBe('Hidden live score #2 Bad entry (400000).\n')
-    const hiddenAgain = admin('hide', 2)
+    const hiddenAgain = admin('hide', '2', 'ignored')
     expect(hiddenAgain.status).toBe(0)
     expect(hiddenAgain.stdout).toBe('Live score #2 Bad entry (400000) is already hidden.\n')
+    const hiddenDuplicate = await postScore(server.base, {
+      name: 'Bad entry',
+      score: 400000,
+      token: await startRun(server.base, 25, 400000),
+    })
+    expect(hiddenDuplicate.status).toBe(409)
 
     const afterHide = await (await fetch(`${server.base}/api/scores`)).json()
     expect(afterHide.board).toHaveLength(100)
@@ -502,12 +553,33 @@ test('admin command hides and restores live scores without changing the 2008 boa
       name: 'Bad entry',
       score: 400000,
       episode: 25,
+      startScore: 400000,
+      flags: ['high-start-score'],
       hidden: true,
+      hiddenReason: 'automated cheat',
+    })
+    expect(Number.isNaN(Date.parse(stored.submissions[1].hiddenAt))).toBe(false)
+    expect(stored.submissions[1].moderation).toHaveLength(1)
+    expect(stored.submissions[1].moderation[0]).toMatchObject({
+      action: 'hide',
+      reason: 'automated cheat',
     })
     expect(stored.submissions[0].hidden).toBeUndefined()
-    const hiddenList = admin('list')
+    const hiddenList = admin('list', '--hidden', '--json')
     expect(hiddenList.status).toBe(0)
-    expect(hiddenList.stdout).toMatch(/2\s+hidden\s+25\s+400000\s+\S+\s+Bad entry/)
+    const hiddenEntries = JSON.parse(hiddenList.stdout)
+    expect(hiddenEntries).toHaveLength(1)
+    expect(hiddenEntries[0]).toMatchObject({
+      id: 2,
+      name: 'Bad entry',
+      hidden: true,
+      hiddenReason: 'automated cheat',
+    })
+    const hiddenText = admin('list')
+    expect(hiddenText.status).toBe(0)
+    expect(hiddenText.stdout).toMatch(
+      /2\s+hidden\s+25\s+400000\s+400000\s+\S+\s+high-start-score\s+\S+\s+automated cheat\s+Bad entry/,
+    )
 
     await server.stop()
     server = await startScores(serverEnv)
@@ -520,10 +592,10 @@ test('admin command hides and restores live scores without changing the 2008 boa
       'Grace',
     ])
 
-    const restored = admin('restore', 2)
+    const restored = admin('restore', '2', 'appeal', 'upheld')
     expect(restored.status).toBe(0)
     expect(restored.stdout).toBe('Restored live score #2 Bad entry (400000).\n')
-    const restoredAgain = admin('restore', 2)
+    const restoredAgain = admin('restore', '2')
     expect(restoredAgain.status).toBe(0)
     expect(restoredAgain.stdout).toBe('Live score #2 Bad entry (400000) is already visible.\n')
 
@@ -543,13 +615,93 @@ test('admin command hides and restores live scores without changing the 2008 boa
     expect(afterRestore.stats).toMatchObject({ live: 3, recent: 3 })
     const restoredStored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
     expect(restoredStored.submissions[1].hidden).toBeUndefined()
+    expect(restoredStored.submissions[1].hiddenAt).toBeUndefined()
+    expect(restoredStored.submissions[1].hiddenReason).toBeUndefined()
+    expect(restoredStored.submissions[1].flags).toEqual(['high-start-score'])
+    expect(restoredStored.submissions[1].moderation).toHaveLength(2)
+    expect(restoredStored.submissions[1].moderation[1]).toMatchObject({
+      action: 'restore',
+      reason: 'appeal upheld',
+    })
 
-    const missing = admin('hide', 99)
+    const missing = admin('hide', '99')
     expect(missing.status).toBe(1)
     expect(missing.stderr).toContain('Live score not found.')
-    const invalidId = admin('hide', 0)
+    const invalidId = admin('hide', '0')
     expect(invalidId.status).toBe(1)
     expect(invalidId.stderr).toContain('positive whole number')
+    const longReason = admin('hide', '1', 'x'.repeat(201))
+    expect(longReason.status).toBe(1)
+    expect(longReason.stderr).toContain('Reason cannot exceed 200 characters.')
+    const longServerReason = await fetch(`${server.base}/admin/scores/1/hide`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reason: 'x'.repeat(201) }),
+    })
+    expect(longServerReason.status).toBe(400)
+  } finally {
+    await server.stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('scores API stores review metadata and admin list shows flagged submissions', async () => {
+  const dir = tempDir()
+  const adminToken = 'test-admin-token'
+  const server = await startScores({
+    SCORES_DATA_DIR: dir,
+    SCORES_RATE_LIMIT: '100',
+    SCORES_ADMIN_TOKEN: adminToken,
+  })
+  const admin = (...args: string[]) =>
+    spawnSync(process.execPath, [adminPath, ...args], {
+      env: {
+        ...process.env,
+        SCORES_ADMIN_URL: server.base,
+        SCORES_ADMIN_TOKEN: adminToken,
+      },
+      encoding: 'utf8',
+    })
+  try {
+    const maxed = await postScore(server.base, {
+      name: 'Maxed',
+      score: 690000,
+      token: await startRun(server.base, 25, 689000),
+    })
+    expect(maxed.status).toBe(201)
+    const calm = await postScore(server.base, {
+      name: 'Calm',
+      score: 1000,
+      token: await startRun(server.base, 25, 0),
+    })
+    expect(calm.status).toBe(201)
+
+    const stored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
+    expect(stored.submissions[0]).toMatchObject({
+      startScore: 689000,
+      flags: ['near-episode-ceiling', 'high-start-score'],
+    })
+    expect(stored.submissions[1].flags).toBeUndefined()
+
+    const flagged = admin('list', '--flagged', '--json')
+    expect(flagged.status).toBe(0)
+    const flaggedEntries = JSON.parse(flagged.stdout)
+    expect(flaggedEntries).toHaveLength(1)
+    expect(flaggedEntries[0]).toMatchObject({
+      id: 1,
+      name: 'Maxed',
+      flags: ['near-episode-ceiling', 'high-start-score'],
+    })
+    const hidden = admin('list', '--hidden', '--json')
+    expect(hidden.status).toBe(0)
+    expect(JSON.parse(hidden.stdout)).toEqual([])
+    const text = admin('list')
+    expect(text.status).toBe(0)
+    expect(text.stdout).toContain('Flags')
+    expect(text.stdout).toMatch(/1\s+visible\s+25\s+690000\s+689000\s+\S+\s+near-episode-ceiling,high-start-score\s+\S+\s+-\s+Maxed/)
   } finally {
     await server.stop()
     rmSync(dir, { recursive: true, force: true })
