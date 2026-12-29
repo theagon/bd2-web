@@ -1,4 +1,4 @@
-export type Rooms = Record<number, { grid: string[] }>
+export type Rooms = Record<number, { grid: string[]; water?: Record<number, number> }>
 export type Level = { rooms: Rooms; start: number; player: [number, number]; head: boolean }
 export type Platform = { x: number; y: number; width: number; height: number }
 
@@ -8,6 +8,17 @@ export function solid(cell: string | undefined) {
 
 export function water(cell: string | undefined) {
   return cell === '~'
+}
+
+export function cellWater(
+  grid: string[],
+  map: Record<number, number> | undefined,
+  row: number,
+  column: number,
+) {
+  const index = row * 50 + column
+  if (map && Object.prototype.hasOwnProperty.call(map, index)) return map[index] !== 0
+  return water(grid[row]?.[column])
 }
 
 type MoveState = 'idle' | 'grounded' | 'falling' | 'jumping' | 'stairs'
@@ -71,7 +82,13 @@ export class Hero {
   }
 
   waterAt(x = this.x, y = this.y) {
-    return water(this.cell(x, y))
+    const room = this.level.rooms[this.room]
+    return cellWater(
+      room.grid,
+      room.water,
+      Math.max(0, Math.min(34, Math.floor(y / 16))),
+      Math.max(0, Math.min(49, Math.floor(x / 16))),
+    )
   }
 
   get falling() {

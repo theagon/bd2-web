@@ -26,6 +26,7 @@ const CAGE_TILES = new Set(['tile172', 'tile97', 'tile173'])
 export type Room = {
   clear: number
   hazards: Record<number, number>
+  water?: Record<number, number>
   grid: string[]
   items: Item[]
   hiddenItems?: Item[]
