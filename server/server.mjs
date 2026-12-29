@@ -1,15 +1,21 @@
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  MAX_REASON_LENGTH,
+  MAX_SCORE,
+  REPEATED_CLIENT_LIMIT,
+  REPEATED_CLIENT_WINDOW_MS,
+  SUSPICIOUS_FLAGS,
   formatBoard,
   isPlausibleName,
   isPlausibleScore,
   isPlausibleScoreRate,
   maxScoreForEpisode,
   parseSubmission,
+  suspiciousFlags,
 } from './leaderboard.mjs'
 import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from './runTokens.mjs'
 
@@ -20,6 +26,7 @@ const dataFile = process.env.SCORES_FILE || join(dataDir, 'scores.json')
 const host = process.env.HOST || '0.0.0.0'
 const port = Number(process.env.PORT || 8081)
 const tokenSecret = process.env.SCORES_TOKEN_SECRET || randomBytes(32).toString('hex')
+const adminToken = process.env.SCORES_ADMIN_TOKEN || ''
 const maxBodyBytes = 4096
 const rateLimitMax = Number(process.env.SCORES_RATE_LIMIT || 20)
 const nameRateLimitMax = Number(process.env.SCORES_NAME_RATE_LIMIT || 5)
@@ -41,6 +48,34 @@ if (
   throw new Error(`Invalid seed score file: ${seedPath}`)
 }
 
+function isIsoDate(value) {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+}
+
+function isReasonableReason(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= MAX_REASON_LENGTH
+}
+
+function isModerationRecord(value) {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    (value.action === 'hide' || value.action === 'restore') &&
+    isIsoDate(value.at) &&
+    (value.reason === undefined || isReasonableReason(value.reason))
+  )
+}
+
+function isFlagsList(value) {
+  return (
+    Array.isArray(value) &&
+    value.length <= SUSPICIOUS_FLAGS.length &&
+    new Set(value).size === value.length &&
+    value.every((flag) => SUSPICIOUS_FLAGS.includes(flag))
+  )
+}
+
 async function loadLive() {
   let raw
   try {
@@ -54,14 +89,32 @@ async function loadLive() {
   if (!Array.isArray(list)) throw new Error(`Invalid score data file: ${dataFile}`)
   return list.map((entry) => {
     const episode = entry?.episode
+    const hidden = entry?.hidden
+    const startScore = entry?.startScore
+    const elapsedMs = entry?.elapsedMs
+    const client = entry?.client
+    const flags = entry?.flags
+    const hiddenAt = entry?.hiddenAt
+    const hiddenReason = entry?.hiddenReason
+    const moderation = entry?.moderation
+    const maxScore = maxScoreForEpisode(episode) ?? MAX_SCORE
     if (
       !entry ||
       typeof entry.name !== 'string' ||
       !isPlausibleName(entry.name) ||
       !isPlausibleScore(entry.score) ||
       (episode !== undefined && !isPlausibleScore(entry.score, episode)) ||
-      typeof entry.date !== 'string' ||
-      Number.isNaN(Date.parse(entry.date))
+      !isIsoDate(entry.date) ||
+      (hidden !== undefined && typeof hidden !== 'boolean') ||
+      (startScore !== undefined &&
+        (!Number.isInteger(startScore) || startScore < 0 || startScore > maxScore)) ||
+      (elapsedMs !== undefined && (!Number.isInteger(elapsedMs) || elapsedMs < 0)) ||
+      (client !== undefined && (typeof client !== 'string' || !/^[a-f0-9]{16}$/.test(client))) ||
+      (flags !== undefined && !isFlagsList(flags)) ||
+      (hiddenAt !== undefined && !isIsoDate(hiddenAt)) ||
+      (hiddenReason !== undefined && !isReasonableReason(hiddenReason)) ||
+      (moderation !== undefined &&
+        (!Array.isArray(moderation) || !moderation.every(isModerationRecord)))
     ) {
       throw new Error(`Invalid score entry in ${dataFile}`)
     }
@@ -70,6 +123,16 @@ async function loadLive() {
       score: entry.score,
       date: entry.date,
       ...(episode !== undefined ? { episode } : {}),
+      ...(startScore !== undefined ? { startScore } : {}),
+      ...(elapsedMs !== undefined ? { elapsedMs } : {}),
+      ...(client !== undefined ? { client } : {}),
+      ...(flags && flags.length ? { flags: [...flags] } : {}),
+      ...(hidden ? { hidden: true } : {}),
+      ...(hiddenAt !== undefined ? { hiddenAt } : {}),
+      ...(hiddenReason !== undefined ? { hiddenReason } : {}),
+      ...(moderation !== undefined
+        ? { moderation: moderation.map((record) => ({ ...record })) }
+        : {}),
     }
   })
 }
@@ -100,6 +163,91 @@ function addSubmission(entry) {
     () => {},
   )
   return run
+}
+
+function moderateSubmission(id, hidden, reason = '') {
+  const index = id - 1
+  const run = writeQueue.then(async () => {
+    const previous = live[index]
+    if (!previous) return null
+    if (Boolean(previous.hidden) === hidden) return { entry: previous, changed: false }
+    const at = new Date().toISOString()
+    const updated = { ...previous }
+    if (hidden) {
+      updated.hidden = true
+      updated.hiddenAt = at
+      if (reason) updated.hiddenReason = reason
+      else delete updated.hiddenReason
+    } else {
+      delete updated.hidden
+      delete updated.hiddenAt
+      delete updated.hiddenReason
+    }
+    const record = {
+      action: hidden ? 'hide' : 'restore',
+      at,
+      ...(reason ? { reason } : {}),
+    }
+    updated.moderation = [...(previous.moderation || []), record].slice(-20)
+    live[index] = updated
+    try {
+      await saveLive()
+    } catch (error) {
+      live[index] = previous
+      throw error
+    }
+    return { entry: updated, changed: true }
+  })
+  writeQueue = run.then(
+    () => {},
+    () => {},
+  )
+  return run
+}
+
+function adminEntry(entry, index) {
+  return {
+    id: index + 1,
+    name: entry.name,
+    score: entry.score,
+    date: entry.date,
+    ...(entry.episode !== undefined ? { episode: entry.episode } : {}),
+    ...(entry.startScore !== undefined ? { startScore: entry.startScore } : {}),
+    ...(entry.elapsedMs !== undefined ? { elapsedMs: entry.elapsedMs } : {}),
+    ...(entry.client !== undefined ? { client: entry.client } : {}),
+    ...(entry.flags !== undefined ? { flags: [...entry.flags] } : {}),
+    hidden: Boolean(entry.hidden),
+    ...(entry.hiddenAt !== undefined ? { hiddenAt: entry.hiddenAt } : {}),
+    ...(entry.hiddenReason !== undefined ? { hiddenReason: entry.hiddenReason } : {}),
+    ...(entry.moderation !== undefined
+      ? { moderation: entry.moderation.map((record) => ({ ...record })) }
+      : {}),
+  }
+}
+
+function parseModerationReason(value) {
+  if (value === undefined) return { reason: '' }
+  if (typeof value !== 'string') return { error: 'Reason must be a string.' }
+  const reason = value
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (reason.length > MAX_REASON_LENGTH) {
+    return { error: `Reason cannot exceed ${MAX_REASON_LENGTH} characters.` }
+  }
+  return { reason }
+}
+
+function hashClient(req) {
+  return createHmac('sha256', tokenSecret).update(clientIp(req)).digest('hex').slice(0, 16)
+}
+
+function isAdminAuthorized(req) {
+  const header = req.headers.authorization
+  if (typeof header !== 'string' || !header.startsWith('Bearer ')) return false
+  const actual = Buffer.from(header.slice('Bearer '.length))
+  const expected = Buffer.from(adminToken)
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
 const rateHits = new Map()
@@ -195,6 +343,41 @@ async function readJson(req) {
   }
 }
 
+async function readOptionalJson(req) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > maxBodyBytes) {
+      const error = new Error('Request body too large.')
+      error.status = 413
+      throw error
+    }
+    chunks.push(chunk)
+  }
+  if (!size) return {}
+  const contentType = req.headers['content-type'] || ''
+  if (!/^application\/json(?:;|$)/i.test(contentType.trim())) {
+    const error = new Error('Content-Type must be application/json.')
+    error.status = 415
+    throw error
+  }
+  let data
+  try {
+    data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    const error = new Error('Request body must be valid JSON.')
+    error.status = 400
+    throw error
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    const error = new Error('Request body must be a JSON object.')
+    error.status = 400
+    throw error
+  }
+  return data
+}
+
 function clientIp(req) {
   const forwarded = req.headers['x-real-ip']
   if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.trim()
@@ -204,6 +387,57 @@ function clientIp(req) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost')
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+      if (!adminToken) return send(res, 404, { error: 'Not found.' })
+      if (!isAdminAuthorized(req)) {
+        return send(res, 401, { error: 'Unauthorized.' }, { 'WWW-Authenticate': 'Bearer' })
+      }
+      if (url.pathname === '/admin/scores') {
+        if (req.method !== 'GET') {
+          return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
+        }
+        return send(res, 200, {
+          submissions: live.map((entry, index) => adminEntry(entry, index)),
+        })
+      }
+      const match = /^\/admin\/scores\/([1-9]\d*)\/(hide|restore)$/.exec(url.pathname)
+      if (match) {
+        if (req.method !== 'POST') {
+          return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'POST' })
+        }
+        const id = Number(match[1])
+        if (!Number.isSafeInteger(id)) return send(res, 404, { error: 'Live score not found.' })
+        const hidden = match[2] === 'hide'
+        let reason = ''
+        try {
+          const body = await readOptionalJson(req)
+          const parsedReason = parseModerationReason(body.reason)
+          if (parsedReason.error) return send(res, 400, { error: parsedReason.error })
+          reason = parsedReason.reason
+        } catch (error) {
+          return send(
+            res,
+            error.status || 400,
+            { error: error.message },
+            error.status === 413 ? { Connection: 'close' } : {},
+          )
+        }
+        let result
+        try {
+          result = await moderateSubmission(id, hidden, reason)
+        } catch (error) {
+          console.error('Could not update score', error)
+          return send(res, 500, { error: 'Could not update score.' })
+        }
+        if (!result) return send(res, 404, { error: 'Live score not found.' })
+        return send(res, 200, {
+          ok: true,
+          changed: result.changed,
+          entry: adminEntry(result.entry, id - 1),
+        })
+      }
+      return send(res, 404, { error: 'Not found.' })
+    }
     if (url.pathname === '/api/health') {
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
       return send(res, 200, { ok: true })
@@ -262,11 +496,13 @@ const server = createServer(async (req, res) => {
         if (parsed.error) return send(res, 400, { error: parsed.error })
         const run = verifyRunToken(body.token, tokenSecret)
         if (!run) return send(res, 400, { error: 'Run token is missing, invalid or expired.' })
+        const now = Date.now()
+        const elapsedMs = now - run.issued
         const maxScore = maxScoreForEpisode(run.episode)
         if (maxScore === null || run.startScore > maxScore || parsed.score > maxScore) {
           return send(res, 400, { error: 'Score is not plausible for this episode.' })
         }
-        if (!isPlausibleScoreRate(parsed.score, run.startScore, Date.now() - run.issued)) {
+        if (!isPlausibleScoreRate(parsed.score, run.startScore, elapsedMs)) {
           return send(res, 400, { error: 'Score increased too quickly for this run.' })
         }
         const retryAfter = rateLimit(rateHits, clientIp(req), rateLimitMax)
@@ -294,11 +530,31 @@ const server = createServer(async (req, res) => {
           return send(res, 409, { error: 'Duplicate score submission.' })
         }
         claimRun(run)
+        const client = hashClient(req)
+        const recentClientSubmissions = live.filter((existing) => {
+          const age = now - Date.parse(existing.date)
+          return (
+            existing.client === client &&
+            age >= 0 &&
+            age <= REPEATED_CLIENT_WINDOW_MS
+          )
+        }).length
+        const flags = suspiciousFlags({
+          score: parsed.score,
+          episode: run.episode,
+          startScore: run.startScore,
+          elapsedMs,
+        })
+        if (recentClientSubmissions >= REPEATED_CLIENT_LIMIT) flags.push('repeated-client')
         const entry = {
           name: parsed.name,
           score: parsed.score,
-          date: new Date().toISOString(),
+          date: new Date(now).toISOString(),
           episode: run.episode,
+          startScore: run.startScore,
+          elapsedMs,
+          client,
+          ...(flags.length ? { flags } : {}),
         }
         try {
           await addSubmission(entry)

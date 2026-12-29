@@ -5,6 +5,7 @@ services:
       target: scores
     environment:
       SCORES_DATA_DIR: /data
+      SCORES_ADMIN_TOKEN: ${SCORES_ADMIN_TOKEN:-}
     volumes:
       - scores-data:/data
     restart: unless-stopped
