@@ -174,18 +174,20 @@ export class Effects implements ProjectileEffects {
   }
   private spawnExplosion(x: number, y: number, size: number, rise: number) {
     const type = size === 16 ? 0xfd : size === 32 ? 0xfe : 0xff
+    const sx = Math.trunc(x)
+    const sy = Math.trunc(y)
     const victim = this.slots.find((slot) => slot.type < 0x80)
     if (victim) this.release(victim)
     const slot = this.nextFree()
     if (!slot) return undefined
-    const sprite = this.scene.add.image(x, y, 'explode' + size, 0)
+    const sprite = this.scene.add.image(sx, sy, 'explode' + size, 0)
     sprite.setVisible(false)
     this.group.add(sprite)
     Object.assign(slot, {
       type,
       sprite,
-      x,
-      y,
+      x: sx,
+      y: sy,
       frame: 0,
       counter: 0,
       life: 0,
@@ -199,10 +201,12 @@ export class Effects implements ProjectileEffects {
   }
   burst(x: number, y: number) {
     this.clearFirst(170)
+    const sx = Math.trunc(x)
+    const sy = Math.trunc(y)
     for (let i = 0; i < 170; i++) {
-      const a = (Math.floor(Math.random() * 360) * Math.PI) / 180
-      const speed = (100 + Math.floor(Math.random() * 700)) / 200
-      this.spawnSpark(x, y, speed * Math.cos(a), speed * Math.sin(a), 3)
+      const radians = (randomInt() % 360) * 0.017453292
+      const force = ((randomInt() % 700) + 100) * 0.005
+      this.spawnSpark(sx, sy, Math.cos(radians) * force, Math.sin(radians) * force, 3)
     }
   }
   explode(x: number, y: number, size = 64, rise = 0xff) {
@@ -221,7 +225,7 @@ export class Effects implements ProjectileEffects {
   ) {
     const row = ['red_particles', 'blue_particles', 'green_particles', 'white_particles'].indexOf(name)
     if (row < 0 || age % [1, 2, 2, 4][row]) return
-    const offset = () => Math.floor((Math.random() * 2 - 1) * 8)
+    const offset = (value: number) => Math.trunc((randomInt() & 15) - 8 + value)
     if (row === 3) {
       const spreadX = spread || 16
       const spreadY = leakedInteger(moveStart) || 16
@@ -240,8 +244,8 @@ export class Effects implements ProjectileEffects {
     }
     for (let i = 0; i < count; i++) {
       this.spawnSpark(
-        x + offset(),
-        y + offset(),
+        offset(x),
+        offset(y),
         (speed * Math.cos(angle)) / 8,
         (speed * Math.sin(angle)) / 8,
         row + 3,
@@ -313,13 +317,7 @@ export class Effects implements ProjectileEffects {
     sprite.x += slot.dx
     sprite.y += slot.dy
     const frame = 2 + Math.ceil(slot.age / 2)
-    if (
-      frame >= 20 ||
-      sprite.x < 0 ||
-      sprite.x >= 800 ||
-      sprite.y < 0 ||
-      sprite.y >= 544
-    ) {
+    if (frame >= 20) {
       this.release(slot)
       return
     }
@@ -331,13 +329,7 @@ export class Effects implements ProjectileEffects {
     sprite.x += slot.dx
     sprite.y += slot.dy
     const frame = Math.max(0, 5 - Math.floor((50 - 2 * slot.age) / 8))
-    if (
-      slot.age >= 24 ||
-      sprite.x < 0 ||
-      sprite.x >= 800 ||
-      sprite.y < 0 ||
-      sprite.y >= 544
-    ) {
+    if (slot.age >= 24) {
       this.release(slot)
       return
     }

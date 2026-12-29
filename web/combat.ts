@@ -376,12 +376,16 @@ export class Combat {
     if (!(this.immune || this.inv.has('Ring1') || power <= 0)) {
       this.inv.hp -= power
       this.immune = 63
-      if (this.inv.hp <= 0 && this.inv.lives > 0) {
-        this.inv.lives--
-        this.inv.hp = this.inv.maxHp
-      }
     }
     if (hit === 'slow' && this.hero.slow === 0) this.hero.slow = 62
+  }
+
+  private handleDeath() {
+    if (this.inv.hp > 0) return
+    if (this.inv.lives > 0) {
+      this.inv.lives--
+      this.inv.hp = this.inv.maxHp
+    }
   }
 
   tick(fire: boolean, frameCounter?: number) {
@@ -391,6 +395,7 @@ export class Combat {
     if (this.immune) this.immune--
     for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
     const { width, height } = this.world.clips[this.inv.name]
+    const inv = this.inv
     const player: Aim = {
       x: this.hero.x,
       y: this.hero.y,
@@ -398,6 +403,9 @@ export class Combat {
       height,
       hostile: false,
       player: true,
+      get hittable() {
+        return inv.hp > 0
+      },
       damage: (power, hit) => this.hurt(power, hit),
     }
     const pin = this.inv.has('ItemPin')
@@ -447,7 +455,7 @@ export class Combat {
       }
     }
     this.shots.targets = [
-      player,
+      ...(this.inv.hp > 0 ? [player] : []),
       ...this.units
         .filter((u) => u.targetable)
         .map(
@@ -457,6 +465,9 @@ export class Combat {
             width: u.body.width,
             height: u.body.height,
             hostile: u.hostile,
+            get hittable() {
+              return u.targetable
+            },
             damage: (power) => u.damage(power),
           }),
         ),
@@ -478,6 +489,7 @@ export class Combat {
       this.units.splice(i, 1)
     }
     this.removeExpiredSummons()
+    this.handleDeath()
     this.popups.tick()
     this.drawBoss()
     this.inv.tick(this.frame)

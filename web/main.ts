@@ -523,14 +523,23 @@ class Game extends Phaser.Scene {
       const room = e.rooms[this.hero.room]
       const hit = hitBlockResult(room, body)
       if (hit?.result === 'broken') {
-        this.combat.effects.explode(body.x, body.y)
+        const layer = room.layers.find(
+          (item) => item[4] === 'broken' && item[1] === hit.x && item[2] === hit.y,
+        )
+        const width = Math.max(1, layer?.[5] ?? 32)
+        const height = Math.max(1, layer?.[6] ?? 32)
+        for (let i = 0; i < 4; i++)
+          this.combat.effects.explode(
+            hit.x + (randomInt() % width),
+            hit.y + (randomInt() % height),
+          )
         this.inv.score += 50
         this.combat.popups.add(hit.x, hit.y, 50)
         this.paintRoom(room, this.found >= e.keys ? e.opened : undefined)
         this.playSample('level.emptyblockblow', this.settings.data.musicVolume, 50)
       } else if (hit) {
         this.playSample('level.emptyblockhit', this.settings.data.musicVolume, 50)
-        this.combat.effects.explode(body.x, body.y, 32)
+        this.combat.effects.explode(Math.trunc(body.x), Math.trunc(body.y), 32)
       }
       return !!hit
     }
@@ -3173,10 +3182,12 @@ class Game extends Phaser.Scene {
     const room = this.episode.rooms[h.room]
     const block = reveal(room, h)
     if (block) {
+      const width = Math.max(1, block[5] || 1)
+      const height = Math.max(1, block[6] || 1)
       for (let i = 0; i < 4; i++)
         this.combat.effects.explode(
-          block[1] + Math.random() * block[5]!,
-          block[2] + Math.random() * block[6]!,
+          block[1] + (randomInt() % width),
+          block[2] + (randomInt() % height),
         )
       this.playSample('level.blockshow', this.settings.data.musicVolume, 50)
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
