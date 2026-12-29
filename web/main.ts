@@ -376,6 +376,8 @@ class Game extends Phaser.Scene {
   ]
   private uiTexture!: Phaser.Textures.CanvasTexture
   private uiImage!: Phaser.GameObjects.Image
+  private gameOverTexture!: Phaser.Textures.CanvasTexture
+  private gameOverImage!: Phaser.GameObjects.Image
   private menuTracks: import('./music').Track[] = [
     ['mines2', 120],
     ['mines2', 120],
@@ -508,6 +510,12 @@ class Game extends Phaser.Scene {
     this.controls.clear()
     this.surface = this.textures.createCanvas('room', 800, 544)!
     this.add.image(0, 0, 'room').setOrigin(0).setDepth(-6)
+    this.gameOverTexture = this.textures.createCanvas('game-over', 800, 544)!
+    this.gameOverImage = this.add
+      .image(0, 0, 'game-over')
+      .setOrigin(0)
+      .setDepth(-5.9)
+      .setVisible(false)
     this.lighting = new Lighting(this, this.settings.data.detail)
     this.lifts = e.routes.map((r) =>
       new Lift(r, this.add.image(-100, -100, e.lift).setOrigin(0.5, 0).setDepth(-4)),
@@ -841,6 +849,7 @@ class Game extends Phaser.Scene {
     this.screen = 'none'
     delete this.game.canvas.dataset.screen
     this.uiImage?.setVisible(false)
+    this.gameOverImage?.setVisible(false)
     this.controls.clear()
     this.game.canvas.dataset.hero = inv.name
     this.player.setTexture(inv.name)
@@ -1002,9 +1011,18 @@ class Game extends Phaser.Scene {
     if (screen === 'none') {
       delete this.game.canvas.dataset.screen
       this.uiImage?.setVisible(false)
+      this.gameOverImage?.setVisible(false)
       touchMode(false)
       return
     }
+    if (screen === 'gameover') {
+      this.game.canvas.dataset.screen = screen
+      this.drawGameOver()
+      this.uiImage?.setVisible(false)
+      touchMode(true)
+      return
+    }
+    this.gameOverImage?.setVisible(false)
     if (screen === 'help') this.resetHelpAnimation()
     else if (screen === 'completed') this.resetCompletedAnimation()
     else if (screen === 'ending') this.resetEndingAnimation()
@@ -2078,7 +2096,7 @@ class Game extends Phaser.Scene {
   }
 
   private redrawOverlay() {
-    if (this.screen === 'none') return
+    if (this.screen === 'none' || this.screen === 'gameover') return
     const ctx = this.uiTexture.context
     ctx.clearRect(0, 0, 800, 600)
     switch (this.screen) {
@@ -2114,9 +2132,6 @@ class Game extends Phaser.Scene {
         break
       case 'map':
         this.drawMap(ctx)
-        break
-      case 'gameover':
-        this.drawGameOver(ctx)
         break
     }
     this.uiTexture.refresh()
@@ -2597,7 +2612,9 @@ class Game extends Phaser.Scene {
     })
   }
 
-  private drawGameOver(ctx: CanvasRenderingContext2D) {
+  private drawGameOver() {
+    const ctx = this.gameOverTexture.context
+    ctx.clearRect(0, 0, 800, 544)
     const strings = this.strings()
     this.overlayText(ctx, strings.GameOver ?? 'Game Over', 400, 300, 54, {
       family: 'Zepplin',
@@ -2609,6 +2626,8 @@ class Game extends Phaser.Scene {
       align: 'center',
       shadow: 0,
     })
+    this.gameOverTexture.refresh()
+    this.gameOverImage.setVisible(true)
   }
 
   private updateEnding() {
