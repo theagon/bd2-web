@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { Monster, type MonsterBody } from '../web/monsters'
-import type { Enemy, World } from '../web/world'
+import { collisionSize, type Enemy, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -70,11 +70,12 @@ function makeMonster(
     hp: options.hp ?? 500,
     boss: false,
   }
+  const size = collisionSize(clip)
   const body: MonsterBody = {
     x: data.x,
     y: data.y,
-    width: clip.width,
-    height: clip.height,
+    width: size.width,
+    height: size.height,
     setFrame() {},
     setPosition(x, y) {
       this.x = x
@@ -203,14 +204,16 @@ test('visited-spot memory controls calm wall jumps and aggressive monsters alway
   const wall = grid(
     (column, row) => row === floor || (column === 8 && (row === 18 || row === 19)),
   )
-  const calm = makeMonster('Orc', { x: 60, y, wall: wall.wall, cell: wall.cell })
+  const half = Math.trunc(collisionSize(world.clips.Orc).width / 2)
+  const start = 111 - half + 6
+  const calm = makeMonster('Orc', { x: start, y, wall: wall.wall, cell: wall.cell })
   calm.state.nextAction = Number.MAX_SAFE_INTEGER
   calm.state.use = false
   calm.tick(null, false, false)
   expect(calm.state.jump).toBe(0)
   expect(calm.state.dir).toBe(-1)
-  expect(calm.body.x).toBe(54)
-  calm.body.x = 60
+  expect(calm.body.x).toBe(111 - half)
+  calm.body.x = start
   calm.state.dir = 1
   calm.tick(null, false, false)
   expect(calm.state.jump).toBe(160)
@@ -220,7 +223,7 @@ test('visited-spot memory controls calm wall jumps and aggressive monsters alway
       row === floor ||
       (column === 8 && [12, 18, 19].includes(row)),
   )
-  const boxed = makeMonster('Orc', { x: 60, y, wall: blocked.wall, cell: blocked.cell })
+  const boxed = makeMonster('Orc', { x: start, y, wall: blocked.wall, cell: blocked.cell })
   boxed.state.nextAction = Number.MAX_SAFE_INTEGER
   boxed.state.use = true
   expect(boxed.state.hasRoomToJump()).toBe(false)
@@ -343,12 +346,13 @@ test('BeeQueen lands, keeps its cycled weapon and attacks, then takes off again'
 })
 
 test('Knight block ends in melee range while distant blocks wait for the timer', () => {
+  const reach = Math.trunc(collisionSize(world.clips['-bb-_Knight']).width / 4)
   const knight = makeMonster('-bb-_Knight', { x: 180, y: 399, hp: 500 })
   knight.state.nextAction = Number.MAX_SAFE_INTEGER
   knight.state.use = false
   knight.unit.damage(10)
   expect(knight.state.guard).toBeGreaterThan(0)
-  knight.tick({ x: 210, y: 399, width: 64, height: 64 }, false, false)
+  knight.tick({ x: 180 + reach - 1, y: 399, width: 64, height: 64 }, false, false)
   expect(knight.state.guard).toBe(0)
 
   const distant = makeMonster('-bb-_Knight', { x: 180, y: 399, hp: 500 })

@@ -34,7 +34,7 @@ def bitmap(name, black_key=False):
         # The engine compares the color key after RGB565 conversion.
         pixels[(r < 8) & (g < 4) & (b < 8), 3] = 0
     else:
-        pixels[(r >= 248) & (g < 8) & (b >= 248), 3] = 0
+        pixels[(r >= 248) & (g < 4) & (b >= 248), 3] = 0
     return Image.fromarray(pixels)
 
 
@@ -177,11 +177,14 @@ def export_episode(index, name):
     rooms = {}
     secret_index = 0
     gems = gem_elements()
-    for path in sorted(resolve(folder+'episode.ini').parent.iterdir()):
+    room_paths = []
+    for path in resolve(folder+'episode.ini').parent.iterdir():
         match = re.fullmatch(r'level_(\d{3})_(\d{3})', path.name, re.I)
         if not match:
             continue
         x, y = map(int, match.groups())
+        room_paths.append((y, x, path))
+    for y, x, path in sorted(room_paths):
         room = level.load_level_file(str(path))
         sounds, links = level_sounds(path)
         hidden_items = []
@@ -303,11 +306,27 @@ def uses_black_key(source):
     return bool(re.search(rb'(?im)^[ \t]*\*?COLORKEY[ \t]*[=:]?[ \t]*0[ \t]*\r?$', raw))
 
 
+def clip_collision_size(source, bitmap_width, bitmap_height):
+    text = resolve(source).read_text('cp1251', errors='ignore')
+    params = re.search(r'\*PARAMS\b[^{]*\{(.*?)\}', text, re.S | re.I)
+    width, height = 16, bitmap_height
+    if params:
+        body = params.group(1)
+        match = re.search(r'(?im)^\s*\*WIDTH\s+(\d+)', body)
+        if match:
+            width = int(match.group(1))
+        match = re.search(r'(?im)^\s*\*HEIGHT\s+(\d+)', body)
+        if match:
+            height = int(match.group(1))
+    return width, height
+
+
 def export_clips(name, source, actions=None):
     data = anim.parse_file(str(resolve(source)))
     black_key = uses_black_key(source)
     folder = source.rsplit('/', 1)[0]
     width, height = data['params']['bitmap_size']
+    collision_width, collision_height = clip_collision_size(source, width, height)
     offset_x = data['params'].get('offset_x', 0)
     frames = []
     seen = {}
@@ -320,6 +339,8 @@ def export_clips(name, source, actions=None):
             seq = []
             for frame in action['frames']:
                 entry = frame['by_direction'].get(direction)
+                if not entry and direction == 'right':
+                    entry = frame['by_direction'].get('left')
                 if not entry:
                     continue
                 ident = (entry['file'],entry['flip'])
@@ -345,14 +366,24 @@ def export_clips(name, source, actions=None):
     if name in ('Dwarf1Shop', 'Dwarf2Shop'):
         pose = 'stayright' if name == 'Dwarf1Shop' else 'stayleft'
         frames[timeline[pose][0][0]].save(OUT / ('guide-' + pose + '.png'))
-    clips[name] = dict(width=width, height=height, offsetX=offset_x, timeline=timeline)
+    clips[name] = dict(
+        width=width,
+        height=height,
+        collisionWidth=collision_width,
+        collisionHeight=collision_height,
+        offsetX=offset_x,
+        timeline=timeline,
+    )
 
 
 items = set()
 enemies = set()
 raw_strings = resolve('Texts/eng/str_eng.txt').read_text('utf-16')
-episode_titles = {key.lower(): value.strip() for key, value in re.findall(
-    r':>([^\s=]+)\s*=([^\r\n]*)', raw_strings)}
+strings = {
+    key.strip(): value.strip().replace('\\n', '\n')
+    for key, value in re.findall(r'^:>\s*([^=\r\n]+?)\s*=(.*)$', raw_strings, re.M)
+}
+episode_titles = {key.lower(): value for key, value in strings.items()}
 names = re.findall(r'\*PATH\s+(\S+)', resolve('Levels/Levels.txt').read_text('cp1251'))
 episodes = [export_episode(i, name) for i, name in enumerate(names)]
 assert len(episodes) == 26 and sum(e['count'] for e in episodes) == 2738
@@ -377,7 +408,6 @@ for name, data in weapons.load_weapons(str(DATA)).items():
 defaults = {k.replace('/','_'):v for k,v in weapons.load_default_weapons(str(DATA)).items()
             if 'dupes' not in k}
 goods = []
-strings = dict(re.findall(r':>(\w+)\s*=([^\n]*)', raw_strings))
 for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Shop.ini').read_text('cp1251')):
     fields = dict(re.findall(r'\*(\w+)\s+([\w,]+)',block))
     icon = fields['IMAGE']+'.bmp'
@@ -446,7 +476,7 @@ bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
             arsenal=arsenal,defaults=defaults,samples=samples,
             terrificSamples=terrific_samples,
             sampleMaxSources=sample_max_sources,
-            strings={k: v.strip() for k, v in strings.items()})), 'utf8')
+            strings=strings)), 'utf8')
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'

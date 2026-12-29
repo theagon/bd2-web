@@ -3,7 +3,7 @@ import { AmbientSounds, ambientPan } from '../web/ambient'
 import { ResourcePlan } from '../web/plan'
 import { Monster } from '../web/monsters'
 import { Hero, water } from '../web/movement'
-import { isTerrificSample, type Episode, type World } from '../web/world'
+import { collisionSize, isTerrificSample, type Episode, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -268,8 +268,8 @@ test('ghost plays its appearance sound when rising into a flight', () => {
   const sprite = {
     x: data.x,
     y: data.y,
-    width: world.clips.Ghost.width,
-    height: world.clips.Ghost.height,
+    width: collisionSize(world.clips.Ghost).width,
+    height: collisionSize(world.clips.Ghost).height,
     setFrame() {},
     setPosition(x: number, y: number) {
       this.x = x
@@ -308,8 +308,8 @@ test('skeleton archer plays its sinking sound when it returns underground', () =
   const sprite = {
     x: data.x,
     y: data.y,
-    width: world.clips.Archer.width,
-    height: world.clips.Archer.height,
+    width: collisionSize(world.clips.Archer).width,
+    height: collisionSize(world.clips.Archer).height,
     setFrame() {},
     setPosition(x: number, y: number) {
       this.x = x

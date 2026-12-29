@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { creatureDisplayOrigin, type World, type Enemy } from './world'
 import { random, Projectiles, type Body, type Shooter } from './weapons'
+import { water } from './movement'
 
 type Wall = (x: number, y: number) => boolean
 export interface MonsterBody {
@@ -63,6 +64,7 @@ export class Monster implements Shooter {
   private fishSpeed = 2 + random(2)
   private variants = 1 + random(2)
   private event = ''
+  private wrapped = false
   private speed = 0
   private aim = false
   private mode = 0
@@ -144,6 +146,7 @@ export class Monster implements Shooter {
     )!
     const sequence = timeline[key]
     this.event = ''
+    this.wrapped = false
     if (this.motion !== key) {
       this.motion = key
       this.clock = this.frame = 0
@@ -154,6 +157,7 @@ export class Monster implements Shooter {
       if (this.clock >= delay) {
         this.clock -= delay
         this.frame = (this.frame + 1) % sequence.length
+        this.wrapped = this.frame === 0
         this.event = sequence[this.frame][2]
         if (!this.frame && this.attack) this.attack = ''
       }
@@ -299,7 +303,7 @@ export class Monster implements Shooter {
       const width = aim ? 50 : 700
       const height = aim ? 494 : 444
       const valid = (x: number, y: number) =>
-        x !== s.x && y !== s.y && !this.wall(x, y) && this.cell(x, y) !== '~'
+        x !== s.x && y !== s.y && !this.wall(x, y) && !water(this.cell(x, y))
       const flyTo = (x: number, y: number) => {
         this.flight = { x, y, fromX: s.x, fromY: s.y, speed }
         this.dir = sign(x - s.x)
@@ -372,7 +376,7 @@ export class Monster implements Shooter {
       column < 50 &&
       row >= 0 &&
       row < 35 &&
-      this.cell(column * 16, row * 16) === '~'
+      water(this.cell(column * 16, row * 16))
     )
   }
   private isOnGround(offset: number) {
@@ -758,6 +762,15 @@ export class Monster implements Shooter {
       this.body.setPosition(50 + random(700), 50 + random(444))
     }
     this.play(this.state === 'eye_turn' ? 'eye_look' : this.state)
+    if (
+      this.state === 'down' &&
+      this.wrapped &&
+      !this.event &&
+      !this.world.clips[this.type].timeline[this.motion]?.some(
+        ([, , event]) => event === 'end_down',
+      )
+    )
+      this.event = 'end_down'
   }
   private reachedFlightTarget() {
     const s = this.body

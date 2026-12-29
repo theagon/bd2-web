@@ -4,7 +4,7 @@ import { Monster } from '../web/monsters'
 import { ItemMotion, flyTo, popOut, updateRoomItems, type ItemState } from '../web/items'
 import { Hero } from '../web/movement'
 import { Inventory } from '../web/shop'
-import type { Enemy, Episode, Item, World } from '../web/world'
+import { collisionSize, type Enemy, type Episode, type Item, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -126,8 +126,8 @@ test('background monsters move without a target and never fire or play a targeti
     const sprite = {
       x: 180,
       y: 399,
-      width: world.clips[type].width,
-      height: world.clips[type].height,
+      width: collisionSize(world.clips[type]).width,
+      height: collisionSize(world.clips[type]).height,
       setFrame() {},
       setPosition(x: number, y: number) {
         this.x = x
@@ -172,8 +172,8 @@ test('background monsters move without a target and never fire or play a targeti
   const frogSprite = {
     x: 180,
     y: 399,
-    width: world.clips.Frog.width,
-    height: world.clips.Frog.height,
+    width: collisionSize(world.clips.Frog).width,
+    height: collisionSize(world.clips.Frog).height,
     setFrame() {},
     setPosition() {
       return this

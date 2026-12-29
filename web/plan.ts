@@ -1,4 +1,5 @@
 import type { Episode, World } from './world'
+import { water } from './movement'
 
 const common = [
   'panel',
@@ -107,7 +108,8 @@ export class ResourcePlan {
     if (room.messages.length && this.hasScroll()) ids.add('scroll')
     for (const [name] of room.sounds ?? []) this.addSample(ids, name)
     for (const name of this.globalSoundNames()) this.addSample(ids, name)
-    if (room.grid?.some((row) => row.includes('~'))) this.addSample(ids, 'level.watersplash')
+    if (room.grid?.some((row) => [...row].some((cell) => water(cell))))
+      this.addSample(ids, 'level.watersplash')
     return ids
   }
 

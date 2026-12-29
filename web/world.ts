@@ -4,10 +4,19 @@ import { Level } from './movement'
 export type Clip = {
   width: number
   height: number
+  collisionWidth?: number
+  collisionHeight?: number
   offsetX?: number
   timeline: Record<string, [number, number, string][]>
 }
 const TRITON_OFFSET_X = 30
+
+export function collisionSize(clip: Clip | undefined, fallbackWidth = 32, fallbackHeight = 32) {
+  return {
+    width: clip?.collisionWidth ?? clip?.width ?? fallbackWidth,
+    height: clip?.collisionHeight ?? clip?.height ?? fallbackHeight,
+  }
+}
 
 export function creatureDisplayOrigin(clip: Clip | undefined, type: string, direction: number) {
   if (!clip) return null

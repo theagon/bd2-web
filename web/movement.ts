@@ -6,7 +6,7 @@ export function solid(cell: string | undefined) {
 }
 
 export function water(cell: string | undefined) {
-  return cell === '~'
+  return !!cell && '~=-$'.includes(cell)
 }
 
 export class Hero {

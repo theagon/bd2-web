@@ -9,7 +9,7 @@ import {
 import { Monster, type MonsterBody } from '../web/monsters'
 import { Hero } from '../web/movement'
 import { Inventory } from '../web/shop'
-import type { Enemy, Episode, Item, Room, World } from '../web/world'
+import { collisionSize, type Enemy, type Episode, type Item, type Room, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -66,11 +66,12 @@ function makeMonster(
     hp: options.hp ?? 500,
     boss: false,
   }
+  const size = collisionSize(clip)
   const body: MonsterBody = {
     x: data.x,
     y: data.y,
-    width: options.width ?? clip.width,
-    height: options.height ?? clip.height,
+    width: options.width ?? size.width,
+    height: options.height ?? size.height,
     setFrame() {},
     setPosition(x, y) {
       this.x = x
@@ -245,7 +246,9 @@ test('key items stay active for pickup but are omitted from completion totals', 
 test('attack range starts at a quarter width and clearing counts untargetable hostiles', () => {
   for (const type of ['Ghost', 'Fly', 'Archer', '-bb-_Triton']) {
     const { unit } = makeMonster(type)
-    expect(internals(unit).attackRange, type).toBe(Math.trunc(world.clips[type].width / 4))
+    expect(internals(unit).attackRange, type).toBe(
+      Math.trunc(collisionSize(world.clips[type]).width / 4),
+    )
   }
   const combat = Object.create(Combat.prototype) as Combat
   const ghost = makeMonster('Ghost', { hp: 100 }).unit

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { Hero, solid } from './movement'
-import type { Enemy, World, Episode } from './world'
+import { collisionSize, type Enemy, type World, type Episode } from './world'
 import type { DynamicLights } from './lighting'
 import type { Inventory } from './shop'
 import { Monster, type MonsterBody } from './monsters'
@@ -132,13 +132,8 @@ export class Combat {
   }
 
   private makeMonster(roomId: number, data: Enemy, hostile: boolean, expires: number) {
-    const clip = this.world.clips[data.type_name]
-    const body = this.headlessBody(
-      data.x,
-      data.y,
-      clip?.width ?? 32,
-      clip?.height ?? 32,
-    )
+    const size = collisionSize(this.world.clips[data.type_name], 32, 32)
+    const body = this.headlessBody(data.x, data.y, size.width, size.height)
     const grid = (x: number, y: number) => {
       const room = this.episode.rooms[roomId]
       return room?.grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '.'
@@ -183,21 +178,49 @@ export class Combat {
     const body = unit.body
     const sprite = this.scene.add.sprite(body.x, body.y, unit.type).setOrigin(0.5, 1)
     this.shots.group.add(sprite)
-    unit.setBody(sprite)
+    const size = collisionSize(this.world.clips[unit.type], body.width, body.height)
+    const attached: MonsterBody = {
+      get x() {
+        return sprite.x
+      },
+      set x(value: number) {
+        sprite.x = value
+      },
+      get y() {
+        return sprite.y
+      },
+      set y(value: number) {
+        sprite.y = value
+      },
+      width: size.width,
+      height: size.height,
+      setFrame(frame: number) {
+        return sprite.setFrame(frame)
+      },
+      setPosition(x: number, y: number) {
+        return sprite.setPosition(x, y)
+      },
+      destroy() {
+        return sprite.destroy()
+      },
+    }
+    const display = attached as MonsterBody & {
+      setDisplayOrigin?: (x: number, y: number) => unknown
+    }
+    display.setDisplayOrigin = (x, y) => {
+      const target = sprite as Phaser.GameObjects.Sprite & {
+        setDisplayOrigin?: (x: number, y: number) => unknown
+      }
+      return target.setDisplayOrigin?.(x, y)
+    }
+    unit.setBody(attached)
     return sprite
   }
 
   private detach(unit: Monster) {
     const body = unit.body
-    const clip = this.world.clips[unit.type]
-    unit.setBody(
-      this.headlessBody(
-        body.x,
-        body.y,
-        clip?.width ?? body.width,
-        clip?.height ?? body.height,
-      ),
-    )
+    const size = collisionSize(this.world.clips[unit.type], body.width, body.height)
+    unit.setBody(this.headlessBody(body.x, body.y, size.width, size.height))
   }
 
   private add(data: Enemy, hostile = true, expires = Infinity) {
@@ -384,7 +407,8 @@ export class Combat {
     this.shots.now = this.now
     if (this.immune) this.immune--
     for (const id of this.neighborIds(this.hero.room)) this.updateBackgroundRoom(id)
-    const { width, height } = this.world.clips[this.inv.name]
+    const playerClip = this.world.clips[this.inv.name]
+    const { width, height } = collisionSize(playerClip)
     const player: Aim = {
       x: this.hero.x,
       y: this.hero.y,
@@ -441,19 +465,24 @@ export class Combat {
       }
     }
     this.shots.targets = [
-      player,
+      {
+        ...player,
+        width: playerClip?.width ?? width,
+        height: playerClip?.height ?? height,
+      },
       ...this.units
         .filter((u) => u.targetable)
-        .map(
-          (u): Aim => ({
+        .map((u): Aim => {
+          const clip = this.world.clips[u.type]
+          return {
             x: u.body.x,
             y: u.body.y,
-            width: u.body.width,
-            height: u.body.height,
+            width: clip?.width ?? u.body.width,
+            height: clip?.height ?? u.body.height,
             hostile: u.hostile,
             damage: (power) => u.damage(power),
-          }),
-        ),
+          }
+        }),
     ]
     this.shots.tick()
     for (let i = this.units.length - 1; i >= 0; i--) {
