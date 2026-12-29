@@ -47,6 +47,7 @@ export class Monster implements Shooter {
   private flight?: { x: number; y: number; fromX: number; fromY: number; speed: number }
   private jump = 0
   private falling = false
+  private fallTicks = 0
   private guard = 0
   private state = ''
   private phase = 0
@@ -1042,10 +1043,14 @@ export class Monster implements Shooter {
       this.attack = 'strike' + (this.current + 1)
     }
     const variant = t === 'Fly' ? this.variants : this.current + 1
+    if (this.falling) this.fallTicks = Math.min(33, this.fallTicks + 5)
+    else this.fallTicks = 0
     const action = this.jump
       ? 'jump'
       : this.falling
-        ? 'fall'
+        ? this.fallTicks < 33
+          ? 'stay' + variant
+          : 'fall'
         : (this.speed || this.flight ? 'go' : 'stay') + variant
     this.play(this.attack || action)
   }

@@ -21,6 +21,7 @@ export class Hero {
   riding?: { x: number; y: number; width: number }
   platforms: { x: number; y: number; width: number }[] = []
   inWater = false
+  private fallTicks = 0
 
   constructor(public level: Level) {
     this.room = level.start
@@ -192,6 +193,7 @@ export class Hero {
       }
     }
     if (this.ladder) {
+      this.fallTicks = 0
       const dx = climbing ? axis || -vertical * this.slope : 0
       if (dx) this.direction = dx > 0 ? 'right' : 'left'
       this.x += dx * (slowed ? 1 : 2)
@@ -216,6 +218,7 @@ export class Hero {
         if (Math.abs(this.x - p.x) <= p.width / 2 + 8 && this.y >= p.y - 6 && this.y <= p.y + 1) {
           this.y = p.y - 1
           this.riding = p
+          this.fallTicks = 0
           this.action = axis ? 'go1' : 'stay1'
           this.edges()
           return
@@ -225,6 +228,7 @@ export class Hero {
     this.edges()
     if (!this.ascent && !riding && grounded) this.snapToGround()
     if (this.ascent) {
+      this.fallTicks = 0
       const step = slowed ? 4 : 8
       this.y = Math.trunc(this.y - (step * this.ascent) / 288)
       this.ascent = Math.max(0, this.ascent - step)
@@ -237,11 +241,13 @@ export class Hero {
         this.ascent = 0
       this.action = 'jump'
     } else {
-      this.action = 'fall'
+      this.fallTicks += 5
+      this.action = this.fallTicks < 33 ? 'stay1' : 'fall'
       for (let dy = -10; dy <= (slowed ? 3 : 5); dy++) {
         const y = this.y + dy
         if (y >= 0 && (y + 1) % 16 === 0 && this.floor(y)) {
           this.y = y
+          this.fallTicks = 0
           this.action = axis ? 'go1' : 'stay1'
           return
         }
