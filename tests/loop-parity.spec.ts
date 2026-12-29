@@ -187,8 +187,18 @@ test('loading a save keeps runtime timers and restores saved max HP and hero fal
     game.hero.ladder = true
     game.hero.riding = { x: 1, y: 2, width: 128, height: 64 }
     game.hero.fallTicks = 55
+    const ambientTime = 1234
+    game.ambientTime = ambientTime
+    const ambientLoads = { count: 0 }
+    const loadEpisode = game.ambient.loadEpisode
+    game.ambient.loadEpisode = function (...args: unknown[]) {
+      ambientLoads.count++
+      return loadEpisode.apply(this, args)
+    }
     game.applySave(save)
     const result = {
+      ambientTime: game.ambientTime,
+      ambientLoads: ambientLoads.count,
       gameNow: game.gameNow,
       portalTime: game.portalTime,
       immune: game.combat.immune,
@@ -209,6 +219,8 @@ test('loading a save keeps runtime timers and restores saved max HP and hero fal
     return result
   })
   expect(state).toMatchObject({
+    ambientTime: 1234,
+    ambientLoads: 0,
     gameNow: 24680,
     portalTime: 99999,
     immune: 42,

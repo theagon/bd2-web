@@ -845,8 +845,6 @@ class Game extends Phaser.Scene {
       this.player.setTexture(this.inv.name).setPosition(this.hero.x, this.hero.y)
       this.setPlayerOrigin()
     }
-    this.ambientTime = 0
-    this.ambient.loadEpisode(this.episode)
     const ids = new Set([
       ...this.assets.plan.room(room),
       ...this.assets.plan.addBelt(inv.belt.slots.filter((slot) => !!slot)),
