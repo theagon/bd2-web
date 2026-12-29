@@ -180,9 +180,12 @@ export class Projectiles {
         for (let i = 0; i < 64 && this.wall(b.x, b.y + b.height / 2); i++) b.y--
         break
       }
-      case 'gribarus':
-        launch(n).phase = 100
+      case 'gribarus': {
+        const b = launch(n)
+        b.phase = 100
+        b.group = 100
         break
+      }
       case 'stone_rain':
         for (let i = 1; i <= n; i++) {
           const b = launch(angle === 0 ? 90 - d : 90 + d, (800 * i) / n, -random(100))
@@ -241,11 +244,14 @@ export class Projectiles {
   }
 
   releaseSpores(limit: number) {
-    const spores = this.shots.filter((b) => b.phase === 100)
+    const spores = this.shots.filter(
+      (b) => b.name === 'bt_gribarus' && b.group === 100 && !b.gone,
+    )
     if (spores.length < limit) return false
     const mode = random(4)
     for (const b of spores) {
       b.phase = 101 + mode
+      b.group = 101 + mode
       if (mode === 0) {
         b.move = 'ball'
         b.speed = 1 + random(3)
@@ -262,7 +268,7 @@ export class Projectiles {
 
   destroySeeds() {
     const removed = this.shots.filter(
-      (b) => b.name === 'bt_gribarus' && b.phase === 100 && !b.gone,
+      (b) => b.name === 'bt_gribarus' && b.group === 100 && !b.gone,
     )
     if (!removed.length) return
     this.shots = this.shots.filter((b) => !removed.includes(b))

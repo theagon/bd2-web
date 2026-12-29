@@ -202,13 +202,31 @@ export class Combat {
     )
   }
 
+  private nearestOpponent(units: Monster[], x: number, y: number, hostile: boolean) {
+    let best: Body | null = null
+    let bestDistance = 1e6
+    if (hostile && this.inv.hp > 0) {
+      best = { x: this.hero.x, y: this.hero.y, width: 0, height: 0 }
+      bestDistance = Math.hypot(this.hero.x - x, this.hero.y - y)
+    }
+    for (const other of units) {
+      if (other.hostile === hostile || !other.targetable) continue
+      const distance = Math.hypot(other.body.x - x, other.body.y - y)
+      if (distance < bestDistance) {
+        best = other.body
+        bestDistance = distance
+      }
+    }
+    return best
+  }
+
   private add(data: Enemy, hostile = true, expires = Infinity, fromSeed = false) {
     if (this.current < 0) return
     const state = this.roomState(this.current)
     if (state.units.length >= 32) return
     const unit = this.makeMonster(this.current, data, hostile, expires)
     if (data.type_name === 'Bat' && !fromSeed) {
-      unit.prepareSummonedBat()
+      unit.prepareSummonedBat(this.nearestOpponent(state.units, data.x, data.y, hostile))
       this.creatureSound(this.current, 'bat', data.x)
     }
     state.units.push(unit)
@@ -406,19 +424,15 @@ export class Combat {
       damage: (power, hit) => this.hurt(power, hit),
     }
     const pin = this.inv.has('ItemPin')
+    const livePlayer = this.inv.hp > 0 ? player : null
     for (const unit of this.units) unit.siblings = this.units
-    for (const unit of this.units) {
-      if (!unit.hurtAlarm) continue
-      unit.alertSiblings(pin)
-      unit.hurtAlarm = false
-    }
     for (const u of this.units.slice()) {
       if (u.expires <= this.now) {
         u.data.hp = 0
         continue
       }
-      const target = chooseTarget(u, this.units, player)
-      u.tick(target, false, pin)
+      const target = chooseTarget(u, this.units, livePlayer)
+      u.tick(target, false, pin, true, livePlayer)
     }
     this.attack(fire, player)
     if (!this.inv.has('Ring3')) {
