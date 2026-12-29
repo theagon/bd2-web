@@ -104,6 +104,19 @@ def level_elements(path):
         offset += 60
 
 
+def level_lights(path):
+    data = path.read_bytes()
+    if data[:3] != b'LVL':
+        raise ValueError(f'Not a LVL file: {path}')
+    count = struct.unpack_from('<I', data, 4)[0]
+    lights = []
+    for i in range(count):
+        color, x, y, radius, kind, color2 = struct.unpack_from('<IiiiiI', data, 0x58 + i * 24)
+        channels = lambda c: [(c >> 16) & 255, (c >> 8) & 255, c & 255]
+        lights.append([x, y, radius, channels(color), kind, channels(color2)])
+    return lights
+
+
 def level_sounds(path):
     data = path.read_bytes()
     if data[:3] != b'LVL':
@@ -239,8 +252,7 @@ def export_episode(index, name):
                      for i,c in enumerate(row) if c['hostile']},
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
-            clear=head['on_clear_event'],mode=head['light_mode'], lights=[[i['x'],i['y'],i['radius'],rgb(i['color'])]
-                                             for i in room['lights']],
+            clear=head['on_clear_event'],mode=head['light_mode'], lights=level_lights(path),
             sounds=sounds, links=links)
         if hidden_items:
             data['hiddenItems'] = hidden_items
@@ -409,6 +421,7 @@ bitmap('Map/message.bmp').save(OUT / 'message.png')
 bitmap('Sprites/sprites.bmp').crop((0, 0, 48, 50)).save(OUT / 'scroll.png')
 bitmap('particles.pcx').save(OUT/'particles.png')
 bitmap('Stars.bmp').save(OUT/'stars.png')
+bitmap('D3D/Corona32.bmp').save(OUT/'corona.png')
 for size,x,y in [(64,0,0),(32,384,0),(16,384,32)]:
     bitmap('Explode.pcx').crop((x,y,x+6*size,y+size)).save(OUT/f'explode{size}.png')
 bitmap('Panel/PanelSprites.bmp').crop((0, 0, 50, 41)).save(OUT / 'heart.png')

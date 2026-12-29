@@ -7,6 +7,7 @@ export type Enemy = { type_name: string; x: number; y: number; dir: number; hp: 
 export type SoundRecord = [string, number, number, number, number, number]
 export type GlobalSounds = Record<string, Record<string, string>>
 type Color = [number, number, number]
+export type Light = [number, number, number, Color, number?, Color?]
 export type Layer = [string, number, number, boolean, string, number?, number?, number?, string?, boolean?]
 const CAGE_TILES = new Set(['tile172', 'tile97', 'tile173'])
 export type Room = {
@@ -21,7 +22,7 @@ export type Room = {
   background: string
   ambient: Color
   mode: number
-  lights: [number, number, number, Color][]
+  lights: Light[]
   sounds?: SoundRecord[]
   links?: number[]
 }

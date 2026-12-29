@@ -2727,6 +2727,7 @@ class Game extends Phaser.Scene {
     // Changing the room origin must not count as lift motion on the next tick.
     for (const lift of this.lifts) lift.project(id)
     const room = this.episode.rooms[id]
+    this.lighting.setRoom(room)
     this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
     if (this.textures.exists('scroll')) {
       for (const message of room.messages) {
@@ -3002,7 +3003,7 @@ class Game extends Phaser.Scene {
         1,
       )
     }
-    this.lighting.render()
+    this.lighting.render(this.gameNow)
   }
 
   private tick() {

@@ -116,6 +116,7 @@ export class ResourcePlan {
     for (const id of common) ids.add(id)
     if (this.world.assets['digitsRed.png']) ids.add('digitsRed')
     if (this.world.assets['stars.png']) ids.add('stars')
+    if (this.world.assets['corona.png']) ids.add('corona')
     if (this.hasScroll()) ids.add('scroll')
     ids.add(this.episode.opened)
     ids.add(this.episode.lift)
