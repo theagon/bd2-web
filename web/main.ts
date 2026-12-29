@@ -1308,24 +1308,21 @@ class Game extends Phaser.Scene {
   }
 
   private trackScreenRepeat(code: string) {
-    const direction = this.screenCode(code)
-    let repeat = false
-    if (this.machine?.active) {
-      repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
-    } else if (this.shop?.active) {
-      repeat = direction === 'ArrowLeft' || direction === 'ArrowRight'
-    } else if (this.dialogMode) {
-      repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
-    } else if (this.screen === 'options' && this.optionsWaiting >= 0) {
-      repeat = false
-    } else if (this.screen === 'menu' || this.screen === 'options' || this.screen === 'exit') {
-      repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
-    } else if (this.screen === 'episodes') {
-      repeat = this.episodeHeroStep
-        ? direction === 'ArrowLeft' || direction === 'ArrowRight'
-        : direction === 'ArrowUp' || direction === 'ArrowDown'
+    const modal = this.machine?.active || this.shop?.active || !!this.dialogMode
+    const screens = ['menu', 'episodes', 'options', 'exit']
+    if (
+      !modal &&
+      (this.screen === 'none' || !screens.includes(this.screen))
+    ) {
+      this.repeatCode = undefined
+      return
     }
-    if (!repeat) {
+    if (this.screen === 'options' && this.optionsWaiting >= 0) {
+      this.repeatCode = undefined
+      return
+    }
+    const direction = this.screenCode(code)
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(direction)) {
       this.repeatCode = undefined
       return
     }

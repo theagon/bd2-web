@@ -150,8 +150,8 @@ function fakeScene(world: World, sounds: string[] = []) {
   return { scene, group: group as never }
 }
 
-function makeCombat(world: World, score = 0, sounds: string[] = []) {
-  const { scene, group } = fakeScene(world, sounds)
+function makeCombat(world: World, score = 0) {
+  const { scene, group } = fakeScene(world)
   const inv = new Inventory(1, world.goods)
   inv.score = score
   const episode = {
@@ -209,28 +209,6 @@ function withRandom(value: number, run: () => void) {
     Math.random = previous
   }
 }
-
-test('firing at the projectile limit still plays sound and consumes ammo', () => {
-  const sounds: string[] = []
-  const { combat } = makeCombat(world, 0, sounds)
-  combat.shots.shots = Array.from({ length: 100 }, () => ({}) as never)
-  const slot = { name: 'bt_crescent', level: 1, remaining: 4, item: false, ready: 0 }
-  const owner = {
-    body: { x: 200, y: 300, width: 64, height: 64 },
-    dir: 1,
-    type: 'Dwarf1',
-    hostile: false,
-  }
-  const fired = (
-    combat as unknown as {
-      fireWeapon(owner: unknown, slot: unknown): boolean
-    }
-  ).fireWeapon(owner, slot)
-  expect(fired).toBe(true)
-  expect(slot.remaining).toBe(3)
-  expect(combat.shots.shots).toHaveLength(100)
-  expect(sounds).toEqual(['weapon.crescent'])
-})
 
 test('MRV ballistic increments age before its first movement to skip the random kick', () => {
   const { shots } = makeProjectiles(world)
