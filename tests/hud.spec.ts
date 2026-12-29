@@ -88,6 +88,8 @@ function fakeShopScene(world: World) {
       textAlign: 'left',
       textBaseline: 'alphabetic',
       fillStyle: '',
+      save() {},
+      restore() {},
       measureText: (text: string) => ({ width: text.length * 10 }),
       fillText() {},
     }

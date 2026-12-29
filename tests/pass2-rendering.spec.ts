@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './fixtures'
 import { centered, drawText, measureText } from '../web/draw'
+import { ResourcePlan } from '../web/plan'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -202,4 +203,14 @@ test('title prompt uses the reference centered minus two offset', async ({ page 
     return { xs: calls.filter((call) => call.text === prompt).map((call) => call.x), prompt }
   })
   expect(placement.xs).toEqual([centered(101), centered(101) - 2])
+})
+
+test('results assets include the flipped trader when the pack exports it', () => {
+  const withLeft = new ResourcePlan(
+    { clips: { TraderLeft: { timeline: { stayleft: [[0, 100, '']] } } } } as never,
+    {} as never,
+  )
+  expect([...withLeft.results()].sort()).toEqual(['Trader', 'TraderLeft'])
+  const legacy = new ResourcePlan({ clips: {} } as never, {} as never)
+  expect([...legacy.results()]).toEqual(['Trader'])
 })
