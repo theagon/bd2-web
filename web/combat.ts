@@ -7,6 +7,7 @@ import { Monster, type MonsterBody } from './monsters'
 import { Effects } from './effects'
 import { Projectiles, random, type Aim, type Body, type Point } from './weapons'
 import { ScorePopups } from './popups'
+import { positionalPan } from './pans'
 
 type RoomState = { units: Monster[] }
 
@@ -152,7 +153,7 @@ export class Combat {
         const key = 'creatures.' + name
         const file = this.world.samples?.[key]
         if (!file || !this.world.assets?.[file]) return
-        this.scene.sound.play(key, { pan: unit.body.x / 400 - 1 })
+        this.scene.sound.play(key, { pan: positionalPan(unit.body.x) })
       },
     )
     return unit
