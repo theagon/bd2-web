@@ -34,4 +34,17 @@ Put an HTTPS reverse proxy in front of the game at the root of your domain. For 
 
 The browser runs the game. Your server needs no user accounts or analytics service; the included tracker runs only on the official domain. The `scores` service keeps global Top 100 submissions in the `scores-data` Docker volume (`scores.json`), so back up that volume if you want to preserve them. Deploy the game and scores services and keep the Vite development server local.
 
+## Moderate live scores
+
+To enable moderation, add a private `SCORES_ADMIN_TOKEN` to your local `.env` file, for example `SCORES_ADMIN_TOKEN=replace-with-a-long-random-value`, and recreate the `scores` service. Keep the token out of Git. Without it, the admin command is disabled. Hidden live scores disappear from both Top 100 and New scores; restored scores return to both. The original 2008 entries cannot be changed by this command.
+
+```sh
+docker compose up -d --force-recreate scores
+docker compose exec scores node server/admin.mjs list
+docker compose exec scores node server/admin.mjs hide 3
+docker compose exec scores node server/admin.mjs restore 3
+```
+
+Use the id printed by `list`, not a Top 100 rank. Hiding and restoring take effect immediately and survive restarts.
+
 The support link opens the [official tavern](https://bravedwarves.com/support/) in a new tab. On touch screens, open the pause menu to find it. The game runs independently of the tavern. The ZIP and Docker game image contain no payment details or tavern videos.

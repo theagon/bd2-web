@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -16,6 +16,7 @@ import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from '../server/runT
 
 const seed = JSON.parse(readFileSync(new URL('../server/seed-2008.json', import.meta.url), 'utf8'))
 const serverPath = fileURLToPath(new URL('../server/server.mjs', import.meta.url))
+const adminPath = fileURLToPath(new URL('../server/admin.mjs', import.meta.url))
 
 function freePort() {
   return new Promise<number>((resolve, reject) => {
@@ -151,6 +152,63 @@ test('formatBoard merges new submissions into the 100-entry 2008 board', () => {
   })
 })
 
+test('formatBoard hides hidden live scores and restores them unchanged', () => {
+  const visibleHigh = {
+    name: 'Visible high',
+    score: 500000,
+    date: '2026-12-28T10:00:00.000Z',
+    episode: 25,
+  }
+  const visibleLow = {
+    name: 'Visible low',
+    score: 5000,
+    date: '2026-12-28T10:01:00.000Z',
+    episode: 25,
+  }
+  const hidden = {
+    name: 'Hidden',
+    score: 550000,
+    date: '2026-12-28T10:02:00.000Z',
+    episode: 25,
+    hidden: true,
+  }
+  const visibleOnly = formatBoard(seed, [visibleHigh, visibleLow])
+  const moderated = formatBoard(seed, [visibleHigh, visibleLow, hidden])
+  expect(moderated.board).toEqual(visibleOnly.board)
+  expect(moderated.board.some((entry: { name: string }) => entry.name === 'Hidden')).toBe(false)
+  expect(moderated.recent).toEqual(visibleOnly.recent)
+  expect(moderated.stats).toEqual({
+    boardSize: 100,
+    seeded: 100,
+    live: 2,
+    recent: 2,
+    updated: '2026-12-28T10:01:00.000Z',
+  })
+  expect(moderated.board[0]).toMatchObject({
+    rank: 1,
+    name: 'stasio kwiatkowski',
+    score: 2125512962,
+    source: '2008',
+  })
+
+  const restored = formatBoard(seed, [
+    visibleHigh,
+    visibleLow,
+    { ...hidden, hidden: undefined },
+  ])
+  expect(restored.board.find((entry: { name: string }) => entry.name === 'Hidden')).toMatchObject({
+    name: 'Hidden',
+    score: 550000,
+    source: 'live',
+  })
+  expect(restored.recent.map((entry: { name: string }) => entry.name)).toEqual([
+    'Hidden',
+    'Visible low',
+    'Visible high',
+  ])
+  expect(restored.stats).toMatchObject({ live: 3, recent: 3, updated: hidden.date })
+})
+
 test('parseSubmission trims names and rejects invalid submissions', () => {
   expect(parseSubmission({ name: '  Ada\u0000\nLovelace  ', score: 42 })).toEqual({
     name: 'Ada Lovelace',
@@ -210,6 +268,8 @@ test('scores API serves the merged board, stores submissions and survives a rest
     expect(initial.board).toHaveLength(100)
     expect(initial.board[0]).toMatchObject({ rank: 1, name: 'stasio kwiatkowski', source: '2008' })
     expect(initial.recent).toEqual([])
+    const adminDisabled = await fetch(`${server.base}/admin/scores`)
+    expect(adminDisabled.status).toBe(404)
 
     const startWrongMethod = await fetch(`${server.base}/api/scores/start`, { method: 'GET' })
     expect(startWrongMethod.status).toBe(405)
@@ -339,6 +399,157 @@ test('scores API serves the merged board, stores submissions and survives a rest
       rank: 38,
       source: 'live',
     })
+  } finally {
+    await server.stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('admin command hides and restores live scores without changing the 2008 board', async () => {
+  const dir = tempDir()
+  const adminToken = 'test-admin-token'
+  const serverEnv = {
+    SCORES_DATA_DIR: dir,
+    SCORES_RATE_LIMIT: '100',
+    SCORES_ADMIN_TOKEN: adminToken,
+  }
+  let server = await startScores(serverEnv)
+  const admin = (command: string, id?: number) =>
+    spawnSync(
+      process.execPath,
+      [adminPath, command, ...(id === undefined ? [] : [String(id)])],
+      {
+        env: {
+          ...process.env,
+          SCORES_ADMIN_URL: server.base,
+          SCORES_ADMIN_TOKEN: adminToken,
+        },
+        encoding: 'utf8',
+      },
+    )
+  try {
+    const unauthenticated = await fetch(`${server.base}/admin/scores`)
+    expect(unauthenticated.status).toBe(401)
+    const wrongToken = await fetch(`${server.base}/admin/scores`, {
+      headers: { Authorization: 'Bearer wrong-token' },
+    })
+    expect(wrongToken.status).toBe(401)
+
+    const posts = [
+      ['Grace', 500000],
+      ['Bad entry', 400000],
+      ['Low score', 5000],
+    ] as const
+    for (const [name, score] of posts) {
+      const response = await postScore(server.base, {
+        name,
+        score,
+        token: await startRun(server.base, 25, score),
+      })
+      expect(response.status).toBe(201)
+    }
+
+    const before = await (await fetch(`${server.base}/api/scores`)).json()
+    expect(before.board.some((entry: { name: string }) => entry.name === 'Bad entry')).toBe(true)
+    expect(before.recent.map((entry: { name: string }) => entry.name)).toEqual([
+      'Low score',
+      'Bad entry',
+      'Grace',
+    ])
+
+    const listed = admin('list')
+    expect(listed.status).toBe(0)
+    expect(listed.stdout).toMatch(/1\s+visible\s+25\s+500000\s+\S+\s+Grace/)
+    expect(listed.stdout).toMatch(/2\s+visible\s+25\s+400000\s+\S+\s+Bad entry/)
+
+    const hidden = admin('hide', 2)
+    expect(hidden.status).toBe(0)
+    expect(hidden.stdout).toBe('Hidden live score #2 Bad entry (400000).\n')
+    const hiddenAgain = admin('hide', 2)
+    expect(hiddenAgain.status).toBe(0)
+    expect(hiddenAgain.stdout).toBe('Live score #2 Bad entry (400000) is already hidden.\n')
+
+    const afterHide = await (await fetch(`${server.base}/api/scores`)).json()
+    expect(afterHide.board).toHaveLength(100)
+    expect(afterHide.board[0]).toMatchObject({
+      rank: 1,
+      name: 'stasio kwiatkowski',
+      score: 2125512962,
+      source: '2008',
+    })
+    expect(afterHide.board.some((entry: { name: string }) => entry.name === 'Bad entry')).toBe(
+      false,
+    )
+    expect(afterHide.recent.map((entry: { name: string }) => entry.name)).toEqual([
+      'Low score',
+      'Grace',
+    ])
+    expect(afterHide.stats).toMatchObject({
+      boardSize: 100,
+      seeded: 100,
+      live: 2,
+      recent: 2,
+    })
+    expect(afterHide.board.some((entry: { source: string }) => entry.source === '2008')).toBe(true)
+
+    const stored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
+    expect(stored.submissions.map((entry: { name: string }) => entry.name)).toEqual([
+      'Grace',
+      'Bad entry',
+      'Low score',
+    ])
+    expect(stored.submissions[1]).toMatchObject({
+      name: 'Bad entry',
+      score: 400000,
+      episode: 25,
+      hidden: true,
+    })
+    expect(stored.submissions[0].hidden).toBeUndefined()
+    const hiddenList = admin('list')
+    expect(hiddenList.status).toBe(0)
+    expect(hiddenList.stdout).toMatch(/2\s+hidden\s+25\s+400000\s+\S+\s+Bad entry/)
+
+    await server.stop()
+    server = await startScores(serverEnv)
+    const restarted = await (await fetch(`${server.base}/api/scores`)).json()
+    expect(restarted.board.some((entry: { name: string }) => entry.name === 'Bad entry')).toBe(
+      false,
+    )
+    expect(restarted.recent.map((entry: { name: string }) => entry.name)).toEqual([
+      'Low score',
+      'Grace',
+    ])
+
+    const restored = admin('restore', 2)
+    expect(restored.status).toBe(0)
+    expect(restored.stdout).toBe('Restored live score #2 Bad entry (400000).\n')
+    const restoredAgain = admin('restore', 2)
+    expect(restoredAgain.status).toBe(0)
+    expect(restoredAgain.stdout).toBe('Live score #2 Bad entry (400000) is already visible.\n')
+
+    const afterRestore = await (await fetch(`${server.base}/api/scores`)).json()
+    expect(
+      afterRestore.board.find((entry: { name: string }) => entry.name === 'Bad entry'),
+    ).toMatchObject({
+      name: 'Bad entry',
+      score: 400000,
+      source: 'live',
+    })
+    expect(afterRestore.recent.map((entry: { name: string }) => entry.name)).toEqual([
+      'Low score',
+      'Bad entry',
+      'Grace',
+    ])
+    expect(afterRestore.stats).toMatchObject({ live: 3, recent: 3 })
+    const restoredStored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
+    expect(restoredStored.submissions[1].hidden).toBeUndefined()
+
+    const missing = admin('hide', 99)
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('Live score not found.')
+    const invalidId = admin('hide', 0)
+    expect(invalidId.status).toBe(1)
+    expect(invalidId.stderr).toContain('positive whole number')
   } finally {
     await server.stop()
     rmSync(dir, { recursive: true, force: true })

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ const dataFile = process.env.SCORES_FILE || join(dataDir, 'scores.json')
 const host = process.env.HOST || '0.0.0.0'
 const port = Number(process.env.PORT || 8081)
 const tokenSecret = process.env.SCORES_TOKEN_SECRET || randomBytes(32).toString('hex')
+const adminToken = process.env.SCORES_ADMIN_TOKEN || ''
 const maxBodyBytes = 4096
 const rateLimitMax = Number(process.env.SCORES_RATE_LIMIT || 20)
 const nameRateLimitMax = Number(process.env.SCORES_NAME_RATE_LIMIT || 5)
@@ -54,6 +55,7 @@ async function loadLive() {
   if (!Array.isArray(list)) throw new Error(`Invalid score data file: ${dataFile}`)
   return list.map((entry) => {
     const episode = entry?.episode
+    const hidden = entry?.hidden
     if (
       !entry ||
       typeof entry.name !== 'string' ||
@@ -61,7 +63,8 @@ async function loadLive() {
       !isPlausibleScore(entry.score) ||
       (episode !== undefined && !isPlausibleScore(entry.score, episode)) ||
       typeof entry.date !== 'string' ||
-      Number.isNaN(Date.parse(entry.date))
+      Number.isNaN(Date.parse(entry.date)) ||
+      (hidden !== undefined && typeof hidden !== 'boolean')
     ) {
       throw new Error(`Invalid score entry in ${dataFile}`)
     }
@@ -70,6 +73,7 @@ async function loadLive() {
       score: entry.score,
       date: entry.date,
       ...(episode !== undefined ? { episode } : {}),
+      ...(hidden ? { hidden: true } : {}),
     }
   })
 }
@@ -100,6 +104,50 @@ function addSubmission(entry) {
     () => {},
   )
   return run
+}
+
+function moderateSubmission(id, hidden) {
+  const index = id - 1
+  const run = writeQueue.then(async () => {
+    const previous = live[index]
+    if (!previous) return null
+    if (Boolean(previous.hidden) === hidden) return { entry: previous, changed: false }
+    const updated = { ...previous }
+    if (hidden) updated.hidden = true
+    else delete updated.hidden
+    live[index] = updated
+    try {
+      await saveLive()
+    } catch (error) {
+      live[index] = previous
+      throw error
+    }
+    return { entry: updated, changed: true }
+  })
+  writeQueue = run.then(
+    () => {},
+    () => {},
+  )
+  return run
+}
+
+function adminEntry(entry, index) {
+  return {
+    id: index + 1,
+    name: entry.name,
+    score: entry.score,
+    date: entry.date,
+    ...(entry.episode !== undefined ? { episode: entry.episode } : {}),
+    hidden: Boolean(entry.hidden),
+  }
+}
+
+function isAdminAuthorized(req) {
+  const header = req.headers.authorization
+  if (typeof header !== 'string' || !header.startsWith('Bearer ')) return false
+  const actual = Buffer.from(header.slice('Bearer '.length))
+  const expected = Buffer.from(adminToken)
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
 const rateHits = new Map()
@@ -204,6 +252,43 @@ function clientIp(req) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost')
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
+      if (!adminToken) return send(res, 404, { error: 'Not found.' })
+      if (!isAdminAuthorized(req)) {
+        return send(res, 401, { error: 'Unauthorized.' }, { 'WWW-Authenticate': 'Bearer' })
+      }
+      if (url.pathname === '/admin/scores') {
+        if (req.method !== 'GET') {
+          return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
+        }
+        return send(res, 200, {
+          submissions: live.map((entry, index) => adminEntry(entry, index)),
+        })
+      }
+      const match = /^\/admin\/scores\/([1-9]\d*)\/(hide|restore)$/.exec(url.pathname)
+      if (match) {
+        if (req.method !== 'POST') {
+          return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'POST' })
+        }
+        const id = Number(match[1])
+        if (!Number.isSafeInteger(id)) return send(res, 404, { error: 'Live score not found.' })
+        const hidden = match[2] === 'hide'
+        let result
+        try {
+          result = await moderateSubmission(id, hidden)
+        } catch (error) {
+          console.error('Could not update score', error)
+          return send(res, 500, { error: 'Could not update score.' })
+        }
+        if (!result) return send(res, 404, { error: 'Live score not found.' })
+        return send(res, 200, {
+          ok: true,
+          changed: result.changed,
+          entry: adminEntry(result.entry, id - 1),
+        })
+      }
+      return send(res, 404, { error: 'Not found.' })
+    }
     if (url.pathname === '/api/health') {
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
       return send(res, 200, { ok: true })

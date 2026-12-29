@@ -66,6 +66,7 @@ export function parseSubmission(body) {
 }
 
 export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT_LIMIT) {
+  const visibleLive = live.filter((entry) => !entry.hidden)
   const entries = [
     ...seed.map((entry, index) => ({
       name: entry.name,
@@ -74,7 +75,7 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
       date: SEED_DATE,
       order: index,
     })),
-    ...live.map((entry, index) => ({
+    ...visibleLive.map((entry, index) => ({
       name: entry.name,
       score: entry.score,
       source: LIVE_SOURCE,
@@ -87,7 +88,7 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
     .map((entry, index) => ({ ...entry, rank: index + 1 }))
   const rankByOrder = new Map(ranked.map((entry) => [entry.order, entry.rank]))
   const board = ranked.slice(0, limit).map(({ order, ...entry }) => entry)
-  const recent = live
+  const recent = visibleLive
     .map((entry, index) => {
       const rank = rankByOrder.get(seed.length + index) ?? null
       return {
@@ -106,9 +107,9 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
     stats: {
       boardSize: limit,
       seeded: seed.length,
-      live: live.length,
+      live: visibleLive.length,
       recent: recent.length,
-      updated: live.length ? live[live.length - 1].date : null,
+      updated: visibleLive.length ? visibleLive[visibleLive.length - 1].date : null,
     },
   }
 }
