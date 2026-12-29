@@ -801,7 +801,9 @@ test('pickups and broken blocks show score popups and shine items emit sparkles'
     const response = await route.fetch()
     const episode: Episode = await response.json()
     const room = episode.rooms[965]
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.layers = [['tile29', 128, 128, false, 'break', 32, 32, 1]]
     room.enemies = []
     room.hazards = {}

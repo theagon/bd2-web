@@ -162,7 +162,9 @@ test('purple gem and diamond render without an opaque black background', async (
     const ep = await response.json()
     const room = ep.rooms[ep.start]
     room.layers = []
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.enemies = []
     room.messages = []
     room.items = [

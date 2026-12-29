@@ -2,6 +2,40 @@ import { solid } from './movement'
 import type { Item, Room } from './world'
 
 export type ItemDefinition = { fly: number; shine: number }
+export type ClipFrame = [number, number, string]
+export type ItemAnimatorState = {
+  frames: ClipFrame[]
+  index: number
+  age: number
+  started: boolean
+}
+
+export function createItemAnimator(frames: ClipFrame[]): ItemAnimatorState {
+  return { frames, index: 0, age: 0, started: false }
+}
+
+export function advanceItemAnimator(animator: ItemAnimatorState) {
+  if (!animator.frames.length) return
+  if (!animator.started) {
+    animator.started = true
+    animator.index = 0
+    animator.age = 0
+    return
+  }
+  animator.age += 16
+  const delay = Math.max(0, animator.frames[animator.index]?.[1] ?? 0)
+  if (animator.age < delay) return
+  animator.age = 0
+  animator.index = (animator.index + 1) % animator.frames.length
+}
+
+export function itemAnimatorFrame(animator: ItemAnimatorState) {
+  return animator.frames[animator.index]?.[0] ?? 0
+}
+
+export function itemAnimatorEvent(animator: ItemAnimatorState) {
+  return animator.frames[animator.index]?.[2] ?? ''
+}
 
 // v1 packs predate the exported Items.ini metadata.
 const LEGACY_ITEMS: Record<string, ItemDefinition> = {
