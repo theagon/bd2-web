@@ -164,6 +164,9 @@ test('two fingers, independent release, room transition, cancel and menu', async
 test('canceling Load Game on a phone returns to the title menu', async ({ page }) => {
   await page.goto(url)
   const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   const box = (await canvas.boundingBox())!
   await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 335 / 600)
@@ -181,9 +184,12 @@ test('canceling Load Game on a phone returns to the title menu', async ({ page }
 test('first phone visit opens the New Game menu and starts the chosen episode', async ({ page }) => {
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
   await expect(page.locator('#attack')).toHaveText('OK')
   await expect(page.locator('#map')).toBeHidden()
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
   await page.locator('#attack').tap()
   await page.locator('[data-code="ArrowRight"]').tap()
   await page.locator('#attack').tap()
@@ -237,6 +243,8 @@ test('touch map button stays outside the playfield, hides in menus and toggles t
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
+  await page.locator('#attack').tap()
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   const map = page.locator('#map')
   await expect(map).toBeHidden()

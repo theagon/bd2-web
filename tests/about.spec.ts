@@ -44,5 +44,5 @@ test('about page tells the story, chapter list and archive links', async ({ page
   const play = page.getByRole('link', { name: 'Play in your browser' })
   await expect(play).toHaveAttribute('href', './')
   await play.click()
-  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'menu')
+  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'title')
 })

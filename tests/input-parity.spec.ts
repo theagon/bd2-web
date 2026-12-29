@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -41,8 +41,8 @@ test('rebound direction keys navigate menus and options', async ({ page }) => {
     )
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('s')
   await page.keyboard.press('s')
   await page.keyboard.press('Enter')
@@ -51,8 +51,8 @@ test('rebound direction keys navigate menus and options', async ({ page }) => {
 
 test('holding a direction repeats navigation after the repeat delay', async ({ page }) => {
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
@@ -74,8 +74,8 @@ test('menu navigation repeats at a fixed rate at high refresh rates', async ({ p
     window.cancelAnimationFrame = (id) => window.clearTimeout(id)
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
@@ -108,8 +108,8 @@ test('menu navigation repeats at a fixed rate at high refresh rates', async ({ p
 
 test('options and the pause menu ignore Space as confirmation', async ({ page }) => {
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')

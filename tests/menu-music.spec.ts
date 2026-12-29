@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -24,8 +24,8 @@ async function recordTracks(page: Page) {
 test('main menu uses the root playlist and keeps it across submenus', async ({ page }) => {
   await recordTracks(page)
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('Shift')
   await expect(page.locator('body')).toHaveAttribute('data-track', /mines2\.ogg/)
   await page.keyboard.press('ArrowDown')

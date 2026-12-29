@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 import { SCORES_KEY } from '../web/scores'
 import type { Episode } from '../web/world'
 
@@ -67,8 +67,8 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
     { key: 'bd2.save.1', save: baseSave({ score: 5000 }) },
   )
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('l')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-room', '965')

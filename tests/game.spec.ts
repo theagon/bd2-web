@@ -7,9 +7,12 @@ test.beforeAll(async ({ request }) => {
   level = await (await request.get(url + 'game/episode0.json')).json()
 })
 
-test('first visit opens the main menu, selects a hero and starts episode one', async ({ page }) => {
+test('first visit shows the title, opens the main menu, selects a hero and starts episode one', async ({ page }) => {
   await page.goto(url)
   const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
+  await expect(canvas).not.toHaveAttribute('data-menu')
+  await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('Escape')

@@ -79,6 +79,7 @@ function episodeUrl(episode: number, hero: number) {
 
 type Screen =
   | 'none'
+  | 'title'
   | 'menu'
   | 'episodes'
   | 'scores'
@@ -318,6 +319,7 @@ class Game extends Phaser.Scene {
   private episodeMap!: EpisodeMap
   private screen: Screen = 'none'
   private screenTicks = 0
+  private titleWaitingForFireRelease = false
   private menuSelection = 0
   private menuLoadMode = false
   private episodeHeroStep = false
@@ -537,8 +539,7 @@ class Game extends Phaser.Scene {
       if (this.atTitle) {
         this.menuSelection = 0
         this.menuLoadMode = false
-        this.game.canvas.dataset.menu = 'new'
-        this.showScreen('menu')
+        this.showScreen('title')
       }
     }
   }
@@ -949,6 +950,7 @@ class Game extends Phaser.Scene {
     delete this.game.canvas.dataset.episodeStatus
     this.screen = screen
     this.screenTicks = 0
+    if (screen === 'title') this.titleWaitingForFireRelease = this.down('fire')
     if (screen === 'none') {
       delete this.game.canvas.dataset.screen
       this.uiImage?.setVisible(false)
@@ -1086,6 +1088,13 @@ class Game extends Phaser.Scene {
     this.dialog.removeAll(true)
     this.dialog.setVisible(false)
     this.showScreen('none')
+  }
+
+  private openTitleMenu() {
+    this.game.canvas.dataset.menu = 'new'
+    this.menuSelection = 0
+    this.menuLoadMode = false
+    this.showScreen('menu')
   }
 
   private openMainMenu() {
@@ -1328,6 +1337,11 @@ class Game extends Phaser.Scene {
   private action(code: string, key?: string) {
     if (this.assets.waiting) return
     if (this.sound.locked) this.sound.unlock()
+    if (this.screen === 'title') {
+      if (this.titleWaitingForFireRelease) return
+      this.openTitleMenu()
+      return
+    }
     if (this.openMessage !== null) {
       const fire = this.settings.data.keys.fire
       if (
@@ -2007,6 +2021,9 @@ class Game extends Phaser.Scene {
     const ctx = this.uiTexture.context
     ctx.clearRect(0, 0, 800, 600)
     switch (this.screen) {
+      case 'title':
+        this.drawTitle(ctx)
+        break
       case 'menu':
         this.drawMainMenu(ctx)
         break
@@ -2052,6 +2069,16 @@ class Game extends Phaser.Scene {
     }
     ctx.fillStyle = '#000000'
     ctx.fillRect(0, 0, 800, 600)
+  }
+
+  private drawTitle(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.title)
+    const strings = this.strings()
+    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 528, 18, {
+      align: 'center',
+      shadow: 2,
+    })
+    this.overlayText(ctx, 'v.1.40', 739, 569, 12, { shadow: 1 })
   }
 
   private drawMainMenu(ctx: CanvasRenderingContext2D) {
@@ -3133,6 +3160,11 @@ class Game extends Phaser.Scene {
     if (this.screen !== 'none') {
       this.screenTicks++
       this.music.tick()
+      if (this.screen === 'title') {
+        if (this.titleWaitingForFireRelease && !this.down('fire'))
+          this.titleWaitingForFireRelease = false
+        return
+      }
       if (this.screen === 'help') this.advanceHelp(delta)
       else if (this.screen === 'completed') this.advanceCompleted(delta)
       else if (this.screen === 'ending') this.advanceEnding(delta)
