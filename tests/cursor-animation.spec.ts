@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 import { cursorFrame } from '../web/cursor'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -56,6 +56,7 @@ test('menu and exit cursors animate only after their original idle delays', asyn
     })
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   const frame = await page.evaluate(() => {

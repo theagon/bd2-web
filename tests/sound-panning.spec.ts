@@ -108,9 +108,15 @@ test('browser pickups and revealed gems pan by their item positions', async ({ p
   const plays = await page.evaluate(() => {
     const state = window.__bd2game.scene.scenes[0]
     const played: { key: string; pan?: number }[] = []
-    state.sound.play = (key: string, config?: { pan?: number }) => {
-      played.push({ key, pan: config?.pan })
-      return true
+    const add = state.sound.add.bind(state.sound)
+    state.sound.add = (key: string) => {
+      const voice = add(key)
+      const play = voice.play.bind(voice)
+      voice.play = (config?: { pan?: number }) => {
+        played.push({ key, pan: config?.pan })
+        return play(config)
+      }
+      return voice
     }
     state.hero.x = 600
     state.collect()
