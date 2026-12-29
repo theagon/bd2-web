@@ -10,7 +10,7 @@ export type Point = { x: number; y: number }
 type Cooldown = { ready: number }
 export interface ProjectileEffects {
   burst(x: number, y: number): void
-  trail(x: number, y: number, angle: number, speed: number, age: number, name: string, count: number): void
+  trail(x: number, y: number, angle: number, speed: number, age: number, name: string, count: number, moveStart?: string): void
 }
 export const random = (n: number) => Math.floor(Math.random() * n)
 const rad = Math.PI / 180
@@ -439,6 +439,7 @@ export class Projectiles {
             b.age,
             b.rule.effect.name,
             b.rule.effect.params[0],
+            b.rule.start.name,
           )
           const { light } = b.rule
           if (light.radius !== 0)

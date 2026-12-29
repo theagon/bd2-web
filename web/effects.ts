@@ -7,6 +7,14 @@ const STAR_FRAMES = 6
 const FALLBACK_STAR = 'sparkle'
 type SparkleTexture = { frames?: Record<string, unknown> }
 
+function leakedInteger(text: string) {
+  let value = 0
+  for (let i = 0; i < 4; i++) value |= (text.charCodeAt(i) || 0) << (i * 8)
+  return value | 0
+}
+
+const randomInt = () => Math.floor(Math.random() * 32768)
+
 export class Effects implements ProjectileEffects {
   private pool: Particle[] = []
   private sparkles: Sparkle[] = []
@@ -78,20 +86,37 @@ export class Effects implements ProjectileEffects {
   explode(x: number, y: number, size = 64) {
     this.emit(x, y, 0, size === 64 ? -3 : -2, -1, size)
   }
-  trail(x: number, y: number, angle: number, speed: number, age: number, name: string, count: number) {
+  trail(
+    x: number,
+    y: number,
+    angle: number,
+    speed: number,
+    age: number,
+    name: string,
+    count: number,
+    moveStart = '',
+  ) {
     const row = ['red_particles', 'blue_particles', 'green_particles', 'white_particles'].indexOf(name)
     if (row < 0 || age % [1, 2, 2, 4][row]) return
-    const offset = () => Math.floor((Math.random() * 2 - 1) * (row === 3 ? 16 : 8))
+    const spread = () => Math.floor((Math.random() * 2 - 1) * 8)
+    if (row === 3) {
+      const spreadX = 16
+      const spreadY = leakedInteger(moveStart) || 16
+      for (let i = 0; i < count; i++) {
+        const px = (randomInt() % Math.imul(spreadX, 2)) - spreadX + x
+        const py = (randomInt() % Math.imul(spreadY, 2)) - spreadY + y
+        this.explode(px, py, 16)
+      }
+      return
+    }
     for (let i = 0; i < count; i++) {
-      if (row === 3) this.explode(x + offset(), y + offset(), 16)
-      else
-        this.emit(
-          x + offset(),
-          y + offset(),
-          (speed * Math.cos(angle)) / 8,
-          (speed * Math.sin(angle)) / 8,
-          row + 3,
-        )
+      this.emit(
+        x + spread(),
+        y + spread(),
+        (speed * Math.cos(angle)) / 8,
+        (speed * Math.sin(angle)) / 8,
+        row + 3,
+      )
     }
   }
   sparkle(x: number, y: number) {
