@@ -61,6 +61,41 @@ test('weapon fire and explosion sounds use the muzzle and hit positions', () => 
   expect(plays[1]).toEqual({ key: 'weapon.explosion', pan: 0.75 })
 })
 
+test('firing at the projectile pool limit still plays the weapon sound', () => {
+  const plays: { key: string; pan?: number }[] = []
+  const sprite = {
+    setVisible() {
+      return sprite
+    },
+    destroy() {},
+  }
+  const scene = {
+    add: { sprite: () => sprite },
+    sound: {
+      play(key: string, config?: { pan?: number }) {
+        plays.push({ key, pan: config?.pan })
+        return true
+      },
+    },
+  }
+  const shots = new Projectiles(
+    scene as never,
+    world,
+    () => false,
+    () => {},
+    () => {},
+  )
+  shots.group = { add() {} } as never
+  shots.shots = Array.from({ length: 100 }, () => ({}) as never)
+  const offset = world.defaults.dwarf1.offset[0]
+  const owner = { body: { x: 300, y: 300, width: 96, height: 80 }, hostile: false, type: 'Dwarf1', dir: 1 }
+  const slot = { ready: 0 }
+  expect(shots.fire(owner, slot, 'bt_charge', 1)).toBe(true)
+  expect(shots.shots).toHaveLength(100)
+  expect(slot.ready).toBeGreaterThan(0)
+  expect(plays).toEqual([{ key: 'weapon.charge', pan: positionalPan(300 + offset) }])
+})
+
 test('browser pickups and revealed gems pan by their item positions', async ({ page }) => {
   await page.addInitScript(() => {
     let phaser

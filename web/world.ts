@@ -74,6 +74,7 @@ export type World = {
   assets: Record<string, [string, number]>
   episodes: { name: string; title?: string; count: number }[]
   menuPlaylist?: import('./music').Track[]
+  musicLoops?: Record<string, import('./music').MusicLoop>
   clips: Record<string, Clip>
   goods: import('./shop').Product[]
   items?: Record<string, import('./items').ItemDefinition>

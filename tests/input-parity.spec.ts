@@ -3,6 +3,30 @@ import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
+async function captureGame(page: Page) {
+  await page.addInitScript(() => {
+    let phaser: typeof Phaser | undefined
+    Object.defineProperty(window, 'Phaser', {
+      configurable: true,
+      get: () => phaser,
+      set: (value) => {
+        phaser = value
+        const Original = value?.Game
+        if (!Original || (Original as { __bd2Captured?: boolean }).__bd2Captured) return
+        function CapturedGame(this: unknown, ...args: ConstructorParameters<typeof Original>) {
+          const game = new Original(...args)
+          ;(window as unknown as { __bd2game?: unknown }).__bd2game = game
+          return game
+        }
+        CapturedGame.prototype = Original.prototype
+        Object.setPrototypeOf(CapturedGame, Original)
+        ;(CapturedGame as { __bd2Captured?: boolean }).__bd2Captured = true
+        value.Game = CapturedGame as typeof Original
+      },
+    })
+  })
+}
+
 async function recordTracks(page: Page) {
   await page.addInitScript(() => {
     document.addEventListener(
@@ -50,6 +74,7 @@ test('rebound direction keys navigate menus and options', async ({ page }) => {
 })
 
 test('holding a direction repeats navigation after the repeat delay', async ({ page }) => {
+  await captureGame(page)
   await page.goto(url)
   await openMenu(page)
   const canvas = page.locator('canvas')
@@ -59,15 +84,25 @@ test('holding a direction repeats navigation after the repeat delay', async ({ p
   await page.keyboard.down('ArrowRight')
   await page.waitForTimeout(550)
   await page.keyboard.up('ArrowRight')
+  await page.keyboard.down('ArrowDown')
+  await page.waitForTimeout(550)
+  await page.keyboard.up('ArrowDown')
+  const optionsSelection = await page.evaluate(
+    () =>
+      (window as unknown as { __bd2game: { scene: { scenes: { optionsSelection: number }[] } } })
+        .__bd2game.scene.scenes[0].optionsSelection,
+  )
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   const settings = JSON.parse(
     (await page.evaluate(() => localStorage.getItem('bd2.settings')))!,
   ) as { musicVolume: number }
-  expect(settings.musicVolume).toBeGreaterThan(25)
+  expect(settings.musicVolume).toBe(25)
+  expect(optionsSelection).toBeGreaterThan(1)
 })
 
 test('menu navigation repeats at a fixed rate at high refresh rates', async ({ page }) => {
+  await captureGame(page)
   await page.addInitScript(() => {
     window.requestAnimationFrame = (callback) =>
       window.setTimeout(() => callback(performance.now()), 4)
@@ -95,15 +130,24 @@ test('menu navigation repeats at a fixed rate at high refresh rates', async ({ p
   await page.keyboard.press('Escape')
   expect(await volume()).toBe(35)
 
-  // A hold still waits for the real repeat delay and then repeats at six steps a second.
+  // Left and right step once per press while up and down repeat at six steps a second.
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
   await page.keyboard.down('ArrowRight')
   await page.waitForTimeout(600)
   await page.keyboard.up('ArrowRight')
+  await page.keyboard.down('ArrowDown')
+  await page.waitForTimeout(600)
+  await page.keyboard.up('ArrowDown')
+  const optionsSelection = await page.evaluate(
+    () =>
+      (window as unknown as { __bd2game: { scene: { scenes: { optionsSelection: number }[] } } })
+        .__bd2game.scene.scenes[0].optionsSelection,
+  )
   await page.keyboard.press('Escape')
-  expect(await volume()).toBeGreaterThanOrEqual(50)
-  expect(await volume()).toBeLessThanOrEqual(65)
+  expect(await volume()).toBe(40)
+  expect(optionsSelection).toBeGreaterThanOrEqual(3)
+  expect(optionsSelection).toBeLessThanOrEqual(6)
 })
 
 test('options and the pause menu ignore Space as confirmation', async ({ page }) => {

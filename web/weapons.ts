@@ -133,8 +133,6 @@ export class Projectiles {
   fire(owner: Shooter, slot: Cooldown, name: string, level = 1, angle = owner.dir < 0 ? 180 : 0) {
     if (slot.ready > this.now || !this.world.arsenal[name]) return false
     const def = this.world.arsenal[name].levels[Math.max(0, level - 1)]
-    const storm = def.start.name === 'storm' || def.start.name === 'storm99'
-    if (this.shots.length >= 100 && !storm) return false
     const [dx, dy] = this.world.defaults[owner.type.toLowerCase()].offset
     const x = owner.body.x + dx * owner.dir,
       y = owner.body.y + dy
