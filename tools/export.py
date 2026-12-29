@@ -305,6 +305,8 @@ def export_episode(index, name):
             grid=rows, items=room['items'], enemies=room['creatures'],
             hazards={j*50+i:c['hostile'] for j,row in enumerate(grid['cells'])
                      for i,c in enumerate(row) if c['hostile']},
+            water={j*50+i:c.get('water', 0) for j,row in enumerate(grid['cells'])
+                   for i,c in enumerate(row) if c.get('water', 0)},
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
             clear=head['on_clear_event'],mode=head['light_mode'], lights=level_lights(path),
@@ -507,6 +509,7 @@ for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
     export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','go','jump','fall','strike'})
     bitmap(f'Weapon/Icons/{icon}.bmp').save(OUT / (hero+'Icon.png'))
 export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
+export_clips('TraderLeft','Creatures/Vivarus/CreatureLeft.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
 bitmap('Map/message.bmp').save(OUT / 'message.png')

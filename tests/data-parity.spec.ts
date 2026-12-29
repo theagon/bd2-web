@@ -341,3 +341,78 @@ test('element alpha masks use the red channel', async ({ page, request }) => {
   })
   expect(result).toEqual({ width: 320, height: 240, pixels: [231, 234, 240, 203] })
 })
+
+test('TraderLeft exports a horizontally mirrored Vivarus clip for the Completed screen', async ({
+  page,
+}) => {
+  const left = world.clips.TraderLeft
+  const normal = world.clips.Trader
+  expect(left).toBeTruthy()
+  expect(left.width).toBe(normal.width)
+  expect(left.height).toBe(normal.height)
+  expect(left.timeline).toEqual(normal.timeline)
+  expect(Object.keys(left.timeline).sort()).toEqual([
+    'ask1left',
+    'ask2left',
+    'ask3left',
+    'stayleft',
+  ])
+
+  await page.goto(url + 'game/TraderLeft.png')
+  const result = await page.evaluate(
+    async ({ base, width, height, frames }) => {
+      const load = async (name: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(base + 'game/' + name)).blob())
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(bitmap, 0, 0)
+        return context
+      }
+      const leftContext = await load('TraderLeft.png')
+      const rightContext = await load('Trader.png')
+      for (const frame of frames) {
+        const sx = (frame % 10) * width
+        const sy = Math.floor(frame / 10) * height
+        const left = leftContext.getImageData(sx, sy, width, height).data
+        const right = rightContext.getImageData(sx, sy, width, height).data
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const li = (y * width + x) * 4
+            const ri = (y * width + (width - 1 - x)) * 4
+            if (
+              left[li] !== right[ri] ||
+              left[li + 1] !== right[ri + 1] ||
+              left[li + 2] !== right[ri + 2] ||
+              left[li + 3] !== right[ri + 3]
+            ) {
+              return { frame, x, y, mirrored: false }
+            }
+          }
+        }
+      }
+      return { frames: frames.length, mirrored: true }
+    },
+    {
+      base: url,
+      width: left.width,
+      height: left.height,
+      frames: [...new Set(Object.values(left.timeline).flat().map((entry) => entry[0]))],
+    },
+  )
+  expect(result).toEqual({ frames: 32, mirrored: true })
+})
+
+
+test('exported rooms keep water under special overlay glyphs', async ({ request }) => {
+  const episode: Episode = await (await request.get(url + 'game/episode5.json')).json()
+  const room = episode.rooms[1013]
+  expect(room.grid[18].slice(7, 9)).toBe('LL')
+  expect(room.grid[19].slice(8, 10)).toBe('LL')
+  expect(room.water?.[18 * 50 + 7]).toBeTruthy()
+  expect(room.water?.[18 * 50 + 8]).toBeTruthy()
+  expect(room.water?.[19 * 50 + 8]).toBeTruthy()
+  expect(room.water?.[19 * 50 + 9]).toBeTruthy()
+  expect(room.water?.[18 * 50 + 2]).toBeTruthy()
+})
