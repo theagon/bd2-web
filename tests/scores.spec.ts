@@ -131,8 +131,9 @@ test('game over advances with fire held through death', async ({ page }) => {
       room.clear = 0
       delete room.hiddenItems
     }
-    // The player starts with only column 24 in the hazard check; stepping right reaches column 25.
-    episode.rooms[episode.start].hazards = { [22 * 50 + 25]: 2000 }
+    const hazards: Record<number, number> = {}
+    for (let column = 0; column < 50; column++) hazards[22 * 50 + column] = 2000
+    episode.rooms[episode.start].hazards = hazards
     await route.fulfill({ response, json: episode })
   })
   await page.goto(url + '?episode=1&hero=1')
