@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 import {
   DEFAULT_KEYS,
   DEFAULT_SETTINGS,
@@ -320,8 +320,8 @@ test('menu screens render help pages, credits, episode previews and loading art'
     if (/\/assets\/.*\.(jpg|png)/i.test(response.url())) images.push(response.url())
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   const loadingBackground = await page
     .locator('#loading')
     .evaluate((element) => getComputedStyle(element).backgroundImage)
@@ -387,8 +387,8 @@ test('help pages animate characters, teleport, keys and ambient sounds', async (
     }
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   // Zero randomness makes the ambient delay exactly 1.5s and ask delay 2s.
   await page.evaluate(() => {
     Math.random = () => 0
@@ -454,8 +454,8 @@ test('options save settings, revert detail on Escape and persist across reloads'
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
@@ -495,7 +495,7 @@ test('options save settings, revert detail on Escape and persist across reloads'
   expect(stored).toMatchObject({ detail: 0, parentMode: true, gamepad: true })
 
   await page.reload()
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await openMenu(page)
   stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY))!)
   expect(stored).toMatchObject({
     musicVolume: 25,
@@ -509,8 +509,8 @@ test('options save settings, revert detail on Escape and persist across reloads'
 
 test('rebinding the map key in options controls the in-game map toggle', async ({ page }) => {
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
@@ -573,8 +573,8 @@ test('map overlay exposes visited rooms and map, compass and pendant markers', a
     const errors: string[] = []
     current.on('pageerror', (error) => errors.push(error.message))
     await current.goto(url)
+    await openMenu(current)
     const canvas = current.locator('canvas')
-    await expect(canvas).toHaveAttribute('data-menu', 'new')
     await current.keyboard.press('l')
     await current.keyboard.press('Enter')
     await expect(current.locator('#loading')).toBeHidden({ timeout: 12000 })
@@ -801,8 +801,8 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
     await route.fulfill({ response, json: episode })
   })
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('l')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover', { timeout: 12000 })
@@ -968,8 +968,8 @@ test('gamepad navigates menus, toggles the map, moves and pauses', async ({ page
   }
 
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true)
   await page.waitForTimeout(180)
 

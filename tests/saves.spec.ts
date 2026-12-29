@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, openMenu, test, type Page } from './fixtures'
 import { Combat } from '../web/combat'
 import type { Episode } from '../web/world'
 import {
@@ -206,7 +206,7 @@ test('loading a separate save cannot consume pending equipment', async ({ page }
   const carry = JSON.stringify({ from: 0, to: 1, hero: 1, belt: [], owned: ['ItemCompass'] })
   await page.evaluate(value => localStorage.setItem('bd2.carryover', value), carry)
   await page.goto(url)
-  await expect(game).toHaveAttribute('data-menu', 'new')
+  await openMenu(page)
   await page.keyboard.press('l')
   await page.keyboard.press('Enter')
   await expect(game).toHaveAttribute('data-episode', 'Forest')
@@ -225,7 +225,7 @@ test('opening menu protects saves and allows pausing after loading the initial h
   const saved = await readSlot(page, 1)
   expect(saved.episodePath).toBe('Forest2')
   await page.goto(url)
-  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await openMenu(page)
   await page.keyboard.press('l')
   await page.keyboard.press('Escape')
   await expect(pad).toHaveClass(/selecting/)
@@ -441,7 +441,7 @@ test('death game over skips saving while completion records progress and unlocks
 
   // Progress is persisted and still locks episode 3 after a fresh launch.
   await page.goto(url)
-  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await openMenu(page)
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')

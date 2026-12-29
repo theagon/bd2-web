@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, openMenu, test } from './fixtures'
 import { UI_FONT } from '../web/draw'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -9,8 +9,8 @@ test('UI text uses the bundled CC0 Aileron font instead of Tahoma', async ({ pag
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('request', (request) => requested.push(request.url()))
   await page.goto(url)
+  await openMenu(page)
   const canvas = page.locator('canvas')
-  await expect(canvas).toHaveAttribute('data-menu', 'new')
   expect(UI_FONT).toBe('Aileron')
   expect(requested.some((file) => /aileron-latin-400-normal.*\.woff2/.test(file))).toBe(true)
   expect(requested.some((file) => /aileron-latin-700-normal.*\.woff2/.test(file))).toBe(true)
