@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, waitForInput } from './fixtures'
 import { Combat } from '../web/combat'
 import { Monster } from '../web/monsters'
 import { ItemMotion, flyTo, popOut, updateRoomItems, type ItemState } from '../web/items'
@@ -333,6 +333,7 @@ test('a neighbouring ArrowDig disappears and awards its score during play', asyn
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('bd2.save.1')))

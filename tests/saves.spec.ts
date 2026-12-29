@@ -1,4 +1,4 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import { Combat } from '../web/combat'
 import type { Episode } from '../web/world'
 import {
@@ -148,6 +148,7 @@ async function saveSlot(page: Page, slot: number) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
 }
@@ -156,6 +157,7 @@ async function loadSlot(page: Page, slot: number) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('l')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
 }
@@ -208,6 +210,7 @@ test('loading a separate save cannot consume pending equipment', async ({ page }
   await page.goto(url)
   await openMenu(page)
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(game).toHaveAttribute('data-episode', 'Forest')
   await expect(page.locator('#loading')).toBeHidden()
@@ -227,10 +230,13 @@ test('opening menu protects saves and allows pausing after loading the initial h
   await page.goto(url)
   await openMenu(page)
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(pad).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
   await expect(page.locator('#loading')).toBeHidden()
@@ -374,12 +380,13 @@ test('death game over skips saving while completion records progress and unlocks
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.waitForTimeout(150)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   expect(await page.evaluate(() => localStorage.getItem('bd2.save.1'))).toBe(
     '{"sentinel":true}',
   )
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
 
@@ -413,15 +420,19 @@ test('death game over skips saving while completion records progress and unlocks
   await page.waitForTimeout(250)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
 
   // Episode 3 is locked until episode 2 is completed.
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode-status', 'completed')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await expect(canvas).toHaveAttribute('data-episode-status', 'open')
   await page.keyboard.press('ArrowDown')
@@ -443,7 +454,10 @@ test('death game over skips saving while completion records progress and unlocks
   await page.goto(url)
   await openMenu(page)
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await expect(canvas).toHaveAttribute('data-episode-status', 'locked')

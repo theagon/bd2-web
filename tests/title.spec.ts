@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -64,6 +64,7 @@ test('the main menu Exit entry returns to the title screen', async ({ page }: { 
   await expect(canvas).toHaveAttribute('data-screen', 'title')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
