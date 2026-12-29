@@ -33,6 +33,11 @@ export const FIRE_V_MAX = 0.96875
 
 export const CORONA_JITTER: Record<number, number> = { 1: 2, 3: 2, 5: 0 }
 export const CORONA_HALF_SIZE: Record<number, number> = { 1: 16, 3: 48, 5: 64 }
+export function coronaHalfSize(type: number, index: number, frame: number) {
+  if (type !== 5) return CORONA_HALF_SIZE[type] ?? 0
+  const phase = index * 0x20 + frame
+  return (phase & 0x20) === 0 ? 0x20 - (phase & 0x1f) : phase & 0x1f
+}
 export const CORONA_FRAMES: Record<number, [number, number, number, number]> = {
   1: [0, 0, 32, 32],
   3: [96, 0, 64, 64],

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
-import { planLightEffects, staticRoomLights } from '../web/lightfx'
+import { coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -176,6 +176,16 @@ test('light metadata drives static coronas, fires and extra white fire lights', 
     fires: [],
     extraLights: [],
   })
+})
+
+test('type 5 coronas pulse from zero to 64 px on staggered phases', () => {
+  expect([0, 1, 2, 31, 32, 33, 62, 63, 64].map((frame) => coronaHalfSize(5, 0, frame))).toEqual([
+    32, 31, 30, 1, 0, 1, 30, 31, 32,
+  ])
+  expect(coronaHalfSize(5, 1, 1)).toBe(1)
+  expect(coronaHalfSize(5, 1, 32)).toBe(32)
+  expect(coronaHalfSize(1, 0, 10)).toBe(16)
+  expect(coronaHalfSize(3, 0, 10)).toBe(48)
 })
 
 test('projectiles emit weapon lights while moving and a double-radius flash on removal', () => {
@@ -355,7 +365,7 @@ test('browser renders static coronas, fire effects and white fire lights', async
   const { context, page } = await openLitRoom(browser, {
     lights: [
       [400, 272, 0, [0, 255, 0], 1, [255, 0, 0]],
-      [300, 272, 0, [0, 0, 255], 5, [0, 0, 0]],
+      [300, 272, 0, [0, 0, 0], 3, [0, 0, 255]],
       [500, 300, 50, [0, 0, 0], 2, [255, 255, 0]],
     ],
   })
@@ -410,5 +420,39 @@ test('browser renders static coronas, fire effects and white fire lights', async
   expect(value.red.slice(0, 3)).toEqual([255, 0, 0])
   expect(value.blue.slice(0, 3)).toEqual([0, 0, 255])
   expect(value.fireLight[0]).toBeGreaterThan(100)
+  await context.close()
+})
+
+test('browser keeps type 5 minesShine coronas inside their 64 px pulse box', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    lights: [[300, 272, 0, [0, 0, 255], 5, [0, 0, 0]]],
+  })
+  const sample = () =>
+    page.evaluate(() => {
+      const scene = (
+        window as unknown as {
+          __bd2game: {
+            scene: {
+              scenes: {
+                textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+              }[]
+            }
+          }
+        }
+      ).__bd2game.scene.scenes[0]
+      const canvas = scene.textures.get('light-effects').getSourceImage()
+      const data = canvas.getContext('2d')!.getImageData(0, 0, 800, 544).data
+      const read = (x: number, y: number) =>
+        Array.from(data.slice((y * 800 + x) * 4, (y * 800 + x) * 4 + 4))
+      return { center: read(300, 272), outer: read(330, 302) }
+    })
+  await expect.poll(async () => (await sample()).center[2]).toBeGreaterThan(0)
+  for (let i = 0; i < 40; i++) {
+    const value = await sample()
+    expect(value.outer.slice(0, 3)).toEqual([0, 0, 0])
+    await page.waitForTimeout(20)
+  }
   await context.close()
 })
