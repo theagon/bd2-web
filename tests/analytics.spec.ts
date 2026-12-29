@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import type { Episode, World } from '../web/world'
 
 const local = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -78,13 +78,20 @@ test('only paid products count at the shop', async ({ page }) => {
   await page.keyboard.up('ArrowDown')
   await page.waitForTimeout(2200)
   await page.keyboard.press('ArrowRight')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect.poll(() => recorded('shop-purchase')).toHaveLength(1)
+  await waitForInput(page)
   await page.keyboard.press('Enter') // empty shelf
+  await waitForInput(page)
   await page.keyboard.press('ArrowRight')
+  await waitForInput(page)
   await page.keyboard.press('Enter') // insufficient points
+  await waitForInput(page)
   await page.keyboard.press('ArrowLeft')
+  await waitForInput(page)
   await page.keyboard.press('ArrowLeft')
+  await waitForInput(page)
   await page.keyboard.press('Enter') // slot machine, not a hero swap
   await page.waitForTimeout(300)
   await page.keyboard.press('Escape')

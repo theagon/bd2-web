@@ -59,8 +59,12 @@ const index = Phaser.Math.Clamp(Math.trunc(Number(params.get('episode')) || 1), 
 const character = params.get('hero') === '2' ? 'Dwarf2' : 'Dwarf1'
 const heroNumber: 1 | 2 = character === 'Dwarf2' ? 2 : 1
 const PENDING_LOAD = 'bd2.pending-load'
-// Hold navigation keys for ten 60 Hz frames before repeating, regardless of display refresh rate.
-const SCREEN_REPEAT_INTERVAL = 1000 / 6
+// Hold navigation keys for ten 16 ms ticks before repeating, regardless of display refresh rate.
+const SCREEN_REPEAT_INTERVAL = 160
+const INPUT_GATE_MS = 160
+const EPISODE_CONFIRM_MS = 96
+const PAD_FIRE = 'PadFire'
+type InputSource = 'keyboard' | 'gamepad' | 'touch' | 'pointer'
 
 function validBeltSlots(world: World, belt: BeltSlotData[]) {
   const goods = new Set(world.goods.map((product) => product.name))
@@ -217,7 +221,7 @@ const randomInt = () => Math.floor(Math.random() * 32768)
 const padCode = (action: PadAction): string => {
   if (action === 'confirm' || action === 'jump') return 'Enter'
   if (action === 'back') return 'Escape'
-  if (action === 'fire') return 'Enter'
+  if (action === 'fire') return PAD_FIRE
   if (action === 'map') return 'MapToggle'
   if (action === 'next') return 'KeyX'
   return 'Arrow' + action[0].toUpperCase() + action.slice(1)
@@ -328,6 +332,8 @@ class Game extends Phaser.Scene {
   private episodeMap!: EpisodeMap
   private screen: Screen = 'none'
   private screenTicks = 0
+  private screenShownAt = 0
+  private episodeConfirmAt = 0
   private titleWaitingForFireRelease = false
   private cursorIdleAt = 0
   private drawnCursorFrame = 0
@@ -538,7 +544,7 @@ class Game extends Phaser.Scene {
     this.dialog = this.add.container().setVisible(false).setDepth(2000)
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
-    const action = (code: string) => this.action(code)
+    const action = (code: string) => this.action(code, undefined, 'touch')
     bindTouch(action)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
       this.pointerDown(pointer.x, pointer.y),
@@ -574,6 +580,7 @@ class Game extends Phaser.Scene {
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
       () => this.stats.clock.seconds * 1000,
+      (action) => this.modalHeld(action as Action),
     )
 
     this.music.interrupt('shop')
@@ -583,10 +590,15 @@ class Game extends Phaser.Scene {
   }
 
   private openMachine() {
-    this.machine ??= new Machine(this, this.inv, () => {
-      this.music.resume()
-      this.shop?.resume()
-    })
+    this.machine ??= new Machine(
+      this,
+      this.inv,
+      () => {
+        this.music.resume()
+        this.shop?.resume()
+      },
+      (action) => this.modalHeld(action as Action),
+    )
     this.music.interrupt('forest')
     touchMode(true)
     this.repeatCode = undefined
@@ -622,7 +634,8 @@ class Game extends Phaser.Scene {
     }
   }
 
-  private dialogKey(code: string) {
+  private dialogKey(code: string, source: InputSource = 'keyboard') {
+    if (this.timed(source) && this.time.now - this.dialogOpened < INPUT_GATE_MS) return
     code = this.screenCode(code)
     if (code === 'Escape') {
       this.closeDialog()
@@ -943,8 +956,8 @@ class Game extends Phaser.Scene {
     if (origin) this.player.setDisplayOrigin(origin.x, origin.y)
   }
 
-  private cursorFrame(idleTicks: number, frames: number) {
-    return cursorFrame(this.time.now - this.cursorIdleAt, idleTicks, frames)
+  private cursorFrame(idleTicks: number, frames: number, firstFrameDelay?: number) {
+    return cursorFrame(this.time.now - this.cursorIdleAt, idleTicks, frames, firstFrameDelay)
   }
 
   private activeCursorFrame() {
@@ -953,7 +966,7 @@ class Game extends Phaser.Scene {
         return this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
       case 'episodes':
         return this.episodeHeroStep
-          ? this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES)
+          ? this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES, 3000)
           : this.cursorFrame(MENU_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
       case 'options':
         return this.cursorFrame(OPTIONS_CURSOR_IDLE, ARROW_RIGHT_FRAMES)
@@ -996,6 +1009,8 @@ class Game extends Phaser.Scene {
     delete this.game.canvas.dataset.episodeStatus
     this.screen = screen
     this.screenTicks = 0
+    this.screenShownAt = this.time.now
+    if (screen === 'episodes') this.episodeConfirmAt = this.time.now
     if (screen === 'title') this.titleWaitingForFireRelease = this.down('fire')
     this.resetCursorIdle()
     this.drawnCursorFrame = 0
@@ -1276,22 +1291,49 @@ class Game extends Phaser.Scene {
     return this.screenCode(code)
   }
 
-  private trackScreenRepeat(code: string) {
-    const modal = this.machine?.active || this.shop?.active || !!this.dialogMode
-    const screens = ['menu', 'episodes', 'options', 'exit']
-    if (
-      !modal &&
-      (this.screen === 'none' || !screens.includes(this.screen))
-    ) {
-      this.repeatCode = undefined
-      return
+  private timed(source: InputSource) {
+    return source === 'keyboard' || source === 'gamepad'
+  }
+
+  private inputReady(source: InputSource, ms = INPUT_GATE_MS) {
+    return !this.timed(source) || this.time.now - this.screenShownAt >= ms
+  }
+
+  private modalHeld(action: Action) {
+    const keys = this.settings.data.keys
+    const code = keys[action]
+    if (code && this.controls.isPressed(code)) return true
+    const direction: Record<string, string> = {
+      left: 'ArrowLeft',
+      right: 'ArrowRight',
+      up: 'ArrowUp',
+      down: 'ArrowDown',
     }
-    if (this.screen === 'options' && this.optionsWaiting >= 0) {
+    if (direction[action] && this.controls.isPressed(direction[action])) return true
+    const numpad = NUMPAD_CODES[action]
+    if (numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) return true
+    return this.gamepad.isDown(action)
+  }
+
+  private trackScreenRepeat(code: string) {
+    if (this.machine?.active || this.shop?.active) {
       this.repeatCode = undefined
       return
     }
     const direction = this.screenCode(code)
-    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(direction)) {
+    let repeat = false
+    if (this.dialogMode) {
+      repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
+    } else if (this.screen === 'options' && this.optionsWaiting >= 0) {
+      repeat = false
+    } else if (this.screen === 'menu' || this.screen === 'options' || this.screen === 'exit') {
+      repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
+    } else if (this.screen === 'episodes') {
+      repeat = this.episodeHeroStep
+        ? direction === 'ArrowLeft' || direction === 'ArrowRight'
+        : direction === 'ArrowUp' || direction === 'ArrowDown'
+    }
+    if (!repeat) {
       this.repeatCode = undefined
       return
     }
@@ -1302,13 +1344,24 @@ class Game extends Phaser.Scene {
   private tickScreenRepeat(delta: number) {
     if (!this.repeatCode) return
     const code = this.repeatCode
-    if (!this.controls.isPressed(code)) {
+    const pad =
+      code === 'ArrowLeft'
+        ? 'left'
+        : code === 'ArrowRight'
+          ? 'right'
+          : code === 'ArrowUp'
+            ? 'up'
+            : code === 'ArrowDown'
+              ? 'down'
+              : undefined
+    if (!this.controls.isPressed(code) && !(pad && this.gamepad.isDown(pad))) {
       this.repeatCode = undefined
       this.repeatElapsed = 0
       return
     }
     this.repeatElapsed += delta
     if (this.repeatElapsed < SCREEN_REPEAT_INTERVAL) return
+    if (!this.inputReady('keyboard')) return
     this.repeatElapsed = 0
     this.action(code)
   }
@@ -1382,7 +1435,7 @@ class Game extends Phaser.Scene {
     this.showHud()
   }
 
-  private action(code: string, key?: string) {
+  private action(code: string, key?: string, source: InputSource = 'keyboard') {
     if (this.assets.waiting) return
     if (this.sound.locked) this.sound.unlock()
     if (this.screen === 'title') {
@@ -1396,6 +1449,7 @@ class Game extends Phaser.Scene {
         code === 'Escape' ||
         code === 'Enter' ||
         code === 'ControlLeft' ||
+        code === PAD_FIRE ||
         (!!fire && code === fire)
       )
         this.closeMessageOverlay()
@@ -1403,29 +1457,29 @@ class Game extends Phaser.Scene {
     }
     this.trackScreenRepeat(code)
     if (this.machine?.active) {
-      this.machine.key(this.modalCode(code))
+      this.machine.key(this.modalCode(code), this.timed(source))
       return
     }
     if (this.shop?.active) {
-      this.shop.key(this.modalCode(code))
+      this.shop.key(this.modalCode(code), this.timed(source))
       return
     }
     if (this.dialogMode) {
-      this.dialogKey(code)
+      this.dialogKey(code, source)
       return
     }
     switch (this.screen) {
       case 'menu':
-        this.menuKey(code, key)
+        this.menuKey(code, key, source)
         return
       case 'episodes':
-        this.episodesKey(code)
+        this.episodesKey(code, source)
         return
       case 'scores':
         this.scoresKey(code, key)
         return
       case 'options':
-        this.optionsKey(code, key)
+        this.optionsKey(code, key, source)
         return
       case 'help':
         this.helpKey(code)
@@ -1440,7 +1494,7 @@ class Game extends Phaser.Scene {
         this.endingKey(code)
         return
       case 'exit':
-        this.exitKey(code)
+        this.exitKey(code, source)
         return
       case 'map':
         this.mapKey(code)
@@ -1494,15 +1548,20 @@ class Game extends Phaser.Scene {
     return (
       code === 'Enter' ||
       code === 'Space' ||
+      code === PAD_FIRE ||
       (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
     )
   }
 
   private exitConfirmCode(code: string) {
-    return code === 'Enter' || (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
+    return (
+      code === 'Enter' ||
+      code === PAD_FIRE ||
+      (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
+    )
   }
 
-  private menuKey(code: string, _key?: string) {
+  private menuKey(code: string, _key?: string, source: InputSource = 'keyboard') {
     code = this.screenCode(code)
     if (this.menuLoadMode) {
       if (code === 'Escape') {
@@ -1511,6 +1570,7 @@ class Game extends Phaser.Scene {
         this.redrawOverlay()
         return
       }
+      if (!this.inputReady(source)) return
       if (code === 'ArrowUp') {
         this.menuSelection = (this.menuSelection + SAVE_SLOTS - 1) % SAVE_SLOTS
         this.resetCursorIdle()
@@ -1523,7 +1583,7 @@ class Game extends Phaser.Scene {
         this.redrawOverlay()
         return
       }
-      if (code === 'Enter') {
+      if (this.confirmCode(code)) {
         this.loadSlot(this.menuSelection + 1)
       }
       return
@@ -1534,6 +1594,7 @@ class Game extends Phaser.Scene {
       this.redrawOverlay()
       return
     }
+    if (!this.inputReady(source)) return
     if (code === 'ArrowUp') {
       this.menuSelection = (this.menuSelection + 6) % 7
       this.resetCursorIdle()
@@ -1585,27 +1646,34 @@ class Game extends Phaser.Scene {
     }
   }
 
-  private episodesKey(code: string) {
+  private episodesKey(code: string, source: InputSource = 'keyboard') {
     code = this.screenCode(code)
     if (code === 'Escape') {
       this.menuSelection = 0
       this.showScreen('menu')
       return
     }
+    const directionReady = this.inputReady(source)
+    const confirmReady =
+      !this.timed(source) || this.time.now - this.episodeConfirmAt >= EPISODE_CONFIRM_MS
     if (this.episodeHeroStep) {
       if (code === 'ArrowLeft') {
+        if (!directionReady) return
         this.episodeHero = 0
         this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
       if (code === 'ArrowRight') {
+        if (!directionReady) return
         this.episodeHero = 1
         this.resetCursorIdle()
         this.redrawOverlay()
         return
       }
       if (this.confirmCode(code)) {
+        if (!confirmReady) return
+        this.episodeConfirmAt = this.time.now
         this.episodeHeroStep = false
         this.episodeSelection = 0
         this.resetCursorIdle()
@@ -1616,18 +1684,22 @@ class Game extends Phaser.Scene {
     const world: World = this.cache.json.get('world')
     const count = world.episodes.length + 1
     if (code === 'ArrowUp') {
+      if (!directionReady) return
       this.episodeSelection = (this.episodeSelection + count - 1) % count
       this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
+      if (!directionReady) return
       this.episodeSelection = (this.episodeSelection + 1) % count
       this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (!this.confirmCode(code)) return
+    if (!confirmReady) return
+    this.episodeConfirmAt = this.time.now
     if (this.episodeSelection === world.episodes.length) {
       this.menuSelection = 0
       this.showScreen('menu')
@@ -1658,8 +1730,9 @@ class Game extends Phaser.Scene {
     if (this.screenTicks > 5) this.leaveScores()
   }
 
-  private optionsKey(code: string, _key?: string) {
+  private optionsKey(code: string, _key?: string, source: InputSource = 'keyboard') {
     const data = this.settings.data
+    if (!this.inputReady(source)) return
     if (this.optionsWaiting >= 0) {
       if (code === 'Escape') {
         const action = KEY_ROWS[this.optionsWaiting - 5]
@@ -1668,7 +1741,7 @@ class Game extends Phaser.Scene {
         this.redrawOverlay()
         return
       }
-      if (code) {
+      if (source === 'keyboard' && code) {
         const action = KEY_ROWS[this.optionsWaiting - 5]
         for (const other of KEY_ROWS) {
           if (data.keys[other] === code) data.keys[other] = ''
@@ -1700,7 +1773,7 @@ class Game extends Phaser.Scene {
     }
     const isKeyRow = this.optionsSelection >= 5 && this.optionsSelection <= 12
     if (isKeyRow) {
-      if (code === 'Enter') {
+      if (source === 'keyboard' && code === 'Enter') {
         const action = KEY_ROWS[this.optionsSelection - 5]
         this.optionsOldKey = data.keys[action]
         data.keys[action] = ''
@@ -1767,7 +1840,8 @@ class Game extends Phaser.Scene {
   private helpKey(code: string) {
     if (this.screenTicks > 9) {
       const fire =
-        !!this.settings.data.keys.fire && code === this.settings.data.keys.fire
+        code === PAD_FIRE ||
+        (!!this.settings.data.keys.fire && code === this.settings.data.keys.fire)
       const next =
         fire ||
         code === 'Enter' ||
@@ -1800,8 +1874,17 @@ class Game extends Phaser.Scene {
     }
   }
 
-  private exitKey(code: string) {
+  private exitKey(code: string, source: InputSource = 'keyboard') {
     code = this.screenCode(code)
+    if (code === 'KeyS') {
+      this.openDialog('save')
+      return
+    }
+    if (code === 'KeyL') {
+      this.openDialog('load')
+      return
+    }
+    if (!this.inputReady(source)) return
     if (code === 'Escape') {
       this.resumeGame()
       return
@@ -1816,14 +1899,6 @@ class Game extends Phaser.Scene {
       this.exitSelection = (this.exitSelection + 1) % 5
       this.resetCursorIdle()
       this.redrawOverlay()
-      return
-    }
-    if (code === 'KeyS') {
-      this.openDialog('save')
-      return
-    }
-    if (code === 'KeyL') {
-      this.openDialog('load')
       return
     }
     if (!this.exitConfirmCode(code)) return
@@ -1851,7 +1926,7 @@ class Game extends Phaser.Scene {
   }
 
   private completedKey(code: string) {
-    if (this.screenTicks > 11 && (!!code || this.down('fire'))) this.finishCompleted()
+    if (this.screenTicks >= 11 && (!!code || this.down('fire'))) this.finishCompleted()
   }
 
   private endingKey(code: string) {
@@ -1892,7 +1967,7 @@ class Game extends Phaser.Scene {
         const row = Math.max(0, Math.min(6, Math.floor((y - 273) / 35)))
         this.menuSelection = row
         this.redrawOverlay()
-        this.menuKey('Enter')
+        this.menuKey('Enter', undefined, 'pointer')
       }
       return
     }
@@ -1906,7 +1981,7 @@ class Game extends Phaser.Scene {
         if (x >= 430 && y >= 30 && y < 50 + world.episodes.length * 20) {
           this.episodeSelection = Math.max(0, Math.min(world.episodes.length, Math.floor((y - 35) / 20)))
           this.redrawOverlay()
-          this.episodesKey('Enter')
+          this.episodesKey('Enter', 'pointer')
         }
       }
       return
@@ -1916,7 +1991,7 @@ class Game extends Phaser.Scene {
       if (row >= 0 && row < OPTION_ROWS.length) {
         this.optionsSelection = row
         this.redrawOverlay()
-        if (x >= 620) this.optionsKey('Enter')
+        if (x >= 620) this.optionsKey('Enter', undefined, 'pointer')
       }
       return
     }
@@ -1925,16 +2000,16 @@ class Game extends Phaser.Scene {
         const row = Math.max(0, Math.min(4, Math.floor((y - 127) / 50)))
         this.exitSelection = row
         this.redrawOverlay()
-        this.exitKey('Enter')
+        this.exitKey('Enter', 'pointer')
       }
       return
     }
     if (this.screen === 'scores') {
-      this.action('Enter')
+      this.action('Enter', undefined, 'pointer')
       return
     }
     if (this.screen === 'completed' || this.screen === 'ending' || this.screen === 'credits') {
-      this.action('Enter')
+      this.action('Enter', undefined, 'pointer')
       return
     }
     if (this.screen === 'help') {
@@ -1967,7 +2042,7 @@ class Game extends Phaser.Scene {
     const dispatch = (code: string) => {
       if (!code || seen.has(code)) return
       seen.add(code)
-      this.action(code)
+      this.action(code, undefined, 'gamepad')
     }
     const waitingForOptionsKey = this.screen === 'options' && this.optionsWaiting >= 0
     for (const action of [
@@ -2214,7 +2289,7 @@ class Game extends Phaser.Scene {
       this.drawGameFrame(
         ctx,
         'ArrowUp',
-        this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES),
+        this.cursorFrame(HERO_CURSOR_IDLE, ARROW_UP_FRAMES, 3000),
         this.episodeHero * 250 + 230,
         450,
         80,
@@ -3258,10 +3333,16 @@ class Game extends Phaser.Scene {
           this.titleWaitingForFireRelease = false
         return
       }
+      if (
+        this.screen === 'episodes' &&
+        this.time.now - this.episodeConfirmAt >= EPISODE_CONFIRM_MS &&
+        this.down('fire')
+      )
+        this.episodesKey(PAD_FIRE, 'keyboard')
       if (this.screen === 'help') this.advanceHelp(delta)
       else if (this.screen === 'completed') this.advanceCompleted(delta)
       else if (this.screen === 'ending') this.advanceEnding(delta)
-      if (this.screen === 'completed' && this.screenTicks > 11 && this.down('fire'))
+      if (this.screen === 'completed' && this.screenTicks >= 11 && this.down('fire'))
         this.finishCompleted()
       else if (
         this.screen === 'ending' &&

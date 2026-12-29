@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import { SAVE_PREFIX } from '../web/saves'
 import { SCORES_KEY } from '../web/scores'
 
@@ -9,6 +9,7 @@ async function saveSlot(page: Page, slot: number) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
@@ -76,6 +77,7 @@ test('a cheated save stays ineligible after loading', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
   await expect(canvas).toHaveAttribute('data-cheated', 'true')

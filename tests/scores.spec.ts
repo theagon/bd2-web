@@ -1,4 +1,4 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import { SCORES_KEY } from '../web/scores'
 import type { Episode } from '../web/world'
 
@@ -70,12 +70,14 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
   await openMenu(page)
   const canvas = page.locator('canvas')
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(canvas).not.toHaveAttribute('data-screen')
 
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
@@ -104,7 +106,7 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
   ])
   expect(scores[8]).toEqual({ name: 'Dax', score: 5000 })
 
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')

@@ -29,7 +29,10 @@ test('cursor frames wait for their idle threshold and loop through the sheet', (
   expect(cursorFrame(31 * 16 + 70, 31, 18)).toBe(1)
   expect(cursorFrame(31 * 16 + 70 * 17, 31, 18)).toBe(17)
   expect(cursorFrame(31 * 16 + 70 * 18, 31, 18)).toBe(0)
-  expect(cursorFrame(21 * 16 + 70 * 15, 21, 16)).toBe(15)
+  expect(cursorFrame(21 * 16 + 2999, 21, 16, 3000)).toBe(0)
+  expect(cursorFrame(21 * 16 + 3000, 21, 16, 3000)).toBe(1)
+  expect(cursorFrame(21 * 16 + 3000 + 70 * 14, 21, 16, 3000)).toBe(15)
+  expect(cursorFrame(21 * 16 + 3000 + 70 * 15, 21, 16, 3000)).toBe(0)
 })
 
 test('menu and exit cursors animate only after their original idle delays', async ({ page }) => {
@@ -80,16 +83,23 @@ test('menu and exit cursors animate only after their original idle delays', asyn
     const frameAt = (screen: string, idle: number, step: number, hero = false) => {
       state.screen = screen
       state.episodeHeroStep = hero
-      state.cursorIdleAt = now - (idle * 16 + 70 * step)
+      const first = hero ? 3000 : 70
+      state.cursorIdleAt = now - (idle * 16 + first + 70 * (step - 1))
       return state.activeCursorFrame()
     }
     return {
       menu: frameAt('menu', 31, 2),
       hero: frameAt('episodes', 21, 3, true),
+      hold: (() => {
+        state.screen = 'episodes'
+        state.episodeHeroStep = true
+        state.cursorIdleAt = now - (21 * 16 + 2999)
+        return state.activeCursorFrame()
+      })(),
       list: frameAt('episodes', 31, 4),
       options: frameAt('options', 31, 5),
       exit: frameAt('exit', 121, 6),
     }
   })
-  expect(frames).toEqual({ menu: 2, hero: 3, list: 4, options: 5, exit: 6 })
+  expect(frames).toEqual({ menu: 2, hero: 3, hold: 0, list: 4, options: 5, exit: 6 })
 })

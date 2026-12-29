@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import { Combat, chooseTarget } from '../web/combat'
 import { Effects } from '../web/effects'
 import {
@@ -215,6 +215,7 @@ async function saveSlot(page: Page, slot = 1) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect

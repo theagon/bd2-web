@@ -21,6 +21,8 @@ const FIRST_LABEL_Y = 65
 const LABEL_STEP = 22
 const ARROW_IDLE = 61
 const LEAVE_TICKS = 10
+const REPEAT_TICKS = 10
+const CONFIRM_CODES = ['Enter', 'Space', 'ControlLeft', 'PadFire']
 const FALLBACK_LABELS = ['100', '500', '1000', '5000', '10000', 'Clear bet', 'Spin', 'Exit']
 const PAYOUT_TRIPLES: Record<number, number> = { 1: 5, 2: 8, 3: 10, 4: 12, 5: 20 }
 const PAYOUT_FIRST_SYMBOL = [0, 1, 2, 4]
@@ -90,6 +92,7 @@ export class Machine {
     private scene: Phaser.Scene,
     private inv: Inventory,
     private leave: () => void,
+    private held: (action: string) => boolean = () => false,
   ) {
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
@@ -157,26 +160,37 @@ export class Machine {
     this.drawDigits()
   }
 
-  key(code: string) {
+  key(code: string, timed = true) {
     if (!this.showing) return
     if (code === 'Escape') {
       if (this.openedTicks > LEAVE_TICKS) this.exit()
       return
     }
     if (this.state !== 'betting') return
+    if (timed && this.counter < REPEAT_TICKS) return
     if (code === 'ArrowDown') {
-      this.selection = (this.selection + 1) % MENU_ROWS
-      this.counter = 0
-      this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+      this.moveSelection(1)
       return
     }
     if (code === 'ArrowUp') {
-      this.selection = (this.selection + MENU_ROWS - 1) % MENU_ROWS
-      this.counter = 0
-      this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+      this.moveSelection(-1)
       return
     }
-    if (!['Enter', 'Space', 'ControlLeft'].includes(code)) return
+    if (!CONFIRM_CODES.includes(code)) return
+    this.confirm()
+  }
+  private moveSelection(step: number) {
+    this.selection = (this.selection + MENU_ROWS + step) % MENU_ROWS
+    this.counter = 0
+    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+  }
+  private pollHeld() {
+    if (this.counter < REPEAT_TICKS) return
+    if (this.held('down')) this.moveSelection(1)
+    if (this.held('up')) this.moveSelection(-1)
+    if (this.held('fire') || this.held('jump')) this.confirm()
+  }
+  private confirm() {
     this.counter = 0
     if (this.selection === 5) {
       this.bet = 0
@@ -221,6 +235,7 @@ export class Machine {
       this.chain = Math.min(CHAIN_REST, this.chain + CHAIN_RETURN)
       this.counter++
       this.updateArrow()
+      this.pollHeld()
     } else if (this.state === 'pulling') {
       this.chain -= CHAIN_PULL
       if (this.chain < 1) this.startSpin()

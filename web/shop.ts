@@ -19,6 +19,8 @@ const DWARF_START_X = 690
 const DWARF_STOP_X = 461
 const ARROW_IDLE = 21
 const LEAVE_TICKS = 10
+const REPEAT_TICKS = 10
+const CONFIRM_CODES = ['Enter', 'Space', 'ControlLeft', 'PadFire']
 const SHOP_TITLE_COLOR = '#ff8f00'
 const LABEL_COLOR = '#ff8f00'
 const SHOP_PICTURE_CYCLE = 600000
@@ -192,6 +194,7 @@ export class Shop {
     private purchased: (product: Product) => void,
     private playMachine: () => void,
     private playTime: () => number,
+    private held: (action: string) => boolean = () => false,
   ) {
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
@@ -228,21 +231,28 @@ export class Shop {
     this.layer.setVisible(true)
     this.draw()
   }
-  key(code: string) {
+  key(code: string, timed = true) {
     if (this.phase === 'machine') return
     if (code === 'Escape') {
       if (this.ticks > LEAVE_TICKS) this.finishLeave()
       return
     }
     if (this.phase !== 'buy') return
+    if (timed && this.counter < REPEAT_TICKS) return
     if (code === 'KeyC') {
       this.swap()
       return
     }
     if (code === 'ArrowLeft') this.move(-1)
     else if (code === 'ArrowRight') this.move(1)
-    else if (['Enter', 'Space', 'ControlLeft'].includes(code)) this.select()
+    else if (CONFIRM_CODES.includes(code)) this.select()
     else this.draw()
+  }
+  private pollHeld() {
+    if (this.counter < REPEAT_TICKS) return
+    if (this.held('right')) this.move(1)
+    if (this.held('left')) this.move(-1)
+    if (this.held('fire') || this.held('jump')) this.select()
   }
   private move(step: number) {
     this.cursor = (this.cursor + 8 + step) % 8
@@ -326,6 +336,7 @@ export class Shop {
       if (this.phase === 'buy') {
         this.counter++
         this.updateArrow()
+        this.pollHeld()
         continue
       }
       if (this.phase === 'machine') continue
