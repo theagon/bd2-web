@@ -578,7 +578,7 @@ class Game extends Phaser.Scene {
       },
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
-      () => this.gameNow,
+      () => this.stats.clock.seconds * 1000,
     )
 
     this.music.interrupt('shop')
@@ -1222,7 +1222,7 @@ class Game extends Phaser.Scene {
     this.completionStats = {
       episodePath: this.episode.name,
       episodeTitle: episodeTitle(this.episode),
-      seconds: Math.floor(this.gameNow / 1000),
+      seconds: this.stats.clock.seconds,
       itemsCollected: this.inv.itemsCollected,
       itemsTotal: this.itemsTotal,
       secretsCollected: this.inv.secretGemsCollected,
