@@ -23,7 +23,7 @@ import {
   revealHiddenItems,
   updateRoomItems,
 } from './items'
-import { Episode, Item, Lift, World, paint } from './world'
+import { Episode, Item, Lift, World, isTerrificSample, paint } from './world'
 import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
@@ -2718,6 +2718,8 @@ class Game extends Phaser.Scene {
   }
 
   private playSample(name: string, volume = 100, pan = 0) {
+    const world: World | undefined = this.cache.json.get('world')
+    if (this.settings.data.parentMode && isTerrificSample(world, name)) return
     const sample = this.sampleFile(name)
     if (!sample || !this.cache.audio.exists(sample.id)) return
     const setting = this.settings.data.soundVolume
