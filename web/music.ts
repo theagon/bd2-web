@@ -8,6 +8,10 @@ export const FALLBACK_MUSIC_LOOPS: Record<string, number> = {
   winter1: 5.12,
 }
 
+export function musicFadeGain(level: number, fade: number) {
+  return Math.trunc(level * (Math.max(0, fade) / 100)) / 100
+}
+
 export function musicLoopStart(name: string, loops?: Record<string, MusicLoop>) {
   const id = name.toLowerCase()
   return loops?.[id]?.loopStart ?? FALLBACK_MUSIC_LOOPS[id] ?? 0
@@ -27,7 +31,7 @@ export class Music {
   private loading = false
   private unlocked = false
   private focused = true
-  private volume = 0.2
+  private volume = 20
 
   constructor(
     tracks: Track[],
@@ -69,11 +73,11 @@ export class Music {
   }
 
   private applyVolume() {
-    if (this.channel) this.channel.volume = this.volume * (this.fade / 100)
+    if (this.channel) this.channel.volume = musicFadeGain(this.volume, this.fade)
   }
 
   setVolume(percent: number) {
-    this.volume = Math.max(0, Math.min(1, percent / 100))
+    this.volume = Math.max(0, Math.min(100, Math.trunc(percent)))
     this.applyVolume()
   }
 
@@ -135,7 +139,7 @@ export class Music {
     } else {
       channel.loop = true
     }
-    channel.volume = this.volume
+    channel.volume = musicFadeGain(this.volume, 100)
     this.playing = true
     this.playChannel()
   }
