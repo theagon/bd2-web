@@ -3,6 +3,7 @@ import type { DynamicLights } from './lighting'
 import { rgbColor } from './lightgrid'
 import type { World, Weapon } from './world'
 import { playSound } from './sound'
+import { positionalPan } from './pans'
 
 export type Body = { x: number; y: number; width: number; height: number }
 export type Shooter = { body: Body; hostile: boolean; type: string; dir: number }
@@ -227,7 +228,7 @@ export class Projectiles {
         launch(angle)
     }
     if (this.world.samples[def.sound.toLowerCase()])
-      playSound(this.scene, this.world, def.sound.toLowerCase())
+      playSound(this.scene, this.world, def.sound.toLowerCase(), { pan: positionalPan(x) })
     return true
   }
 
@@ -397,7 +398,7 @@ export class Projectiles {
     } else if (b.hit === 'explode') {
       this.effects?.burst(b.x, b.y)
       this.add('bt_explode', b.owner, b.x, b.y, 0, b.slot)
-      playSound(this.scene, this.world, 'weapon.explosion')
+      playSound(this.scene, this.world, 'weapon.explosion', { pan: positionalPan(b.x) })
     } else if (b.hit === 'draingold') this.drain(b, b.rule.hit.params[0])
     else if (b.hit === 'mrv_ballistic')
       for (let i = 0; i < 10; i++) this.add('bt_mrv_b_child', b.owner, b.x, b.y, random(360), b.slot)

@@ -29,6 +29,7 @@ import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
 import { cursorFrame } from './cursor'
+import { positionalPan } from './pans'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from './settings'
 import { HighScores, MAX_SCORE_NAME } from './scores'
 import { startGlobalScoreRun, submitGlobalScore } from './globalScores'
@@ -2964,7 +2965,9 @@ class Game extends Phaser.Scene {
       if (!item.name.startsWith('Arrow') && item.name !== 'Teleport')
         this.pickups.set(item, sprite)
       if (/^(Diamond|Gem)/.test(item.name))
-        playSound(this, undefined, item.name.replace(/^(Diamond|Gem)/, '') + 'Gem')
+        playSound(this, undefined, item.name.replace(/^(Diamond|Gem)/, '') + 'Gem', {
+          pan: positionalPan(item.x),
+        })
     }
   }
 
@@ -2987,7 +2990,7 @@ class Game extends Phaser.Scene {
           this.paintRoom(this.episode.rooms[h.room], this.episode.opened)
       } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
-      if (sound) playSound(this, undefined, sound)
+      if (sound) playSound(this, undefined, sound, { pan: positionalPan(item.x) })
       const bonus = this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0
       this.inv.score += item.score
       this.combat.popups.add(Math.trunc(item.x), Math.trunc(item.y), item.score)
