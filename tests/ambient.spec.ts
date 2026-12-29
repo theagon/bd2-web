@@ -3,7 +3,7 @@ import { AmbientSounds, ambientPan } from '../web/ambient'
 import { ResourcePlan } from '../web/plan'
 import { Monster } from '../web/monsters'
 import { Hero, water } from '../web/movement'
-import type { Episode, World } from '../web/world'
+import { isTerrificSample, type Episode, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -394,5 +394,104 @@ test('browser room enters local and global ambient playback', async ({ page }: {
       page.evaluate(() => (window as Window & { soundStarts?: number }).soundStarts ?? 0),
     )
     .toBeGreaterThanOrEqual(2)
+  expect(errors).toEqual([])
+})
+
+
+test('Terrific samples use exported metadata with the v4 pack fallback', () => {
+  expect(isTerrificSample(undefined, 'Forest.Wolf')).toBe(true)
+  expect(isTerrificSample(undefined, 'Mines.Rumble')).toBe(true)
+  expect(isTerrificSample(undefined, 'Forest.Owl')).toBe(false)
+  expect(isTerrificSample({ terrificSamples: ['Cave.Howl'] }, 'cave.howl')).toBe(true)
+  expect(isTerrificSample({ terrificSamples: ['Cave.Howl'] }, 'Forest.Wolf')).toBe(false)
+  expect(isTerrificSample({ terrificSamples: [] }, 'Mines.Rumble')).toBe(false)
+})
+
+test('parent mode mutes TERRIFIC sounds until it is disabled again', async ({ page }: { page: Page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    localStorage.setItem('bd2.settings', JSON.stringify({ parentMode: true }))
+    const state = window as Window & { soundStarts?: number; Phaser?: typeof Phaser }
+    state.soundStarts = 0
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+      state.soundStarts = (state.soundStarts ?? 0) + 1
+      return start.apply(this, args)
+    }
+    let phaser: typeof Phaser | undefined
+    Object.defineProperty(window, 'Phaser', {
+      configurable: true,
+      get: () => phaser,
+      set: (value) => {
+        phaser = value
+        const Original = value?.Game
+        if (!Original || (Original as { __bd2Captured?: boolean }).__bd2Captured) return
+        function CapturedGame(this: unknown, ...args: ConstructorParameters<typeof Original>) {
+          const game = new Original(...args)
+          ;(window as unknown as { __bd2game?: unknown }).__bd2game = game
+          return game
+        }
+        CapturedGame.prototype = Original.prototype
+        Object.setPrototypeOf(CapturedGame, Original)
+        ;(CapturedGame as { __bd2Captured?: boolean }).__bd2Captured = true
+        value.Game = CapturedGame as typeof Original
+      },
+    })
+  })
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const episode: Episode = await response.json()
+    const room = episode.rooms[episode.start]
+    room.sounds = []
+    room.links = []
+    episode.globalSounds = {
+      'Sound 0': {
+        Name: 'Forest.Wolf',
+        PosX: '400',
+        PosY: '100',
+        Volume: '80',
+        Period_min: '500',
+        Period_max: '500',
+      },
+    }
+    await route.fulfill({ response, json: episode })
+  })
+  await page.goto(url + '?episode=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', String(base.start))
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = (window as unknown as { __bd2game?: { scene: { scenes: { frameCounter: number }[] } } })
+          .__bd2game?.scene.scenes[0]
+        return state?.frameCounter ?? 0
+      }),
+    )
+    .toBeGreaterThan(120)
+  expect(
+    await page.evaluate(() => (window as Window & { soundStarts?: number }).soundStarts ?? 0),
+  ).toBe(0)
+
+  await page.evaluate(() => {
+    const state = (window as unknown as {
+      __bd2game: {
+        scene: {
+          scenes: {
+            settings: { data: { parentMode: boolean } }
+            ambientTime: number
+            ambient: { global: { nextTime: number }[] }
+          }[]
+        }
+      }
+    }).__bd2game.scene.scenes[0]
+    state.settings.data.parentMode = false
+    state.ambient.global[0].nextTime = state.ambientTime + 1
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as Window & { soundStarts?: number }).soundStarts ?? 0),
+    )
+    .toBeGreaterThan(0)
   expect(errors).toEqual([])
 })

@@ -65,12 +65,25 @@ export type World = {
   goods: import('./shop').Product[]
   items?: Record<string, import('./items').ItemDefinition>
   samples: Record<string, string>
+  terrificSamples?: string[]
   strings?: Record<string, string>
   arsenal: Record<string, { size: [number, number]; levels: Weapon[] }>
   defaults: Record<
     string,
     { offset: [number, number]; slots: { slot: number; weapon: string; level: number }[] }
   >
+}
+
+export const FALLBACK_TERRIFIC_SAMPLES = ['forest.wolf', 'mines.rumble']
+
+export function isTerrificSample(
+  world: Pick<World, 'terrificSamples'> | undefined,
+  name: string,
+) {
+  const id = name.toLowerCase()
+  return (world?.terrificSamples ?? FALLBACK_TERRIFIC_SAMPLES).some(
+    (sample) => sample.toLowerCase() === id,
+  )
 }
 
 export function paint(
