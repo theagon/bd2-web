@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures'
+import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
@@ -278,4 +279,93 @@ test('touch map button stays outside the playfield, hides in menus and toggles t
   await expect(canvas).not.toHaveAttribute('data-screen')
   await expect(map).toBeVisible()
   expect(errors).toEqual([])
+})
+
+
+async function holdTouch(page: import('@playwright/test').Page, selector: string, ms: number) {
+  const box = (await page.locator(selector).boundingBox())!
+  const client = await page.context().newCDPSession(page)
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await page.waitForTimeout(ms)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await client.detach()
+}
+
+
+async function captureGame(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    let phaser: any
+    Object.defineProperty(window, 'Phaser', {
+      configurable: true,
+      get: () => phaser,
+      set: (value) => {
+        phaser = value
+        const Original = value?.Game
+        if (!Original || Original.__bd2Captured) return
+        function CapturedGame(...args: unknown[]) {
+          const game = new Original(...args)
+          ;(window as any).__bd2game = game
+          return game
+        }
+        CapturedGame.prototype = Original.prototype
+        Object.setPrototypeOf(CapturedGame, Original)
+        CapturedGame.__bd2Captured = true
+        value.Game = CapturedGame
+      },
+    })
+  })
+}
+
+test('holding a touch direction repeats in the main menu', async ({ page }) => {
+  await captureGame(page)
+  await page.goto(url + '?touch=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
+  await page.locator('#attack').tap()
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await page.waitForTimeout(200)
+  await holdTouch(page, '#dpad [data-code="ArrowDown"]', 650)
+  const selection = await page.evaluate(
+    () => (window as any).__bd2game.scene.scenes[0].menuSelection,
+  )
+  expect(selection).toBeGreaterThan(1)
+})
+
+test('holding a touch direction repeats in the shop', async ({ page }) => {
+  test.setTimeout(45000)
+  await captureGame(page)
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const episode: Episode = await response.json()
+    const room = episode.rooms[episode.start]
+    room.enemies = []
+    room.items = []
+    room.messages = []
+    room.hazards = {}
+    room.clear = 0
+    episode.portals = [
+      { room: episode.start, id: 1, x: 362, y: 340, disabled: false, kind: 2, dest: 0 },
+    ]
+    await route.fulfill({ response, json: episode })
+  })
+  await page.goto(url + '?episode=1&hero=1')
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-room', '965')
+  await page.waitForTimeout(250)
+  await holdTouch(page, '#dpad [data-code="ArrowDown"]', 350)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = (window as any).__bd2game.scene.scenes[0]
+        return scene.shop?.active && scene.shop.phase === 'buy'
+      }),
+    )
+    .toBe(true)
+  await page.waitForTimeout(200)
+  await holdTouch(page, '#dpad [data-code="ArrowRight"]', 650)
+  const cursor = await page.evaluate(
+    () => (window as any).__bd2game.scene.scenes[0].shop.cursor,
+  )
+  expect(cursor).toBeGreaterThan(1)
 })

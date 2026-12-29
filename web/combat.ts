@@ -44,7 +44,6 @@ export class Combat {
   immune = 0
   private frame = 0
   private attackUntil = 0
-  private attackSlot = 0
   private originals = new Map<Enemy, { max: number; revive: number }>()
   private rooms = new Map<number, RoomState>()
   private current = -1
@@ -59,7 +58,7 @@ export class Combat {
   }
   get motion() {
     return this.strike
-      ? 'strike' + (1 + this.attackSlot)
+      ? 'strike' + (1 + this.inv.belt.current)
       : this.hero.action === 'go1'
         ? 'go' + (this.inv.belt.current + 1)
         : this.hero.action
@@ -395,8 +394,7 @@ export class Combat {
     const owner = { body, dir: this.hero.direction === 'left' ? -1 : 1, type: inv.name, hostile: false }
     if (inv.has('Ring5')) this.fireWeapon(owner, slot)
     if (fire && !this.strike && slot.ready < this.now) {
-      this.attackSlot = inv.belt.current
-      const seq = this.world.clips[inv.name].timeline['strike' + (1 + this.attackSlot) + 'left']
+      const seq = this.world.clips[inv.name].timeline['strike' + (1 + inv.belt.current) + 'left']
       let duration = 0
       for (const [, ms, event] of seq) {
         duration += ms

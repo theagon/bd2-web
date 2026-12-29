@@ -1,6 +1,8 @@
 import type Phaser from 'phaser'
 import type { World } from './world'
 import { playSound } from './sound'
+import { CursorAnimator } from './cursor'
+import { centered, measureText } from './draw'
 
 export type Product = {
   name: string
@@ -190,6 +192,8 @@ export class Shop {
   private hero: Phaser.GameObjects.Sprite
   private arrow: Phaser.GameObjects.Sprite
   private phase: 'enter' | 'buy' | 'machine' | 'exit' = 'enter'
+  private arrowCursor = new CursorAnimator(16, 3000)
+  private arrowClock = 0
   private nextVoice = 0
   private nextWave = 0
   private question = 0
@@ -237,7 +241,7 @@ export class Shop {
     this.nextWave = 0
     this.cast.setVisible(true)
     this.front.setVisible(true)
-    this.arrow.setVisible(false).stop().setFrame(0)
+    this.arrow.setVisible(false).setFrame(0)
     this.hero.setTexture(this.inv.name + 'Shop')
     this.hero.x = DWARF_START_X
     this.hero.play(this.inv.name + 'Shopgo1left')
@@ -270,14 +274,14 @@ export class Shop {
   private move(step: number) {
     this.cursor = (this.cursor + 8 + step) % 8
     this.counter = 0
-    this.arrow.stop().setFrame(0)
+    this.arrow.setFrame(0)
     this.draw()
   }
   private swap() {
     if (this.phase !== 'buy') return
     this.inv.swapDwarf()
     this.counter = 0
-    this.arrow.stop().setFrame(0)
+    this.arrow.setFrame(0)
     this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
     this.refresh()
     this.draw()
@@ -287,8 +291,8 @@ export class Shop {
     if (this.phase !== 'machine') return
     this.phase = 'buy'
     this.counter = 0
-    this.arrow.stop().setFrame(0)
-    this.updateArrow()
+    this.arrow.setVisible(true).setFrame(0)
+    this.placeArrow()
   }
   private close() {
     this.phase = 'exit'
@@ -346,9 +350,10 @@ export class Shop {
     while (this.time >= 16) {
       this.time -= 16
       this.ticks++
+      this.arrowClock++
       if (this.phase === 'buy') {
-        this.counter++
         this.updateArrow()
+        this.counter++
         this.pollHeld()
         continue
       }
@@ -368,7 +373,8 @@ export class Shop {
       this.phase = 'buy'
       this.counter = 0
       this.hero.play(this.inv.name + 'Shopstayleft')
-      this.updateArrow()
+      this.arrow.setVisible(true).setFrame(0)
+      this.placeArrow()
     }
   }
   private updateArrow() {
@@ -378,8 +384,8 @@ export class Shop {
     }
     this.arrow.setVisible(true)
     this.placeArrow()
-    if (this.counter < ARROW_IDLE) this.arrow.stop().setFrame(0)
-    else if (!this.arrow.anims.isPlaying) this.arrow.play('ArrowUpgoleft')
+    this.arrowCursor.update(this.arrowClock)
+    this.arrow.setFrame(this.counter < ARROW_IDLE ? 0 : this.arrowCursor.frame)
   }
   private placeArrow() {
     const offset = this.cursor > 0 && this.cursor < 7 ? 150 : 20
@@ -401,8 +407,7 @@ export class Shop {
     const texture = this.scene.textures.createCanvas(key, 800, 600)!
     const ctx = texture.context
     const title = this.strings.ShopTitle || 'Vivarus-the-merchant'
-    ctx.font = '30px "Zepplin"'
-    const titleX = Math.trunc((800 - ctx.measureText(title).width) / 2) - 10
+    const titleX = centered(measureText(ctx, title, 30, 'Zepplin')) - 10
     const baseY = 60
     shadowText(ctx, title, titleX, baseY, 30, SHOP_TITLE_COLOR)
     this.inv.stock.forEach((p, i) => {
@@ -418,8 +423,7 @@ export class Shop {
     shadowText(ctx, this.strings.ShopGame || 'Slot machine', SPOT_X[0], SPOT_Y[0], 20, LABEL_COLOR)
     shadowText(ctx, this.strings.ShopExit || 'Leave shop', SPOT_X[7], SPOT_Y[7], 20, LABEL_COLOR)
     const hint = 'Change hero: C / click or tap dwarf'
-    ctx.font = '20px "Zepplin"'
-    const hintX = Math.trunc((800 - ctx.measureText(hint).width) / 2)
+    const hintX = centered(measureText(ctx, hint, 20, 'Zepplin'))
     shadowText(ctx, hint, hintX, SPOT_Y[0], 20, LABEL_COLOR)
     texture.refresh()
     layer.add(a.image(0, 0, key).setOrigin(0))
@@ -431,7 +435,7 @@ export class Shop {
       rect.on('pointerdown', () => {
         this.cursor = i
         this.counter = 0
-        this.arrow.stop().setFrame(0)
+        this.arrow.setFrame(0)
         this.select()
       })
       layer.add(rect)

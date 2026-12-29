@@ -60,7 +60,8 @@ export function drawText(
     const runs = parseRuns(line, color)
     let width = 0
     for (const run of runs) width += ctx.measureText(run.text).width
-    let cursor = align === 'center' ? Math.round(x - width / 2) : align === 'right' ? Math.round(x - width) : x
+    const rounded = Math.round(width)
+    let cursor = align === 'center' ? Math.trunc(x - rounded / 2) : align === 'right' ? Math.trunc(x - rounded) : x
     const baseline = Math.round(y + lineIndex * lineHeight)
     ctx.textAlign = 'left'
     if (shadow) {
@@ -85,7 +86,11 @@ export function measureText(ctx: CanvasRenderingContext2D, text: string, size: n
   ctx.font = `${bold ? 'bold ' : ''}${size}px "${family}", Arial, sans-serif`
   const width = ctx.measureText(text).width
   ctx.restore()
-  return width
+  return Math.round(width)
+}
+
+export function centered(width: number) {
+  return Math.trunc((800 - Math.round(width)) / 2)
 }
 
 export function formatText(template: string, ...values: (string | number)[]) {
