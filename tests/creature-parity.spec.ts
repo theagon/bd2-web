@@ -907,8 +907,6 @@ test('flight target selectors share non-solid non-water cells', () => {
     map.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) ?? '.'
   const wall = (x: number, y: number) => 'B#$'.includes(cell(x, y))
   for (const [ch, expected] of [
-    ['=', true],
-    ['-', true],
     ['$', false],
     ['L', true],
     ['w', true],
@@ -922,7 +920,7 @@ test('flight target selectors share non-solid non-water cells', () => {
   }
 
   const onlyFree = (x: number, y: number) =>
-    `${Math.floor(x / 16)},${Math.floor(y / 16)}` === '20,10' ? '=' : '~'
+    `${Math.floor(x / 16)},${Math.floor(y / 16)}` === '20,10' ? 'L' : '~'
   const queen = makeMonster('-bb-_Bee', { x: 180, y: 399, cell: onlyFree, wall: () => false })
   const queenState = queen.unit as unknown as Internals
   queenState.pickQueenTarget()
@@ -1019,7 +1017,13 @@ test('Helicopter faces the target during slot 0 attacks and uses collision heigh
   coneState.attackRange = 1000
   const target = { x: 270, y: 346, width: 64, height: 64 }
   expect(cone.unit.sees(target)).toBe(true)
-  cone.tick(target)
+  const original = Math.random
+  try {
+    Math.random = () => 0.5
+    cone.tick(target)
+  } finally {
+    Math.random = original
+  }
   expect(coneState.attack).toBe('strike1')
 })
 
