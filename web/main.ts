@@ -1,5 +1,6 @@
 import { bindControls } from './controls'
-import { touchEnabled, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
+import { mountPhone } from './phone'
+import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
 import { Cheat, CheatInput } from './cheats'
@@ -277,6 +278,7 @@ class Game extends Phaser.Scene {
   private combat!: Combat
   private player!: Phaser.GameObjects.Sprite
   private controls!: ReturnType<typeof bindControls>
+  private phone?: ReturnType<typeof mountPhone>
   private episode!: Episode
   private objects!: Phaser.GameObjects.Container
   private units!: Phaser.GameObjects.Container
@@ -387,10 +389,13 @@ class Game extends Phaser.Scene {
   init() {
     this.controls = bindControls(touchHeld, highlightKeys, {
       isBound: (code) => ACTIONS.some((action) => this.settings.data.keys[action] === code),
-      ignore: (event) =>
-        event.target instanceof HTMLButtonElement ||
-        event.target instanceof HTMLAnchorElement ||
-        event.target instanceof HTMLInputElement,
+      ignore: ({ target, code }) => {
+        if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
+        if (!(target instanceof HTMLButtonElement)) return false
+        if (!target.closest('#controls-overlay')) return true
+        // Dismissing the picker restores focus to its button. Keep gameplay shortcuts live.
+        return code !== 'Escape' && !this.isNextWeaponKey(code)
+      },
       onKeyDown: (event, fresh) => {
         if (!this.started) return
         if (
@@ -516,7 +521,7 @@ class Game extends Phaser.Scene {
     this.units = this.add.container().setDepth(-2)
     this.player = this.add.sprite(this.hero.x, this.hero.y, character).setOrigin(0.5, 1)
     this.setPlayerOrigin()
-    this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
+    const panel = this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
     this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
@@ -538,8 +543,8 @@ class Game extends Phaser.Scene {
     this.dialog = this.add.container().setVisible(false).setDepth(2000)
     this.uiTexture = this.textures.createCanvas('ui-overlay', 800, 600)!
     this.uiImage = this.add.image(0, 0, 'ui-overlay').setOrigin(0).setDepth(1000).setVisible(false)
-    const action = (code: string) => this.action(code)
-    bindTouch(action)
+    bindTouch((code) => this.action(code))
+    if (touchEnabled) this.setupPhone(panel)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
       this.pointerDown(pointer.x, pointer.y),
     )
@@ -554,6 +559,53 @@ class Game extends Phaser.Scene {
         this.showScreen('title')
       }
     }
+  }
+
+  private setupPhone(panel: Phaser.GameObjects.Image) {
+    const phone = mountPhone({
+      hero: this.hero,
+      inventory: this.inv,
+      plan: this.assets.plan,
+      playing: () =>
+        this.screen === 'none' &&
+        !this.dialogMode &&
+        this.openMessage === null &&
+        !this.shop?.active &&
+        !this.machine?.active,
+      canChooseLayout: () =>
+        !this.dialogMode && (this.screen === 'title' || this.screen === 'menu' || this.screen === 'exit'),
+      loading: () => this.assets.waiting,
+      canEnter: () => {
+        const portal = this.availablePortal()
+        return !!portal && portal.kind !== 1 && !this.hero.ladder
+      },
+      keys: () => [this.found, this.episode.keys],
+      ammo: (slot) => (this.unlimited(slot) ? '' : String(slot.remaining)),
+      selectWeapon: (slot) => {
+        this.combat.selectWeapon(slot)
+        this.showHud()
+      },
+      openGameMenu: () => this.action('Escape'),
+      openMap: () => this.action('MapToggle'),
+      clearInput: () => {
+        clearTouch()
+        this.controls.clear()
+      },
+      showPanel: (visible) => {
+        panel.setVisible(visible)
+        this.hud.setVisible(visible)
+        if (visible) this.scale.refresh()
+      },
+      setBossBarY: (y) => this.combat.setBossBarY(y),
+      delta: () => this.game.loop.delta,
+    })
+    this.phone = phone
+    this.events.on('postupdate', phone.refresh)
+    this.events.once('shutdown', () => {
+      this.events.off('postupdate', phone.refresh)
+      phone.destroy()
+      this.phone = undefined
+    })
   }
 
   private openShop() {
@@ -1454,6 +1506,11 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private isNextWeaponKey(code: string) {
+    const next = this.settings.data.keys.next
+    return (!!next && code === next) || (next === DEFAULT_KEYS.next && code === 'KeyX')
+  }
+
   private gameplayKey(code: string) {
     if (
       code === 'MapToggle' ||
@@ -1479,12 +1536,7 @@ class Game extends Phaser.Scene {
       this.showHud()
       return
     }
-    const nextKey = this.settings.data.keys.next
-    if (
-      code === 'WeaponNext' ||
-      (!!nextKey && code === nextKey) ||
-      (nextKey === DEFAULT_KEYS.next && code === 'KeyX')
-    ) {
+    if (code === 'WeaponNext' || this.isNextWeaponKey(code)) {
       if (!this.combat.strike) this.inv.change(1)
       this.showHud()
     }
@@ -1952,6 +2004,7 @@ class Game extends Phaser.Scene {
       (!!code && this.controls.isPressed(code)) ||
       (!!numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) ||
       touchHeld(TOUCH_CODES[action]) ||
+      !!this.phone?.held(TOUCH_CODES[action]) ||
       this.gamepad.isDown(action)
     )
   }
@@ -3017,6 +3070,19 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private availablePortal() {
+    if (this.gameNow < this.portalTime) return
+    const h = this.hero
+    const portals = this.episode.portals
+    const p = portals.find(
+      (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
+    )
+    if (!p || (p.kind === 3 ? this.found < this.episode.keys : p.disabled)) return
+    if (p.kind === 2) return p
+    const dest = portals.find((t) => t.id === p.dest)
+    if (dest && this.episode.rooms[dest.room]) return p
+  }
+
   private teleport() {
     const world: World = this.cache.json.get('world')
     const timeline = world.clips.Teleport.timeline.goleft
@@ -3042,14 +3108,10 @@ class Game extends Phaser.Scene {
       state.time += 16
       this.portalFrames.set(item, state)
     }
-    if (this.gameNow < this.portalTime) return
+    const p = this.availablePortal()
+    if (!p || (p.kind !== 1 && !this.down('down') && !this.phone?.enterPressed())) return
     const h = this.hero
     const portals = this.episode.portals
-    const p = portals.find(
-      (t) => t.room === h.room && h.x >= t.x && h.x < t.x + 64 && h.y >= t.y && h.y < t.y + 64,
-    )
-    if (!p || (p.kind !== 1 && !this.down('down'))) return
-    if (p.kind === 3 ? this.found < this.episode.keys : p.disabled) return
     if (p.kind === 2) {
       this.playSample('level.teleport', this.settings.data.musicVolume, 50)
       this.portalTime = this.gameNow + 5000
@@ -3163,7 +3225,7 @@ class Game extends Phaser.Scene {
     h.tick(
       +this.down('right') - +this.down('left'),
       this.down('jump'),
-      +this.down('down') - +this.down('up'),
+      Number(this.down('down') || this.phone?.descending()) - Number(this.down('up')),
       this.combat.strike,
     )
     this.teleport()
@@ -3202,11 +3264,12 @@ class Game extends Phaser.Scene {
       ].join()
     const old = state()
     const lives = this.inv.lives
+    const weapon = this.inv.weapon
     this.combat.tick(this.down('fire'), this.frameCounter)
     this.sparkleItems()
     this.ambient.update(this.ambientTime)
     if (this.inv.lives < lives || this.inv.hp <= 0) this.stats.death(h.room)
-    if (old !== state()) this.showHud()
+    if (old !== state() || weapon !== this.inv.weapon) this.showHud()
     this.lightRoom(room)
     const message = touchedMessage(this.episode.rooms[h.room].messages, h.x, h.y)
     if (message) {
@@ -3226,7 +3289,7 @@ class Game extends Phaser.Scene {
   }
 
   update(_: number, delta: number) {
-    if (!this.started || this.assets.waiting) return
+    if (!this.started || this.assets.waiting || this.phone?.frozen()) return
     this.pollGamepad()
     if (this.openMessage !== null) {
       if (this.down('fire')) this.closeMessageOverlay()
@@ -3299,7 +3362,9 @@ class Game extends Phaser.Scene {
         this.down('up') ||
         this.down('down') ||
         this.down('jump') ||
-        this.down('fire')
+        this.down('fire') ||
+        !!this.phone?.descending() ||
+        !!this.phone?.enterPressed()
       this.stats.clock.tick(Math.min(delta, 250), input)
     }
     this.elapsed += Math.min(delta, 100)
@@ -3316,6 +3381,7 @@ class Game extends Phaser.Scene {
       this.tick()
       this.updateHud()
       finishInputTick()
+      this.phone?.finishTick()
     }
     const h = this.hero
     if (this.assets.waiting) return

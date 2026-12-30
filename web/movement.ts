@@ -111,7 +111,7 @@ export class Hero {
     return 'HL%h'.includes(this.cell(x, y) || '.')
   }
 
-  private enterLadder(vertical: number) {
+  private ladderEntry(vertical: number) {
     const x = Math.floor(this.x / 16) * 16,
       y = Math.floor(this.y / 16) * 16
     if (this.rung(x, y) ? vertical !== -1 : vertical !== 1 || !this.rung(x, this.y + 1)) return
@@ -121,9 +121,22 @@ export class Hero {
     if (this.rung(x - 16, y + 32)) up = 1
     if (this.rung(x + 16, y + 32)) up = -1
     if (!up) return
-    this.slope = up
-    this.anchorY = y + (vertical > 0 ? 16 : 0)
-    this.anchorX = x + 8 + (this.rung(x + 16, this.anchorY) ? 16 : 0) + (up < 0 ? -16 : 0)
+    const anchorY = y + (vertical > 0 ? 16 : 0)
+    const anchorX = x + 8 + (this.rung(x + 16, anchorY) ? 16 : 0) + (up < 0 ? -16 : 0)
+    return { slope: up, anchorX, anchorY }
+  }
+
+  canClimb(vertical: -1 | 1) {
+    if (this.ladder) return true
+    return !this.ascent && !!(this.riding || this.floor(this.y)) && !!this.ladderEntry(vertical)
+  }
+
+  private enterLadder(vertical: number) {
+    const entry = this.ladderEntry(vertical)
+    if (!entry) return
+    this.slope = entry.slope
+    this.anchorX = entry.anchorX
+    this.anchorY = entry.anchorY
     this.ladder = true
     this.riding = undefined
   }

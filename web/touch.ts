@@ -21,7 +21,7 @@ function refresh() {
   for (const button of pad.querySelectorAll<HTMLElement>('[data-code]'))
     button.classList.toggle('pressed', [...pointers.values()].includes(button.dataset.code!))
 }
-function clear() {
+export function clearTouch() {
   taps.clear()
   pointers.clear()
   refresh()
@@ -29,7 +29,7 @@ function clear() {
 export function touchMode(menu: boolean) {
   if (menu === select) return
   select = menu
-  clear()
+  clearTouch()
   pad.classList.toggle('selecting', menu)
   document.querySelector('#jump span')!.textContent = menu ? 'Back' : 'Jump'
   document.querySelector('#attack span')!.textContent = menu ? 'OK' : 'Attack'
@@ -51,7 +51,7 @@ function press(id: number, code: string) {
 }
 export function bindTouch(action: (code: string) => void) {
   dispatch = action
-  clear()
+  clearTouch()
 }
 if (touchEnabled) {
   pad.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -67,7 +67,8 @@ if (touchEnabled) {
     { passive: false },
   )
   const keepsClick = (target: EventTarget | null) =>
-    target instanceof Element && !!target.closest('a, #fullscreen, #loading, #fullscreen-help')
+    target instanceof Element &&
+    !!target.closest('a, #fullscreen, #loading, #fullscreen-help, #phone-menu, #rotatePhone, #layout-button')
   let multiTouch = false
   let lastTouchEnd = -1
   document.addEventListener(
@@ -116,10 +117,10 @@ if (touchEnabled) {
   pad.addEventListener('pointerup', release)
   pad.addEventListener('pointercancel', release)
   pad.addEventListener('lostpointercapture', release)
-  window.addEventListener('blur', clear)
-  document.addEventListener('visibilitychange', clear)
+  window.addEventListener('blur', clearTouch)
+  document.addEventListener('visibilitychange', clearTouch)
   window.addEventListener('orientationchange', () => {
-    clear()
+    clearTouch()
     window.scrollTo(0, 0)
   })
 }

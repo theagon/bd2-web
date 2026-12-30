@@ -136,8 +136,12 @@ test('walls at a room edge block crossing into the neighbouring room', () => {
 test('diagonal stairs follow horizontal input and prevent jumping', () => {
   const { h, put } = arena()
   for (let i = 0; i < 7; i++) put(10 + i, 24 - i, 'H')
+  expect(h.canClimb(-1)).toBe(true)
+  expect(h.canClimb(1)).toBe(false)
+  expect(h.ladder).toBe(false)
   h.tick(0, false, -1)
   expect(h.ladder).toBe(true)
+  expect(h.canClimb(1)).toBe(true)
   expect(h.y).toBe(384)
   h.tick(1, true, 1)
   expect([h.x, h.y, h.ascent]).toEqual([170, 382, 0])

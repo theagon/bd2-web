@@ -88,6 +88,11 @@ export class Inventory {
   has(name: string) {
     return this.belt.slots.some((s) => s?.name === name)
   }
+  equip(slot: Slot) {
+    // Identity prevents a queued choice from surviving a load or dwarf change.
+    const index = this.belt.slots.indexOf(slot)
+    if (index >= 0 && !slot.item && slot.remaining > 0) this.belt.current = index
+  }
   change(step: number) {
     const b = this.belt
     for (let i = 1; i <= 6; i++) {

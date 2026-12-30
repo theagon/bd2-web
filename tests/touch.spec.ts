@@ -1,9 +1,14 @@
-import { test, expect } from './fixtures'
+import { test, expect, type Page } from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
 
+async function useClassicLayout(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('bd2.touch.layout', 'classic'))
+}
+
 test('phone controls stay outside the playfield in either orientation', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
@@ -33,6 +38,7 @@ test('phone controls stay outside the playfield in either orientation', async ({
 })
 
 test('phone viewport stays at 1x and resists pinch, double-tap and pan', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
@@ -93,6 +99,7 @@ test('phone viewport stays at 1x and resists pinch, double-tap and pan', async (
 })
 
 test('gesture guards keep ordinary button taps working', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   const button = page.locator('#fullscreen')
@@ -103,6 +110,7 @@ test('gesture guards keep ordinary button taps working', async ({ page }) => {
 })
 
 test('two fingers, independent release, room transition, cancel and menu', async ({ page }) => {
+  await useClassicLayout(page)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url + '?episode=1')
@@ -197,9 +205,12 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
   await expect(page).toHaveURL(/[?]episode=1&hero=2&touch=1/)
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
+  await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect(page.locator('#pad')).toBeHidden()
 })
 
 test('touch fullscreen button stays visible when the auto-hide timer fires', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   const button = page.locator('#fullscreen')
@@ -210,6 +221,7 @@ test('touch fullscreen button stays visible when the auto-hide timer fires', asy
 })
 
 test('touch full screen without Fullscreen API shows Home Screen help', async ({ page }) => {
+  await useClassicLayout(page)
   await page.addInitScript(() => {
     Object.defineProperties(document, {
       fullscreenEnabled: { configurable: true, get: () => false },
@@ -239,6 +251,7 @@ test('touch full screen without Fullscreen API shows Home Screen help', async ({
 test('touch map button stays outside the playfield, hides in menus and toggles the map', async ({
   page,
 }) => {
+  await useClassicLayout(page)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url + '?touch=1')

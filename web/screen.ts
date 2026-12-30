@@ -35,9 +35,9 @@ const webkitRoot = root as HTMLElement & {
 const standalone =
   matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true
-const fullscreenElement = () =>
+export const fullscreenElement = () =>
   document.fullscreenElement || webkitDocument.webkitFullscreenElement || null
-const canFullscreen =
+export const canFullscreen =
   !!(document.fullscreenEnabled || webkitDocument.webkitFullscreenEnabled) &&
   !!(root.requestFullscreen || webkitRoot.webkitRequestFullscreen)
 overlay.style.backgroundImage = `url("${loadingArt}")`
@@ -73,7 +73,7 @@ function showControl() {
   if (fullscreenElement() || window.innerWidth < 918)
     timeout = window.setTimeout(() => button.classList.add('quiet'), 2200)
 }
-async function toggle() {
+export async function toggleFullscreen() {
   if (!canFullscreen) {
     if (!help) return
     help.hidden = false
@@ -109,7 +109,7 @@ function syncControl() {
 const showHelp = touchEnabled && !canFullscreen && !standalone
 if (canFullscreen || showHelp) {
   button.hidden = false
-  button.onclick = toggle
+  button.onclick = toggleFullscreen
   if (showHelp) {
     button.setAttribute('aria-label', 'Play full screen')
     button.title = 'Play full screen'
@@ -127,7 +127,7 @@ if (canFullscreen || showHelp) {
     document.addEventListener('webkitfullscreenchange', syncControl)
     window.addEventListener('keydown', (event) => {
       if (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
-        void toggle()
+        void toggleFullscreen()
     })
     for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
     showControl()

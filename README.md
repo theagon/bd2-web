@@ -60,9 +60,19 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 
 Choose **Begin play**, **Load game**, **Top scores**, **Options**, **How to play**, **Credits** or **Exit** from the main menu. Episode select starts with the hero choice and remembers completed episodes; each episode shows a preview image, locked episodes are dimmed and selecting one shows how to unlock it. Options hold music and sound volume, detail level, parent mode, gamepad input and rebindable keys. Settings and the top-ten score table stay in the browser. Parents can turn on parent mode to hide the cage scenery and brighten the room lighting. The map overlay shows visited rooms, while the Compass, Pendant and Map permanent items reveal remaining keys, portals and every room. Esc in a room opens a pause menu with Return, Options, Save, Load and Exit to main menu.
 
-On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. Use the fullscreen button beside Pause where the browser supports fullscreen; iPhone and iPad Safari keep their toolbar on web pages, so the button shows how to add the game to your Home Screen and open it without the toolbar. The Map button sits outside the playfield and hides while a menu is open. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
+### Playing on a phone
 
-![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
+Turn your phone sideways for **Full Screen**, the default touch layout. Slide your left thumb between the arrows to walk. Use your right thumb to jump, then slide onto the weapon to attack in the air. Climb and Enter appear when you can use them.
+
+The attack button shows your equipped weapon. Once you have a second weapon, tap the switcher beside Pause to choose one. You can also drag left from the switcher and release over a weapon, or hold the switcher to pin the belt. Tap the switcher again to collapse it.
+
+![Full Screen with movement on the left and Jump and Attack on the right](docs/screenshots/mobile.jpg)
+
+Use **Pause** for the map, game menu or **Classic** layout. Classic keeps the whole room visible and puts controls outside it. Choose **Layout** on the title or pause menu to switch back. The browser remembers your choice. In portrait you can turn the phone or play Classic upright.
+
+The browser fullscreen button on the title screen controls the browser bars separately. Where fullscreen is unavailable, the button shows how to add the game to your Home Screen.
+
+[Keyboard layout](docs/screenshots/desktop.jpg) · [Classic touch layout](docs/screenshots/touch.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
 
 ![Deluxe main menu, options, map and episode completion screens](docs/screenshots/deluxe.jpg)
 
