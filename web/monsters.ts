@@ -510,9 +510,16 @@ export class Monster implements Shooter {
       this.floating = false
       return
     }
+    const startX = s.x
     let tries = 0
-    while (this.isWallAhead() && tries <= 100000) {
-      s.x += this.dir > 0 ? -1 : 1
+    while (this.isWallAhead() && tries < 800) {
+      const next = s.x + (this.dir > 0 ? -1 : 1)
+      if (next < 0 || next > 799) break
+      s.x = next
+      if (!this.isOnGround(0)) {
+        s.x = startX
+        break
+      }
       tries++
     }
     this.reverse()
@@ -555,8 +562,10 @@ export class Monster implements Shooter {
       this.stepThroughWall(move)
       return
     }
+    const startX = s.x
     s.x += this.dir * speed
     if (this.isWallAhead()) {
+      if (!this.isOnGround(0)) s.x = startX
       this.stepThroughWall(move)
       return
     }
@@ -579,6 +588,7 @@ export class Monster implements Shooter {
     }
     s.x -= probe
     if (shouldTurn) {
+      s.x = startX
       this.reverse()
       return
     }
