@@ -2952,7 +2952,7 @@ class Game extends Phaser.Scene {
     for (const roomId of [...this.neighborIds(id), id]) {
       const room = this.episode.rooms[roomId]
       if (!room) continue
-      const { removed, score } = updateRoomItems(
+      const { removed, score, popups } = updateRoomItems(
         room,
         this.itemStates,
         this.picked,
@@ -2962,6 +2962,8 @@ class Game extends Phaser.Scene {
         this.inv.score += score
         scored = true
       }
+      for (const popup of popups)
+        this.combat.popups.add(popup.x, popup.y, popup.value)
       for (const item of removed) {
         this.picked.add(item)
         if (roomId !== id) continue

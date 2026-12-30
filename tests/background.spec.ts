@@ -273,14 +273,18 @@ test('item motion follows the last breakable, drops dig hints and handles bounde
   const states = new Map<Item, ItemState>()
   const picked = new Set<Item>()
   let result = updateRoomItems(room, states, picked, 0)
-  expect(result).toEqual({ removed: [room.items[2]], score: 0 })
+  expect(result).toEqual({ removed: [room.items[2]], score: 0, popups: [] })
   picked.add(room.items[2])
   expect(room.items[0].x).toBe(372)
   expect(room.items[0].y).toBe(216)
 
   room.layers = room.layers.filter((layer) => layer[4] !== 'break')
   result = updateRoomItems(room, states, picked, 16)
-  expect(result).toEqual({ removed: [room.items[0]], score: 500 })
+  expect(result).toEqual({
+    removed: [room.items[0]],
+    score: 500,
+    popups: [{ x: 372, y: 216, value: 500 }],
+  })
 
   const item: Item = { name: 'GemRed', x: 100, y: 100, score: 10 }
   const target = new Map<Item, ItemState>()
@@ -303,9 +307,31 @@ test('item motion follows the last breakable, drops dig hints and handles bounde
   expect(popped.y).toBeGreaterThan(300)
 })
 
-test('a neighbouring ArrowDig disappears and awards its score during play', async ({ page }) => {
+test('a neighbouring ArrowDig disappears, awards its score and shows a popup', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    let phaser
+    Object.defineProperty(window, 'Phaser', {
+      configurable: true,
+      get: () => phaser,
+      set: (value) => {
+        phaser = value
+        if (value?.Game && !value.Game.__bd2Captured) {
+          const Original = value.Game
+          function CapturedGame(...args) {
+            const game = new Original(...args)
+            window.__bd2game = game
+            return game
+          }
+          CapturedGame.prototype = Original.prototype
+          Object.setPrototypeOf(CapturedGame, Original)
+          CapturedGame.__bd2Captured = true
+          value.Game = CapturedGame
+        }
+      },
+    })
+  })
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()
     const episode: Episode = await response.json()
@@ -329,6 +355,32 @@ test('a neighbouring ArrowDig disappears and awards its score during play', asyn
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = window.__bd2game?.scene.scenes[0]
+        return scene?.combat?.popups?.count ?? 0
+      }),
+    )
+    .toBe(1)
+  const popup = await page.evaluate(() => {
+    const scene = window.__bd2game?.scene.scenes[0]
+    const active = scene?.combat?.popups?.slots.find(Boolean)
+    return active
+      ? {
+          x: active.x,
+          y: active.y,
+          value: active.value,
+          digits: active.images.map((image) => image.frame.name),
+        }
+      : null
+  })
+  expect(popup).not.toBeNull()
+  expect(popup).toMatchObject({ value: 500, digits: [5, 0, 0] })
+  expect(popup!.x).toBeGreaterThan(350)
+  expect(popup!.x).toBeLessThan(410)
+  expect(popup!.y).toBeGreaterThan(200)
+  expect(popup!.y).toBeLessThanOrEqual(300)
   await page.waitForTimeout(250)
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
