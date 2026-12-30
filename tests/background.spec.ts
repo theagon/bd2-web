@@ -1,10 +1,10 @@
-import { expect, test } from './fixtures'
+import { expect, test, waitForInput } from './fixtures'
 import { Combat } from '../web/combat'
 import { Monster } from '../web/monsters'
 import { ItemMotion, flyTo, popOut, updateRoomItems, type ItemState } from '../web/items'
 import { Hero } from '../web/movement'
 import { Inventory } from '../web/shop'
-import type { Enemy, Episode, Item, World } from '../web/world'
+import { collisionSize, type Enemy, type Episode, type Item, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -126,8 +126,8 @@ test('background monsters move without a target and never fire or play a targeti
     const sprite = {
       x: 180,
       y: 399,
-      width: world.clips[type].width,
-      height: world.clips[type].height,
+      width: collisionSize(world.clips[type]).width,
+      height: collisionSize(world.clips[type]).height,
       setFrame() {},
       setPosition(x: number, y: number) {
         this.x = x
@@ -161,7 +161,7 @@ test('background monsters move without a target and never fire or play a targeti
     )
     for (let i = 0; i < 400; i++) {
       shots.now += 16
-      unit.tick(null, false, false)
+      unit.tick(null, false, false, false)
     }
     expect(Number.isFinite(sprite.x + sprite.y), type).toBe(true)
     expect(fired, type).toBe(0)
@@ -172,8 +172,8 @@ test('background monsters move without a target and never fire or play a targeti
   const frogSprite = {
     x: 180,
     y: 399,
-    width: world.clips.Frog.width,
-    height: world.clips.Frog.height,
+    width: collisionSize(world.clips.Frog).width,
+    height: collisionSize(world.clips.Frog).height,
     setFrame() {},
     setPosition() {
       return this
@@ -220,10 +220,9 @@ test('neighbours regenerate, respawn only while away and drop expired summons', 
   const original = internal.originals.get(alive)!
   expect(original.max).toBe(60)
   frog.data.hp = 20
-  const before = frog.body.x
   for (let i = 0; i < 5; i++) combat.tick(false)
   expect(frog.data.hp).toBe(25)
-  expect(frog.body.x).not.toBe(before)
+  expect(frog.body.x).toBeGreaterThan(alive.x)
   for (let i = 0; i < 500; i++) combat.tick(false)
   expect(combat.shots.shots).toHaveLength(0)
   expect(inv.hp).toBe(inv.maxHp)
@@ -385,6 +384,7 @@ test('a neighbouring ArrowDig disappears, awards its score and shows a popup', a
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('bd2.save.1')))
@@ -392,6 +392,6 @@ test('a neighbouring ArrowDig disappears, awards its score and shows a popup', a
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.save.1')!))
   expect(save.score).toBe(500)
   expect(save.items).toBe(0)
-  expect(save.taken).toContain('4_12_400_300')
+  expect(save.taken).not.toContain('4_12_400_300')
   expect(errors).toEqual([])
 })

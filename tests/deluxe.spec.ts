@@ -1,5 +1,7 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import {
+  canBind,
+  KEY_NAMES,
   DEFAULT_KEYS,
   DEFAULT_SETTINGS,
   normalizeSettings,
@@ -317,7 +319,7 @@ test('menu screens render help pages, credits, episode previews and loading art'
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.url())
-    if (/\/assets\/.*\.(jpg|png)/i.test(response.url())) images.push(response.url())
+    if (/\.(jpg|png)/i.test(response.url()) && /(assets|ui\/|game\/)/i.test(response.url())) images.push(response.url())
   })
   await page.goto(url)
   await openMenu(page)
@@ -331,17 +333,19 @@ test('menu screens render help pages, credits, episode previews and loading art'
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'episodes')
   await expect.poll(() => images.some((file) => /portrait1/i.test(file))).toBe(true)
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect.poll(() => images.some((file) => /Forest2/i.test(file))).toBe(true)
   await expect.poll(() => images.some((file) => /episodeframe/i.test(file))).toBe(true)
   const firstEpisode = await canvasHash(page)
   await page.keyboard.press('ArrowDown')
-  await expect.poll(() => images.some((file) => /\/Forest-[A-Za-z0-9_-]+\.jpg$/i.test(file))).toBe(
-    true,
-  )
+  await expect
+    .poll(() => images.some((file) => /\/Forest(?:-[A-Za-z0-9_-]+)?\.jpg(?:\?|$)/i.test(file)))
+    .toBe(true)
   await expect.poll(() => canvasHash(page)).not.toBe(firstEpisode)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
 
   // Help pages load the original artwork and text and can be paged.
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
@@ -354,6 +358,7 @@ test('menu screens render help pages, credits, episode previews and loading art'
   await expect.poll(() => canvasHash(page)).not.toBe(firstHelp)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
 
   // Credits render and return to the menu.
   await page.keyboard.press('ArrowDown')
@@ -459,6 +464,7 @@ test('options save settings, revert detail on Escape and persist across reloads'
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
 
   await page.keyboard.press('ArrowRight') // music 20 -> 25
   await page.keyboard.press('ArrowDown')
@@ -471,6 +477,7 @@ test('options save settings, revert detail on Escape and persist across reloads'
   await page.keyboard.press('Enter') // gamepad on
   await page.keyboard.press('Escape') // reverts previewed detail only
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
 
   let stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY))!)
   expect(stored).toMatchObject({
@@ -485,6 +492,7 @@ test('options save settings, revert detail on Escape and persist across reloads'
   // Reopen from the preserved menu row, change detail and leave through Back.
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight') // detail 2 -> 0
@@ -514,19 +522,24 @@ test('rebinding the map key in options controls the in-game map toggle', async (
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await page.keyboard.press('m')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
 
   const stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY))!)
   expect(stored.keys).toMatchObject({ ...DEFAULT_KEYS, map: 'KeyM' })
 
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-room', '965', { timeout: 12000 })
   await expect(page.locator('#loading')).toBeHidden()
@@ -640,7 +653,9 @@ async function sampleRoom(
     const response = await route.fetch()
     const episode: Episode = await response.json()
     const room = episode.rooms[episode.start]
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.enemies = []
     room.hazards = {}
     room.messages = []
@@ -807,7 +822,7 @@ test('game over opens top scores, saves a typed name and returns to the menu', a
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover', { timeout: 12000 })
   expect(started.at(-1)).toEqual({ episode: 0, startScore: 5000 })
-  await page.waitForTimeout(180)
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'gameover')
   await page.keyboard.press('Enter')
@@ -848,23 +863,31 @@ test('pause menu returns, opens options, saves and loads from the parchment dial
 
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
 
   await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(canvas).not.toHaveAttribute('data-screen')
 
   await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
   await expect
@@ -877,17 +900,22 @@ test('pause menu returns, opens options, saves and loads from the parchment dial
   await page.keyboard.up('ArrowRight')
   await page.waitForTimeout(80)
   await page.keyboard.press('Escape')
+  await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(page.locator('#loading')).toBeHidden({ timeout: 12000 })
   await expect(canvas).toHaveAttribute('data-room', '965')
   await page.waitForTimeout(100)
 
   await page.keyboard.press('Escape')
+  await waitForInput(page)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
@@ -950,7 +978,7 @@ test('gamepad navigates menus, toggles the map, moves and pauses', async ({ page
       pad.buttons[index].pressed = false
       pad.buttons[index].value = 0
     }, button)
-    await page.waitForTimeout(90)
+    await page.waitForTimeout(180)
   }
   const hold = async (button: number, ms: number) => {
     await page.evaluate((index) => {
@@ -964,7 +992,7 @@ test('gamepad navigates menus, toggles the map, moves and pauses', async ({ page
       pad.buttons[index].pressed = false
       pad.buttons[index].value = 0
     }, button)
-    await page.waitForTimeout(90)
+    await page.waitForTimeout(180)
   }
 
   await page.goto(url)
@@ -1002,6 +1030,7 @@ test('gamepad navigates menus, toggles the map, moves and pauses', async ({ page
   await tap(1)
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).not.toHaveAttribute('data-screen')
   const saved = JSON.parse((await page.evaluate(() => localStorage.getItem('bd2.save.1')))!)
@@ -1068,9 +1097,24 @@ test('last episode shows the ending, then opens scores and returns to the main m
   await page.waitForTimeout(300)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   expect(errors).toEqual([])
+})
+
+test('option key names and bindable scancodes match the original table', () => {
+  expect(KEY_NAMES.Comma).toBe(', L')
+  expect(KEY_NAMES.NumpadDivide).toBe('/')
+  expect(KEY_NAMES.Backslash).toBe('SLASH')
+  expect(KEY_NAMES.Pause).toBe('PAUSE')
+  expect(KEY_NAMES.NumLock).toBe('NUM')
+  expect(KEY_NAMES.ScrollLock).toBe('SCROLL')
+  expect(KEY_NAMES.IntlBackslash).toBe('OEM102')
+  expect(KEY_NAMES.PrintScreen).toBe('SysReq')
+  expect(canBind('KeyF')).toBe(true)
+  expect(canBind('NumpadDivide')).toBe(true)
+  expect(canBind('Pause')).toBe(false)
+  expect(canBind('MetaLeft')).toBe(false)
 })

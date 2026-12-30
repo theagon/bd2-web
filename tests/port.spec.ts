@@ -34,6 +34,21 @@ test('Deluxe shop and independent belts', () => {
   expect(inv.belt.slots[2]?.remaining).toBe(36000)
 })
 
+test('saved max HP applies until the next inventory tick restores the ring formula', () => {
+  const inv = new Inventory(1, world.goods)
+  inv.maxHp = 150
+  expect(inv.maxHp).toBe(150)
+  inv.tick(1)
+  expect(inv.maxHp).toBe(100)
+  inv.belt.slots[0] = { name: 'Ring4', item: true, remaining: 1000, ready: 0, level: 1 }
+  inv.tick(1)
+  expect(inv.maxHp).toBe(200)
+  inv.maxHp = 250
+  expect(inv.maxHp).toBe(250)
+  inv.tick(1)
+  expect(inv.maxHp).toBe(200)
+})
+
 test('switching heroes during one shop visit keeps each shelf fixed', () => {
   const inv = new Inventory(1, world.goods)
   inv.score = 20000
@@ -97,11 +112,15 @@ test('axe hits once per tick for two ticks, crescent creates eight shots', () =>
   expect(engine.shots).toHaveLength(8)
 })
 
-test('shop portal pauses the episode music and resumes on exit', async ({ page }, info) => {
+test('shop portal fades out the shop theme and restarts the episode playlist', async ({
+  page,
+}, info) => {
   test.setTimeout(60000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => {
+    const played: { src: string; currentTime: number }[] = []
+    ;(window as unknown as { __played: typeof played }).__played = played
     document.addEventListener(
       'playing',
       (event) => {
@@ -114,7 +133,10 @@ test('shop portal pauses the episode music and resumes on exit', async ({ page }
     window.Audio = class extends native {
       constructor(url?: string) {
         super(url)
-        this.addEventListener('playing', () => (document.body.dataset.track = this.currentSrc))
+        this.addEventListener('playing', () => {
+          document.body.dataset.track = this.currentSrc
+          played.push({ src: this.currentSrc, currentTime: this.currentTime })
+        })
       }
     }
   })
@@ -136,7 +158,17 @@ test('shop portal pauses the episode music and resumes on exit', async ({ page }
   await page.waitForTimeout(2100)
   await page.screenshot({ path: info.outputPath('shop.png') })
   await page.keyboard.press('Escape')
+  await page.waitForTimeout(150)
+  await expect(page.locator('body')).toHaveAttribute('data-track', /shop.ogg/)
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven.ogg/, { timeout: 10000 })
+  const heaven = await page.evaluate(
+    () =>
+      (window as unknown as { __played: { src: string; currentTime: number }[] }).__played.filter(
+        (entry) => /heaven\.ogg/.test(entry.src),
+      ),
+  )
+  expect(heaven.length).toBeGreaterThanOrEqual(2)
+  expect(heaven.at(-1)!.currentTime).toBeLessThan(0.5)
   expect(errors).toEqual([])
 })
 

@@ -34,20 +34,72 @@ def bitmap(name, black_key=False):
         # The engine compares the color key after RGB565 conversion.
         pixels[(r < 8) & (g < 4) & (b < 8), 3] = 0
     else:
-        pixels[(r >= 248) & (g < 8) & (b >= 248), 3] = 0
+        pixels[(r >= 248) & (g < 4) & (b >= 248), 3] = 0
     return Image.fromarray(pixels)
 
 
 textures = {}
 
 
+@cache
+def element_registry():
+    groups = {}
+    elements = {}
+    for ini in sorted((DATA / 'Elements').glob('*.ini')):
+        text = ini.read_text('cp1251')
+        for match in re.finditer(r'\*GROUP\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S | re.I):
+            name, body = match.group(1).strip(), match.group(2)
+            path = re.search(r'\*PATH\s+([^\r\n]+)', body, re.I)
+            groups[name.lower()] = path.group(1).strip() if path else ''
+    for ini in sorted((DATA / 'Elements').glob('*.ini')):
+        text = ini.read_text('cp1251')
+        for match in re.finditer(r'\*ELEMENT\s+([^\r\n]+?)\s*\{(.*?)\}', text, re.S | re.I):
+            name, body = match.group(1).strip(), match.group(2)
+            belongs = re.search(r'\*BELONGS_TO_GROUP\s+([^\r\n]+)', body, re.I)
+            if not belongs:
+                continue
+            group = groups.get(belongs.group(1).strip().lower())
+            if group is None:
+                continue
+            base = f'Elements/{group}/{name}'
+            key = (base + '.jpg').replace('\\', '/').lower()
+            alpha = (base + 'a.jpg').replace('\\', '/').lower()
+            elements[name.lower()] = dict(
+                image=key,
+                has_alpha=alpha in paths,
+                alpha_image=alpha,
+            )
+    return elements
+
+
+def element_info(name):
+    info = element_registry().get(name.lower())
+    if info and info['image'] in paths:
+        return info
+    return None
+
+
+def element_available(name, lib):
+    if element_info(name) is not None:
+        return True
+    if name.lower() in element_registry():
+        return False
+    return bool(lib.get(name))
+
+
+def alpha_mask(path):
+    return Image.open(resolve(path)).convert('RGB').getchannel('R')
+
+
 def texture(lib, name):
-    info = lib.get(name)
+    info = lib.get(name) or element_info(name)
+    if not info:
+        raise KeyError(name)
     key = info['image'].lower()
     if key not in textures:
         img = Image.open(resolve(key)).convert('RGBA')
         if info['has_alpha']:
-            img.putalpha(Image.open(resolve(info['alpha_image'])).convert('L'))
+            img.putalpha(alpha_mask(info['alpha_image']))
         textures[key] = f'tile{len(textures)}'
         img.save(OUT / (textures[key] + '.png'))
     return textures[key]
@@ -172,16 +224,17 @@ def export_episode(index, name):
 
     lib = elements.library_for_level(str(DATA / 'Elements'), str(resolve(folder+'episode.ini')))
     opened, closed = setting('Gate Opened'), setting('Gate Closed')
-    if name == 'Last1' and not lib.get(opened):
-        opened, closed = 'Openwodgate0012', 'Openwodgate0000'
     rooms = {}
     secret_index = 0
     gems = gem_elements()
-    for path in sorted(resolve(folder+'episode.ini').parent.iterdir()):
+    room_paths = []
+    for path in resolve(folder+'episode.ini').parent.iterdir():
         match = re.fullmatch(r'level_(\d{3})_(\d{3})', path.name, re.I)
         if not match:
             continue
         x, y = map(int, match.groups())
+        room_paths.append((y, x, path))
+    for y, x, path in sorted(room_paths):
         room = level.load_level_file(str(path))
         sounds, links = level_sounds(path)
         hidden_items = []
@@ -220,6 +273,8 @@ def export_episode(index, name):
         for obj in placed:
             if not (obj['visible'] or obj['faith']):
                 continue
+            if not element_available(obj['name'], lib):
+                continue
             tile = texture(lib, obj['name'])
             kind = ''
             if obj['name'].lower() == opened.lower():
@@ -250,6 +305,8 @@ def export_episode(index, name):
             grid=rows, items=room['items'], enemies=room['creatures'],
             hazards={j*50+i:c['hostile'] for j,row in enumerate(grid['cells'])
                      for i,c in enumerate(row) if c['hostile']},
+            water={j*50+i:c.get('water', 0) for j,row in enumerate(grid['cells'])
+                   for i,c in enumerate(row) if c.get('water', 0)},
             messages=room.get('messages', []), layers=layers,
             background=texture(lib, head['background']), ambient=rgb(head['ambient']),
             clear=head['on_clear_event'],mode=head['light_mode'], lights=level_lights(path),
@@ -264,14 +321,14 @@ def export_episode(index, name):
         fields = {k.strip().lower():int(v) for k,v in
                   re.findall(r'(?im)^([\w ]+)\s*=\s*(-?\d+)\s*$',body)}
         if kind.lower() == 'lift':
-            routes.append([v for k,v in fields.items() if k.startswith('waypoint')])
+            routes.append([v for k,v in sorted(fields.items(), key=lambda item: int(item[0].split()[-1])) if k.startswith('waypoint')])
             continue
         wx,wy,px,py = (fields[k] for k in ('worldx','worldy','positionx','positiony'))
         if kind.lower() == 'waypoint':
             points[fields['uin']] = [wx*800+px,wy*544+py]
         else:
             portals.append(dict(id=fields['uin'],room=wx+80*wy,x=px,y=py,
-                                disabled=bool(fields.get('disabled')),dest=fields.get('dest',0),
+                                disabled=fields.get('disabled',1) != 0,dest=fields.get('dest',0),
                                 kind=fields.get('activation type',0)))
     routes = [[points[i] for i in route if i in points] for route in routes]
     lift = setting('Lift name')
@@ -303,11 +360,27 @@ def uses_black_key(source):
     return bool(re.search(rb'(?im)^[ \t]*\*?COLORKEY[ \t]*[=:]?[ \t]*0[ \t]*\r?$', raw))
 
 
+def clip_collision_size(source, bitmap_width, bitmap_height):
+    text = resolve(source).read_text('cp1251', errors='ignore')
+    params = re.search(r'\*PARAMS\b[^{]*\{(.*?)\}', text, re.S | re.I)
+    width, height = 16, bitmap_height
+    if params:
+        body = params.group(1)
+        match = re.search(r'(?im)^\s*\*WIDTH\s+(\d+)', body)
+        if match:
+            width = int(match.group(1))
+        match = re.search(r'(?im)^\s*\*HEIGHT\s+(\d+)', body)
+        if match:
+            height = int(match.group(1))
+    return width, height
+
+
 def export_clips(name, source, actions=None):
     data = anim.parse_file(str(resolve(source)))
     black_key = uses_black_key(source)
     folder = source.rsplit('/', 1)[0]
     width, height = data['params']['bitmap_size']
+    collision_width, collision_height = clip_collision_size(source, width, height)
     offset_x = data['params'].get('offset_x', 0)
     frames = []
     seen = {}
@@ -320,6 +393,8 @@ def export_clips(name, source, actions=None):
             seq = []
             for frame in action['frames']:
                 entry = frame['by_direction'].get(direction)
+                if not entry and direction == 'right':
+                    entry = frame['by_direction'].get('left')
                 if not entry:
                     continue
                 ident = (entry['file'],entry['flip'])
@@ -345,14 +420,24 @@ def export_clips(name, source, actions=None):
     if name in ('Dwarf1Shop', 'Dwarf2Shop'):
         pose = 'stayright' if name == 'Dwarf1Shop' else 'stayleft'
         frames[timeline[pose][0][0]].save(OUT / ('guide-' + pose + '.png'))
-    clips[name] = dict(width=width, height=height, offsetX=offset_x, timeline=timeline)
+    clips[name] = dict(
+        width=width,
+        height=height,
+        collisionWidth=collision_width,
+        collisionHeight=collision_height,
+        offsetX=offset_x,
+        timeline=timeline,
+    )
 
 
 items = set()
 enemies = set()
 raw_strings = resolve('Texts/eng/str_eng.txt').read_text('utf-16')
-episode_titles = {key.lower(): value.strip() for key, value in re.findall(
-    r':>([^\s=]+)\s*=([^\r\n]*)', raw_strings)}
+strings = {
+    key.strip(): value.strip().replace('\\n', '\n')
+    for key, value in re.findall(r'^:>\s*([^=\r\n]+?)\s*=(.*)$', raw_strings, re.M)
+}
+episode_titles = {key.lower(): value for key, value in strings.items()}
 names = re.findall(r'\*PATH\s+(\S+)', resolve('Levels/Levels.txt').read_text('cp1251'))
 episodes = [export_episode(i, name) for i, name in enumerate(names)]
 assert len(episodes) == 26 and sum(e['count'] for e in episodes) == 2738
@@ -377,7 +462,6 @@ for name, data in weapons.load_weapons(str(DATA)).items():
 defaults = {k.replace('/','_'):v for k,v in weapons.load_default_weapons(str(DATA)).items()
             if 'dupes' not in k}
 goods = []
-strings = dict(re.findall(r':>(\w+)\s*=([^\n]*)', raw_strings))
 for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Shop.ini').read_text('cp1251')):
     fields = dict(re.findall(r'\*(\w+)\s+([\w,]+)',block))
     icon = fields['IMAGE']+'.bmp'
@@ -385,7 +469,7 @@ for name,block in re.findall(r'\*PRODUCT\s+(\w+)\s*\{([^}]+)\}',resolve('Shop/Sh
     if 'TIME' in fields:
         bitmap('Shop/Icons/'+icon).save(OUT/(name+'Icon.png'))
     goods.append(dict(name=name,title=strings.get(name,name).strip(),price=int(fields['PRICE']),
-                      quantity=int(fields.get('QUANTITY',0)),time=int(fields.get('TIME',0)),
+                      quantity=int(fields.get('QUANTITY',1)),time=int(fields.get('TIME',0)),
                       hero=int(fields.get('WHO_CAN_BUY',0)),weapon=fields['BUY_EVENT'].partition(',')[2]))
 for source in ('Shop/board.bmp','Shop/Shelf.bmp'):
     bitmap(source).save(OUT/(Path(source).stem+'.png'))
@@ -422,9 +506,10 @@ for name in sorted(enemies | {'Helicopter'}):
     export_clips(name, f'Creatures/{path}/Creature.ini', {'stay','go','strike','jump','fall','block','bonus','wait','rise','attack','explode','eye','empty','hang','down','hide'})
 for hero, icon in [('Dwarf1','bt_charge'),('Dwarf2','bt_axe')]:
     export_clips(hero+'Shop',f'Creatures/{hero}/InShop.ini',{'stay','go'})
-    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','go','jump','fall','strike'})
+    export_clips(hero, f'Creatures/{hero}/Creature.ini', {'stay1','bonus','go','jump','fall','strike'})
     bitmap(f'Weapon/Icons/{icon}.bmp').save(OUT / (hero+'Icon.png'))
 export_clips('Trader','Creatures/Vivarus/Creature.ini',{'stay','ask'})
+export_clips('TraderLeft','Creatures/Vivarus/CreatureLeft.ini',{'stay','ask'})
 bitmap('Panel/PanelSprites.bmp').crop((51,0,95,44)).save(OUT / 'select.png')
 bitmap('Panel/Panel.bmp').save(OUT / 'panel.png')
 bitmap('Map/message.bmp').save(OUT / 'message.png')
@@ -446,7 +531,7 @@ bitmap('Fonts/Digits.pcx').crop((0,60,80,71)).save(OUT / 'smallDigits.png')
             arsenal=arsenal,defaults=defaults,samples=samples,
             terrificSamples=terrific_samples,
             sampleMaxSources=sample_max_sources,
-            strings={k: v.strip() for k, v in strings.items()})), 'utf8')
+            strings=strings)), 'utf8')
 
 for sound in ('Charge','Sabre'):
     filename = sound + '.ogg'

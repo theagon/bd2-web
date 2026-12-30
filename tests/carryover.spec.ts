@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import {
   CARRY_KEY,
   PERMANENT_ITEMS,
@@ -104,6 +104,7 @@ async function saveSlot(page: Page, slot: number) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(page.locator('#pad')).not.toHaveClass(/selecting/)
@@ -113,6 +114,7 @@ async function loadSlot(page: Page, slot: number) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('l')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
 }
@@ -226,12 +228,16 @@ test('completing an episode carries belt and permanent items into the next episo
   await page.waitForTimeout(250)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest', { timeout: 12000 })

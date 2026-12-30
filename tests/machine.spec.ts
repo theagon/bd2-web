@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import { slotWin } from '../web/machine'
 import type { Episode } from '../web/world'
 
@@ -55,6 +55,7 @@ test('shop swaps heroes with C or by clicking the dwarf without changing the lay
 
   await canvas.click({ position: { x: 509, y: 457 } })
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
+  await waitForInput(page)
 
   // Spot 0 still opens the slot machine. Hero shortcuts must be inactive while it is open.
   await page.keyboard.press('Enter')
@@ -67,6 +68,7 @@ test('shop swaps heroes with C or by clicking the dwarf without changing the lay
 
   await canvas.click({ position: { x: 509, y: 457 } })
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
+  await waitForInput(page)
   await page.keyboard.press('c')
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
   expect(errors).toEqual([])
@@ -94,11 +96,11 @@ test('swapping heroes in one shop visit does not reroll the shelves', async ({ p
   const first = await shelves()
   await page.keyboard.press('c')
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
-  await page.waitForTimeout(100)
+  await waitForInput(page)
   const second = await shelves()
   await page.keyboard.press('c')
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf1')
-  await page.waitForTimeout(100)
+  await waitForInput(page)
   expect(await shelves()).toBe(first)
   await page.keyboard.press('c')
   await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2')
@@ -113,6 +115,8 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(() => {
+    const played: { src: string; currentTime: number }[] = []
+    ;(window as unknown as { __played: typeof played }).__played = played
     document.addEventListener(
       'playing',
       (event) => {
@@ -125,7 +129,10 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
     window.Audio = class extends native {
       constructor(url?: string) {
         super(url)
-        this.addEventListener('playing', () => (document.body.dataset.track = this.currentSrc))
+        this.addEventListener('playing', () => {
+          document.body.dataset.track = this.currentSrc
+          played.push({ src: this.currentSrc, currentTime: this.currentTime })
+        })
       }
     }
   })
@@ -147,7 +154,11 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
 
   // Add 100 to the bet, move to Spin and hold A+S+D for the triple-five cheat.
   await page.keyboard.press('Enter')
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 6; i++) {
+    await waitForInput(page)
+    await page.keyboard.press('ArrowDown')
+  }
+  await waitForInput(page)
   await page.keyboard.down('a')
   await page.keyboard.down('s')
   await page.keyboard.down('d')
@@ -160,15 +171,26 @@ test('shop slot machine enters from spot 0, spins Forest music and saves its cou
   await page.keyboard.up('d')
   await page.screenshot({ path: info.outputPath('machine-win.png') })
 
-  // Back to the shop restores its music, then leaving restores the episode music.
+  // Back to the shop restarts its theme from the beginning, then leaving fades to the episode playlist.
   await page.keyboard.press('Escape')
   await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/i, { timeout: 5000 })
+  const shop = await page.evaluate(
+    () =>
+      (window as unknown as { __played: { src: string; currentTime: number }[] }).__played.filter(
+        (entry) => /shop\.ogg/i.test(entry.src),
+      ),
+  )
+  expect(shop.length).toBeGreaterThanOrEqual(2)
+  expect(shop.at(-1)!.currentTime).toBeLessThan(0.5)
   await page.keyboard.press('Escape')
+  await page.waitForTimeout(150)
+  await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/i)
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/i, { timeout: 10000 })
 
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.save.1')!))
   expect(saved).toMatchObject({ score: 2900, moneyBet: 100, moneyWon: 2000 })

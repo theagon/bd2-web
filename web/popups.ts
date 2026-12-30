@@ -74,7 +74,7 @@ export class ScorePopups {
     this.slots.forEach((popup, index) => {
       if (!popup) return
       popup.x += popup.dx
-      popup.y += popup.value < 1 ? -popup.dy : popup.dy
+      popup.y += popup.dy
       popup.ticks++
       if (popup.ticks > 10) {
         popup.dy++

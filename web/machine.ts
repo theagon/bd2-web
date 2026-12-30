@@ -2,7 +2,8 @@ import type Phaser from 'phaser'
 import type { Inventory } from './shop'
 import type { World } from './world'
 import { sceneSampleAudio, type SampleAudio } from './sound'
-import { UI_FONT } from './draw'
+import { UI_FONT, measureText } from './draw'
+import { CursorAnimator } from './cursor'
 
 const SYMBOLS = 6
 const SYMBOL_SIZE = 80
@@ -21,6 +22,8 @@ const FIRST_LABEL_Y = 65
 const LABEL_STEP = 22
 const ARROW_IDLE = 61
 const LEAVE_TICKS = 10
+const REPEAT_TICKS = 10
+const CONFIRM_CODES = ['Enter', 'Space', 'ControlLeft', 'PadFire']
 const FALLBACK_LABELS = ['100', '500', '1000', '5000', '10000', 'Clear bet', 'Spin', 'Exit']
 const PAYOUT_TRIPLES: Record<number, number> = { 1: 5, 2: 8, 3: 10, 4: 12, 5: 20 }
 const PAYOUT_FIRST_SYMBOL = [0, 1, 2, 4]
@@ -47,10 +50,9 @@ function shadowText(
   color: string,
   family: string,
   shadow = 1,
-  align: CanvasTextAlign = 'left',
 ) {
   ctx.font = `${size}px "${family}", Arial, sans-serif`
-  ctx.textAlign = align
+  ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   if (shadow) {
     ctx.fillStyle = '#000000'
@@ -76,6 +78,8 @@ export class Machine {
   private strings: Record<string, string>
   private keys: { a: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key }
   private state: MachineState = 'betting'
+  private arrowCursor = new CursorAnimator(18, 1500)
+  private arrowClock = 0
   private selection = 0
   private counter = 0
   private openedTicks = 0
@@ -92,6 +96,7 @@ export class Machine {
     private inv: Inventory,
     private leave: () => void,
     audio?: SampleAudio,
+    private held: (action: string) => boolean = () => false,
   ) {
     this.audio = audio ?? sceneSampleAudio(scene)
     const world: World | undefined = scene.cache.json.get('world')
@@ -121,7 +126,8 @@ export class Machine {
       const y = FIRST_LABEL_Y + row * LABEL_STEP
       const label = this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
       const color = y > 174 ? '#ffee97' : '#fbd197'
-      shadowText(ctx, label, LABEL_RIGHT, y, 20, color, UI_FONT, 2, 'right')
+      const x = LABEL_RIGHT - measureText(ctx, label, 20, UI_FONT)
+      shadowText(ctx, label, x, y, 20, color, UI_FONT, 2)
     }
     menuTexture.refresh()
     this.menu.add(scene.add.image(0, 0, 'machine-menu').setOrigin(0))
@@ -152,7 +158,7 @@ export class Machine {
     this.reels = this.reels.map(() => (randomInt() % SYMBOLS) * SYMBOL_SIZE)
     this.remaining = [0, 0, 0]
     this.elapsed = 0
-    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, 25)
+    this.arrow.setFrame(0).setPosition(LABEL_RIGHT, 25)
     this.layer.setVisible(true)
     this.menu.setVisible(true)
     this.drawChain()
@@ -160,26 +166,37 @@ export class Machine {
     this.drawDigits()
   }
 
-  key(code: string) {
+  key(code: string, timed = true) {
     if (!this.showing) return
     if (code === 'Escape') {
       if (this.openedTicks > LEAVE_TICKS) this.exit()
       return
     }
     if (this.state !== 'betting') return
+    if (timed && this.counter < REPEAT_TICKS) return
     if (code === 'ArrowDown') {
-      this.selection = (this.selection + 1) % MENU_ROWS
-      this.counter = 0
-      this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+      this.moveSelection(1)
       return
     }
     if (code === 'ArrowUp') {
-      this.selection = (this.selection + MENU_ROWS - 1) % MENU_ROWS
-      this.counter = 0
-      this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+      this.moveSelection(-1)
       return
     }
-    if (!['Enter', 'Space', 'ControlLeft'].includes(code)) return
+    if (!CONFIRM_CODES.includes(code)) return
+    this.confirm()
+  }
+  private moveSelection(step: number) {
+    this.selection = (this.selection + MENU_ROWS + step) % MENU_ROWS
+    this.counter = 0
+    this.arrow.setFrame(0).setPosition(LABEL_RIGHT, this.selection * LABEL_STEP + 25)
+  }
+  private pollHeld() {
+    if (this.counter < REPEAT_TICKS) return
+    if (this.held('down')) this.moveSelection(1)
+    if (this.held('up')) this.moveSelection(-1)
+    if (this.held('fire') || this.held('jump')) this.confirm()
+  }
+  private confirm() {
     this.counter = 0
     if (this.selection === 5) {
       this.bet = 0
@@ -211,7 +228,7 @@ export class Machine {
 
   update(delta: number) {
     if (!this.showing) return
-    this.elapsed += Math.min(100, delta)
+    this.elapsed += Math.min(250, delta)
     while (this.elapsed >= 16) {
       this.elapsed -= 16
       this.tick()
@@ -220,10 +237,12 @@ export class Machine {
 
   private tick() {
     this.openedTicks++
+    this.arrowClock++
     if (this.state === 'betting') {
       this.chain = Math.min(CHAIN_REST, this.chain + CHAIN_RETURN)
-      this.counter++
       this.updateArrow()
+      this.counter++
+      this.pollHeld()
     } else if (this.state === 'pulling') {
       this.chain -= CHAIN_PULL
       if (this.chain < 1) this.startSpin()
@@ -237,11 +256,8 @@ export class Machine {
   }
 
   private updateArrow() {
-    if (this.counter < ARROW_IDLE) {
-      this.arrow.stop().setFrame(0)
-    } else if (!this.arrow.anims.isPlaying) {
-      this.arrow.play('ArrowLeftgoleft')
-    }
+    this.arrowCursor.update(this.arrowClock)
+    this.arrow.setFrame(this.counter < ARROW_IDLE ? 0 : this.arrowCursor.frame)
   }
 
   private startSpin() {

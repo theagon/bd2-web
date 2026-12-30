@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import type { World } from './world'
+import { isTerrificSample, type World } from './world'
 
 type Voice = Phaser.Sound.BaseSound
 const voices = new WeakMap<object, Map<string, Voice[]>>()
@@ -7,6 +7,14 @@ const voices = new WeakMap<object, Map<string, Voice[]>>()
 function worldFromScene(scene: Phaser.Scene) {
   const cache = (scene as { cache?: { json?: { get?: (key: string) => unknown } } }).cache
   return cache?.json?.get?.('world') as World | undefined
+}
+
+function sceneSettings(scene: Phaser.Scene) {
+  return (
+    scene as unknown as {
+      settings?: { data?: { parentMode?: boolean; soundVolume?: number } }
+    }
+  ).settings?.data
 }
 
 export function sampleId(world: World | undefined, name: string) {
@@ -38,9 +46,13 @@ export function playSound(
   config?: Phaser.Types.Sound.SoundConfig,
 ) {
   const resolved = world ?? worldFromScene(scene)
+  const settings = sceneSettings(scene)
+  if (settings?.parentMode && isTerrificSample(resolved, name)) return false
+  const level = typeof settings?.soundVolume === 'number' ? settings.soundVolume / 100 : 1
+  const options = { ...config, volume: Math.max(0, Math.min(1, (config?.volume ?? 1) * level)) }
   const limit = maxSources(resolved, name)
   if (limit === Infinity || typeof scene.sound.add !== 'function') {
-    return scene.sound.play(name, config)
+    return scene.sound.play(name, options)
   }
   const trackKey = sampleId(resolved, name)
   let map = voices.get(scene)
@@ -63,7 +75,7 @@ export function playSound(
   if (typeof sound.once === 'function') {
     sound.once('complete', () => destroyVoice(scene, sound))
   }
-  const started = sound.play(config)
+  const started = sound.play(options)
   if (started === false) {
     destroyVoice(scene, sound)
     return false

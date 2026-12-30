@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, waitForInput } from './fixtures'
 import {
   HIDDEN_ITEM_LIFETIME,
   ItemMotion,
@@ -215,6 +215,7 @@ test('a crescent reveals a buried gem that is collected as a secret item', async
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('bd2.save.1')))

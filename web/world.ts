@@ -4,10 +4,19 @@ import { Level } from './movement'
 export type Clip = {
   width: number
   height: number
+  collisionWidth?: number
+  collisionHeight?: number
   offsetX?: number
   timeline: Record<string, [number, number, string][]>
 }
 const TRITON_OFFSET_X = 30
+
+export function collisionSize(clip: Clip | undefined, fallbackWidth = 32, fallbackHeight = 32) {
+  return {
+    width: clip?.collisionWidth ?? clip?.width ?? fallbackWidth,
+    height: clip?.collisionHeight ?? clip?.height ?? fallbackHeight,
+  }
+}
 
 export function creatureDisplayOrigin(clip: Clip | undefined, type: string, direction: number) {
   if (!clip) return null
@@ -26,6 +35,7 @@ const CAGE_TILES = new Set(['tile172', 'tile97', 'tile173'])
 export type Room = {
   clear: number
   hazards: Record<number, number>
+  water?: Record<number, number>
   grid: string[]
   items: Item[]
   hiddenItems?: Item[]
@@ -74,6 +84,7 @@ export type World = {
   assets: Record<string, [string, number]>
   episodes: { name: string; title?: string; count: number }[]
   menuPlaylist?: import('./music').Track[]
+  musicLoops?: Record<string, import('./music').MusicLoop>
   clips: Record<string, Clip>
   goods: import('./shop').Product[]
   items?: Record<string, import('./items').ItemDefinition>
@@ -109,8 +120,13 @@ export function paint(
 ) {
   const ctx = surface.context
   const image = (id: string) => scene.textures.get(id).getSourceImage() as HTMLImageElement
-  ctx.fillStyle = ctx.createPattern(image(room.background), 'repeat')!
-  ctx.fillRect(0, 0, 800, 544)
+  if (room.background && scene.textures.exists(room.background)) {
+    ctx.fillStyle = ctx.createPattern(image(room.background), 'repeat')!
+    ctx.fillRect(0, 0, 800, 544)
+  } else {
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, 800, 544)
+  }
   for (const [id, x, y, flip, kind, , , , name, terrific] of room.layers) {
     if (kind === 'faith' || kind === 'broken') continue
     // The current pack predates terrific export metadata, so its three cage
@@ -132,29 +148,39 @@ export class Lift {
   x: number
   y: number
   target = 1
+  readonly route: [number, number][]
+  readonly width = 128
+  readonly height: number
+  readonly platform = { x: 0, y: 0, width: this.width, height: 0 }
   constructor(
-    public route: [number, number][],
+    route: [number, number][],
     public sprite: Phaser.GameObjects.Image,
   ) {
-    ;[this.x, this.y] = route[0]
+    this.route = route.slice(0, 32)
+    ;[this.x, this.y] = this.route[0]
+    this.height = sprite.height || 32
+    this.platform.height = this.height
   }
   move(room: number) {
     const [tx, ty] = this.route[this.target % this.route.length]
-    const distance = Math.hypot(tx - this.x, ty - this.y)
-    if (distance <= 2) {
+    const dx = tx - this.x
+    const dy = ty - this.y
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
       this.x = tx
       this.y = ty
-      this.target++
+      this.target = (this.target + 1) % this.route.length
     } else {
-      this.x += (2 * (tx - this.x)) / distance
-      this.y += (2 * (ty - this.y)) / distance
+      const scale = 2 / Math.hypot(dx, dy)
+      this.x = Math.fround(this.x + dx * scale)
+      this.y = Math.fround(this.y + dy * scale)
     }
     this.project(room)
   }
   project(room: number) {
-    this.sprite.setPosition(
-      Math.round(this.x) - (room % 80) * 800,
-      Math.round(this.y) - Math.floor(room / 80) * 544,
-    )
+    const x = Math.trunc(this.x) - (room % 80) * 800
+    const y = Math.trunc(this.y) - Math.floor(room / 80) * 544
+    this.sprite.setPosition(x, y - (this.height === 64 ? 32 : 0))
+    this.platform.x = x
+    this.platform.y = y
   }
 }

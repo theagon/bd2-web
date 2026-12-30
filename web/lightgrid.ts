@@ -1,4 +1,4 @@
-import { solid, water } from './movement'
+import { cellWater, solid } from './movement'
 import type { Room } from './world'
 
 export type DetailLevel = 0 | 1 | 2
@@ -60,8 +60,8 @@ export function lineBlocked(
   return false
 }
 
-export function playerLightColor(room: Pick<Room, 'grid'>) {
-  return water(room.grid[34]?.[49]) ? 0x0000c8 : 0xffffff
+export function playerLightColor(room: Pick<Room, 'grid' | 'water'>) {
+  return cellWater(room.grid, room.water, 34, 49) ? 0x0000c8 : 0xffffff
 }
 
 export function rgbColor(color: number[]) {

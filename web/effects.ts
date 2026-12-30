@@ -1,26 +1,33 @@
 import type Phaser from 'phaser'
-import { solid, water } from './movement'
+import { cellWater, solid } from './movement'
 import type { ProjectileEffects } from './weapons'
 import type { Room } from './world'
 
-type Particle = { sprite: Phaser.GameObjects.Image; dx: number; dy: number; age: number; row: number }
-type Sparkle = { sprite: Phaser.GameObjects.Image; age: number }
-type Bubble = {
-  sprite: Phaser.GameObjects.Image
+type Slot = {
+  type: number
+  sprite?: Phaser.GameObjects.Image
   x: number
   y: number
-  type: number
   frame: number
   counter: number
   life: number
   vy: number
+  dx: number
+  dy: number
+  age: number
+  row: number
 }
 type WaterCell = { index: number; water: number }
+const MAX_PARTICLES = 300
 const STAR_FRAMES = 6
 const FALLBACK_STAR = 'sparkle'
 const BUBBLE_FRAMES = 20
 const BUBBLE_LIFE = 150
 type SparkleTexture = { frames?: Record<string, unknown> }
+
+function emptySlot(): Slot {
+  return { type: 0, x: 0, y: 0, frame: 0, counter: 0, life: 0, vy: 0, dx: 0, dy: 0, age: 0, row: 0 }
+}
 
 function waterType(hazard: number | undefined) {
   if (hazard === 8) return 3
@@ -37,17 +44,22 @@ function leakedInteger(text: string) {
 const randomInt = () => Math.floor(Math.random() * 32768)
 
 export class Effects implements ProjectileEffects {
-  private pool: Particle[] = []
-  private sparkles: Sparkle[] = []
-  private bubbles: Bubble[] = []
+  private slots: Slot[] = Array.from({ length: MAX_PARTICLES }, emptySlot)
   private waterCells: WaterCell[] = []
   private grid: string[] = []
+  private waterMap?: Record<number, number>
   private starKey = 'stars'
   constructor(
     private scene: Phaser.Scene,
     private group: Phaser.GameObjects.Container,
   ) {
     this.starKey = this.resolveStarKey()
+  }
+  get sparkles() {
+    return this.slots.filter((slot) => slot.type === 100 && slot.sprite)
+  }
+  get bubbles() {
+    return this.slots.filter((slot) => slot.type >= 1 && slot.type <= 3 && slot.sprite)
   }
   private hasStarFrames(key: string) {
     const textures = this.scene.textures
@@ -85,18 +97,31 @@ export class Effects implements ProjectileEffects {
     if (this.ensureFallbackStar()) return FALLBACK_STAR
     return ''
   }
-  clear() {
-    this.pool = []
-    this.sparkles = []
-    for (const bubble of this.bubbles) bubble.sprite.destroy()
-    this.bubbles = []
+  private release(slot: Slot) {
+    if (slot.sprite) {
+      slot.sprite.destroy()
+      slot.sprite = undefined
+    }
+    slot.type = 0
   }
-  setRoom(room: Pick<Room, 'grid' | 'hazards'>) {
+  private nextFree() {
+    return this.slots.find((slot) => slot.type === 0)
+  }
+  clear() {
+    for (const slot of this.slots) if (slot.type !== 0) this.release(slot)
+  }
+  clearFirst(count: number) {
+    for (const slot of this.slots.slice(0, Math.min(count, MAX_PARTICLES))) {
+      if (slot.type !== 0) this.release(slot)
+    }
+  }
+  setRoom(room: Pick<Room, 'grid' | 'hazards' | 'water'>) {
     this.grid = room.grid ?? []
+    this.waterMap = room.water
     this.waterCells = []
     for (let row = 0; row < 35; row++) {
       for (let column = 0; column < 50; column++) {
-        if (!water(this.grid[row]?.[column])) continue
+        if (!cellWater(this.grid, this.waterMap, row, column)) continue
         this.waterCells.push({
           index: row * 50 + column,
           water: waterType(room.hazards?.[row * 50 + column]),
@@ -105,81 +130,89 @@ export class Effects implements ProjectileEffects {
     }
   }
   private spawnBubble(cell: WaterCell) {
+    const slot = this.nextFree()
+    if (!slot) return
     const x = (cell.index % 50) * 16
     const y = Math.trunc(cell.index / 50) * 16
     const sprite = this.scene.add.image(x, y, 'particles', (cell.water - 1) * BUBBLE_FRAMES)
     sprite.setOrigin(0).setVisible(false)
     this.group.add(sprite)
-    this.bubbles.push({
+    Object.assign(slot, {
+      type: cell.water,
       sprite,
       x,
       y,
-      type: cell.water,
       frame: 0,
       counter: 1,
       life: BUBBLE_LIFE,
       vy: -1,
+      dx: 0,
+      dy: 0,
+      age: 0,
+      row: 0,
     })
   }
-  private tickBubbles(frameCounter?: number) {
-    if (frameCounter !== undefined && (frameCounter & 3) === 0 && this.waterCells.length) {
-      const random = Math.floor(Math.random() * 32768)
-      this.spawnBubble(this.waterCells[random % this.waterCells.length])
-    }
-    this.bubbles = this.bubbles.filter((bubble) => {
-      bubble.y += bubble.vy
-      const column = Math.max(0, Math.min(49, Math.trunc(bubble.x * 0.0625)))
-      const row = Math.max(0, Math.min(34, Math.trunc(bubble.y * 0.0625)))
-      const cell = this.grid[row]?.[column]
-      if (solid(cell) || !water(cell)) {
-        bubble.sprite.destroy()
-        return false
-      }
-      bubble.counter--
-      if (bubble.counter === 0) {
-        bubble.frame++
-        bubble.counter = 2
-        bubble.vy = -3
-        if (bubble.frame > BUBBLE_FRAMES) {
-          bubble.sprite.destroy()
-          return false
-        }
-      } else {
-        bubble.vy = 0
-      }
-      bubble.life--
-      if (bubble.life === 0) {
-        bubble.sprite.destroy()
-        return false
-      }
-      bubble.sprite.x = bubble.x
-      bubble.sprite.y = bubble.y
-      bubble.sprite.setVisible(bubble.frame > 0)
-      if (bubble.frame > 0)
-        bubble.sprite.setFrame((bubble.type - 1) * BUBBLE_FRAMES + bubble.frame - 1)
-      return true
-    })
-  }
-  private emit(x: number, y: number, dx: number, dy: number, row: number, size = 0) {
-    if (this.pool.length >= 300) return
-    const sprite = this.scene.add.image(x, y, size ? 'explode' + size : 'particles', size ? 0 : row * 20 + 2)
-    if (!size) sprite.setOrigin(0)
-    else sprite.setVisible(false)
+  private spawnSpark(x: number, y: number, dx: number, dy: number, row: number) {
+    const slot = this.nextFree()
+    if (!slot) return undefined
+    const sprite = this.scene.add.image(x, y, 'particles', row * 20 + 2)
+    sprite.setOrigin(0)
     this.group.add(sprite)
-    this.pool.push({ sprite, dx, dy, row, age: 0 })
+    Object.assign(slot, {
+      type: row + 1,
+      sprite,
+      x,
+      y,
+      frame: 0,
+      counter: 0,
+      life: 0,
+      vy: 0,
+      dx,
+      dy,
+      age: 0,
+      row,
+    })
+    return slot
+  }
+  private spawnExplosion(x: number, y: number, size: number, rise: number) {
+    const type = size === 16 ? 0xfd : size === 32 ? 0xfe : 0xff
+    const sx = Math.trunc(x)
+    const sy = Math.trunc(y)
+    const victim = this.slots.find((slot) => slot.type < 0x80)
+    if (victim) this.release(victim)
+    const slot = this.nextFree()
+    if (!slot) return undefined
+    const sprite = this.scene.add.image(sx, sy, 'explode' + size, 0)
+    sprite.setVisible(false)
+    this.group.add(sprite)
+    Object.assign(slot, {
+      type,
+      sprite,
+      x: sx,
+      y: sy,
+      frame: 0,
+      counter: 0,
+      life: 0,
+      vy: rise === 0xff ? (type !== 0xff ? 1 : 0) - 3 : rise,
+      dx: 0,
+      dy: rise === 0xff ? (type !== 0xff ? 1 : 0) - 3 : rise,
+      age: 0,
+      row: -1,
+    })
+    return slot
   }
   burst(x: number, y: number) {
-    for (let i = this.pool.length - 1; i >= 0 && this.pool.length > 130; i--) {
-      if (this.pool[i].row >= 0) this.pool.splice(i, 1)[0].sprite.destroy()
-    }
+    this.clearFirst(170)
+    const sx = Math.trunc(x)
+    const sy = Math.trunc(y)
     for (let i = 0; i < 170; i++) {
-      const a = (Math.floor(Math.random() * 360) * Math.PI) / 180
-      const speed = (100 + Math.floor(Math.random() * 700)) / 200
-      this.emit(x, y, speed * Math.cos(a), speed * Math.sin(a), 3)
+      const radians = (randomInt() % 360) * 0.017453292
+      const force = ((randomInt() % 700) + 100) * 0.005
+      this.spawnSpark(sx, sy, Math.cos(radians) * force, Math.sin(radians) * force, 3)
     }
   }
-  explode(x: number, y: number, size = 64) {
-    this.emit(x, y, 0, size === 64 ? -3 : -2, -1, size)
+  explode(x: number, y: number, size = 64, rise = 0xff) {
+    return this.spawnExplosion(x, y, size, rise)
   }
   trail(
     x: number,
@@ -190,24 +223,31 @@ export class Effects implements ProjectileEffects {
     name: string,
     count: number,
     moveStart = '',
+    spread = 0,
   ) {
     const row = ['red_particles', 'blue_particles', 'green_particles', 'white_particles'].indexOf(name)
     if (row < 0 || age % [1, 2, 2, 4][row]) return
-    const spread = () => Math.floor((Math.random() * 2 - 1) * 8)
+    const offset = (value: number) => Math.trunc((randomInt() & 15) - 8 + value)
     if (row === 3) {
-      const spreadX = 16
+      const spreadX = spread || 16
       const spreadY = leakedInteger(moveStart) || 16
+      const dx = Math.cos(angle) * speed
+      const dy = Math.sin(angle) * speed
       for (let i = 0; i < count; i++) {
-        const px = (randomInt() % Math.imul(spreadX, 2)) - spreadX + x
-        const py = (randomInt() % Math.imul(spreadY, 2)) - spreadY + y
-        this.explode(px, py, 16)
+        const px = Math.trunc((randomInt() % Math.imul(spreadX, 2)) - spreadX + x)
+        const py = Math.trunc((randomInt() % Math.imul(spreadY, 2)) - spreadY + y)
+        const particle = this.explode(px, py, 16, 0)
+        if (particle) {
+          particle.dx = dx * 0.25
+          particle.dy = dy * 0.25
+        }
       }
       return
     }
     for (let i = 0; i < count; i++) {
-      this.emit(
-        x + spread(),
-        y + spread(),
+      this.spawnSpark(
+        offset(x),
+        offset(y),
         (speed * Math.cos(angle)) / 8,
         (speed * Math.sin(angle)) / 8,
         row + 3,
@@ -215,44 +255,110 @@ export class Effects implements ProjectileEffects {
     }
   }
   sparkle(x: number, y: number) {
-    if (this.sparkles.length >= 300) return
     const textures = this.scene.textures
     if (textures && typeof textures.createCanvas === 'function' && !textures.exists(this.starKey)) {
       this.starKey = this.resolveStarKey()
       if (!this.starKey) return
     }
+    if (!this.starKey) return
+    const slot = this.nextFree()
+    if (!slot) return
     const sprite = this.scene.add.image(Math.trunc(x), Math.trunc(y), this.starKey, 0)
     sprite.setOrigin(0).setVisible(false)
     this.group.add(sprite)
-    this.sparkles.push({ sprite, age: 0 })
+    Object.assign(slot, {
+      type: 100,
+      sprite,
+      x: Math.trunc(x),
+      y: Math.trunc(y),
+      frame: 0,
+      counter: 0,
+      life: 0,
+      vy: 0,
+      dx: 0,
+      dy: 0,
+      age: 0,
+      row: 0,
+    })
+  }
+  private tickBubble(slot: Slot) {
+    slot.y += slot.vy
+    const column = Math.max(0, Math.min(49, Math.trunc(slot.x * 0.0625)))
+    const row = Math.max(0, Math.min(34, Math.trunc(slot.y * 0.0625)))
+    const cell = this.grid[row]?.[column]
+    if (solid(cell) || !cellWater(this.grid, this.waterMap, row, column)) {
+      this.release(slot)
+      return
+    }
+    slot.counter--
+    if (slot.counter === 0) {
+      slot.frame++
+      slot.counter = 2
+      slot.vy = -3
+      if (slot.frame > BUBBLE_FRAMES) {
+        this.release(slot)
+        return
+      }
+    } else {
+      slot.vy = 0
+    }
+    slot.life--
+    if (slot.life === 0) {
+      this.release(slot)
+      return
+    }
+    const sprite = slot.sprite!
+    sprite.x = slot.x
+    sprite.y = slot.y
+    sprite.setVisible(slot.frame > 0)
+    if (slot.frame > 0) sprite.setFrame((slot.type - 1) * BUBBLE_FRAMES + slot.frame - 1)
+  }
+  private tickSpark(slot: Slot) {
+    slot.age++
+    const sprite = slot.sprite!
+    sprite.x += slot.dx
+    sprite.y += slot.dy
+    const frame = 2 + Math.ceil(slot.age / 2)
+    if (frame >= 20) {
+      this.release(slot)
+      return
+    }
+    sprite.setFrame(slot.row * 20 + frame)
+  }
+  private tickExplosion(slot: Slot) {
+    slot.age++
+    const sprite = slot.sprite!
+    sprite.x += slot.dx
+    sprite.y += slot.dy
+    const frame = Math.max(0, 5 - Math.floor((50 - 2 * slot.age) / 8))
+    if (slot.age >= 24) {
+      this.release(slot)
+      return
+    }
+    sprite.setVisible(frame > 0)
+    sprite.setFrame(frame)
+  }
+  private tickSparkle(slot: Slot) {
+    slot.age++
+    if (slot.age >= 36) {
+      this.release(slot)
+      return
+    }
+    const frame = Math.max(0, 6 - Math.trunc((72 - (slot.age - 1) * 2) / 12))
+    slot.sprite!.setVisible(frame > 0)
+    if (frame > 0) slot.sprite!.setFrame(frame - 1)
   }
   tick(frameCounter?: number) {
-    this.tickBubbles(frameCounter)
-    this.pool = this.pool.filter((p) => {
-      p.age++
-      const s = p.sprite
-      s.x += p.dx
-      s.y += p.dy
-      const frame =
-        p.row < 0 ? Math.max(0, 5 - Math.floor((50 - 2 * p.age) / 8)) : 2 + Math.ceil(p.age / 2)
-      if ((p.row < 0 ? p.age >= 24 : frame >= 20) || s.x < 0 || s.x >= 800 || s.y < 0 || s.y >= 544) {
-        s.destroy()
-        return false
-      }
-      if (p.row < 0) s.setVisible(frame > 0)
-      s.setFrame(p.row < 0 ? frame : p.row * 20 + frame)
-      return true
-    })
-    this.sparkles = this.sparkles.filter((sparkle) => {
-      sparkle.age++
-      if (sparkle.age >= 36) {
-        sparkle.sprite.destroy()
-        return false
-      }
-      const frame = Math.max(0, 6 - Math.trunc((72 - (sparkle.age - 1) * 2) / 12))
-      sparkle.sprite.setVisible(frame > 0)
-      if (frame > 0) sparkle.sprite.setFrame(frame - 1)
-      return true
-    })
+    if (frameCounter !== undefined && (frameCounter & 3) === 0 && this.waterCells.length) {
+      const random = Math.floor(Math.random() * 32768)
+      this.spawnBubble(this.waterCells[random % this.waterCells.length])
+    }
+    for (const slot of this.slots) {
+      if (slot.type === 0) continue
+      if (slot.type >= 1 && slot.type <= 3) this.tickBubble(slot)
+      else if (slot.type >= 4 && slot.type <= 6) this.tickSpark(slot)
+      else if (slot.type === 100) this.tickSparkle(slot)
+      else this.tickExplosion(slot)
+    }
   }
 }
