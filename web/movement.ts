@@ -148,11 +148,11 @@ export class Hero {
     const neighbor = rooms[this.room + dy * 80]
     if (dy && neighbor) {
       const nextY = this.y - dy * 544
-      if (dy > 0 && this.solidColumns(neighbor.grid, 0)) {
+      if (dy > 0 && !this.ladder && this.solidColumns(neighbor.grid, 0)) {
         this.y = 543
         return
       }
-      if (dy < 0 && this.level.head) {
+      if (dy < 0 && !this.ladder && this.level.head) {
         const first = Math.max(0, Math.trunc((nextY - 60) / 16))
         const last = Math.trunc(nextY / 16)
         let blocked = false
