@@ -1,3 +1,4 @@
+import { Hero, type Level } from '../web/movement'
 import { expect, test, type Page } from './fixtures'
 import type { Episode } from '../web/world'
 
@@ -46,4 +47,21 @@ test('Fafnir can jump off near the top and stay in the upper room', async ({ pag
   const panel = (await page.locator('#location').boundingBox())!
   const frame = (await game.boundingBox())!
   expect(panel.y).toBeGreaterThan(frame.y + frame.height + 6)
+})
+
+test('diagonal stairs cross solid room edges when head checks are on', async ({ request }) => {
+  const episode: Episode = await (await request.get(url + 'game/episode13.json')).json()
+  const rooms = Object.fromEntries(
+    Object.entries(episode.rooms).map(([id, room]) => [Number(id), { grid: room.grid }]),
+  )
+  const level: Level = { rooms, start: 659, player: [144, 271], head: episode.head }
+  const up = new Hero(level)
+  for (let i = 0; i < 170; i++) up.tick(0, false, -1)
+  expect([up.room, up.ladder, up.y]).toEqual([579, false, 479])
+
+  const down = new Hero({ ...level, start: 579, player: [456, 479] })
+  for (let i = 0; i < 100; i++) down.tick(0, false, 1)
+  expect(down.room).toBe(659)
+  expect(down.ladder).toBe(true)
+  expect(down.y).toBeLessThan(200)
 })
