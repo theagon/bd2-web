@@ -1,4 +1,4 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import { Inventory, Shop, type Product } from '../web/shop'
 import type { SampleAudio } from '../web/sound'
 import type { Episode, World } from '../web/world'
@@ -13,6 +13,8 @@ function fakeShopScene(world: World) {
       textBaseline: 'alphabetic',
       fillStyle: '',
       measureText: (text: string) => ({ width: text.length * 10 }),
+      save() {},
+      restore() {},
       fillText() {},
       clearRect() {},
       drawImage() {},
@@ -185,9 +187,9 @@ test('shop ambience uses the original sound volume modulus and right-hand pan ra
     ])
     calls.length = 0
     internal.phase = 'buy'
-    shop.key('ArrowRight')
-    shop.key('Enter')
-    shop.key('KeyC')
+    shop.key('ArrowRight', false)
+    shop.key('Enter', false)
+    shop.key('KeyC', false)
     expect(calls).toEqual([
       ['shop.cash', 25, 50],
       ['shop.chain', 25, 50],
@@ -298,7 +300,9 @@ test('shop and machine sounds use music volume and centered pan', async ({ page 
   await expect
     .poll(() => page.evaluate(() => window.__bd2game.scene.scenes[0].shop?.phase))
     .toBe('buy')
+  await waitForInput(page)
   await page.keyboard.press('ArrowRight')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() =>
@@ -307,13 +311,20 @@ test('shop and machine sounds use music volume and centered pan', async ({ page 
       ),
     )
     .toBe(true)
+  await waitForInput(page)
   await page.keyboard.press('ArrowLeft')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() => page.evaluate(() => window.__bd2game.scene.scenes[0].machine?.active))
     .toBe(true)
+  await waitForInput(page)
   await page.keyboard.press('Enter')
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 6; i++) {
+    await waitForInput(page)
+    await page.keyboard.press('ArrowDown')
+  }
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() =>
@@ -340,13 +351,19 @@ test('options sound preview uses centered pan and the selected sound volume', as
   await installCapture(page)
   await page.goto(url)
   await openMenu(page)
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await captureBrowserSounds(page)
+  await waitForInput(page)
   await page.keyboard.press('ArrowRight')
   await expect
     .poll(() =>
