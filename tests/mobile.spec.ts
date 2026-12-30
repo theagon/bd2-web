@@ -189,21 +189,12 @@ test('Enter opens the shop and Back returns to Full Screen', async ({ page }) =>
   await expect(page.locator('[data-icon=enter]')).toBeHidden()
 })
 
-async function movement(page: Page, style: 'arrows' | 'dpad') {
-  await page.locator('[data-icon=pause]').tap()
-  await page.locator('[data-movement=' + style + ']').tap()
-  await page.locator('#continue').tap()
-}
-
-test('D-pad can rest, reverse and cancel while the other thumb jumps', async ({ page }) => {
+test('walking arrows reverse and cancel while the other thumb jumps', async ({ page }) => {
   await play(page)
-  await movement(page, 'dpad')
-  await page.reload()
   const pad = page.locator('#walk')
-  await expect(pad.locator('button:visible')).toHaveCount(4)
+  await expect(pad.locator('button:visible')).toHaveCount(2)
+  await expect(page.locator('[data-icon=jump]')).toHaveAccessibleName('Jump')
   const client = await page.context().newCDPSession(page)
-  const walk = (await pad.boundingBox())!
-  const rest = { id: 1, x: walk.x + walk.width / 2, y: walk.y + walk.height / 2 }
   const right = await point(page, 'right', 1)
   const left = await point(page, 'left', 1)
   const jump = await point(page, 'jump', 2)
@@ -211,72 +202,80 @@ test('D-pad can rest, reverse and cancel while the other thumb jumps', async ({ 
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] })
   await expect(pressed).toHaveAttribute('data-icon', 'right')
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right, jump] })
-  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [rest, jump] })
-  await expect(pressed).toHaveCount(0)
-  await expect(page.locator('[data-icon=jump]')).toHaveClass(/pushed/)
   await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [left, jump] })
   await expect(pressed).toHaveAttribute('data-icon', 'left')
+  await expect(page.locator('[data-icon=jump]')).toHaveClass(/pushed/)
   await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
   await expect(page.locator('#controls-overlay .pushed')).toHaveCount(0)
-  await movement(page, 'arrows')
-  await expect(pad.locator('button:visible')).toHaveCount(2)
 })
 
-for (const style of ['arrows', 'dpad'] as const) {
-  const label = style === 'arrows' ? 'Arrow' : 'D-pad'
-  test(label + ' controls enter a portal and respect its return cooldown', async ({ page }) => {
-    await page.route('**/game/episode0.json', async (route) => {
-      const response = await route.fetch()
-      const level: Episode = await response.json()
-      level.portals = [
-        { id: 1, room: 965, x: 363, y: 337, kind: 0, dest: 2, disabled: false },
-        { id: 2, room: 966, x: 363, y: 337, kind: 0, dest: 1, disabled: false },
-      ]
-      await route.fulfill({ response, json: level })
-    })
-    await play(page)
-    if (style === 'dpad') await movement(page, 'dpad')
-    const enter = page.locator('[data-icon=enter]')
-    await expect(enter).toHaveText('Enter')
-    await (style === 'arrows' ? enter : page.locator('[data-icon=descend]')).tap()
-    await expect(page.locator('canvas')).toHaveAttribute('data-room', '966')
-    await expect(enter).toBeHidden()
+test('Enter uses a portal and respects its return cooldown', async ({ page }) => {
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const level: Episode = await response.json()
+    level.portals = [
+      { id: 1, room: 965, x: 363, y: 337, kind: 0, dest: 2, disabled: false },
+      { id: 2, room: 966, x: 363, y: 337, kind: 0, dest: 1, disabled: false },
+    ]
+    await route.fulfill({ response, json: level })
   })
+  await play(page)
+  const enter = page.locator('[data-icon=enter]')
+  await expect(enter).toHaveText('Enter')
+  await enter.tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '966')
+  await expect(enter).toBeHidden()
+})
 
-  test(label + ' controls climb and descend stairs without jumping', async ({ page }) => {
-    await page.route('**/game/episode0.json', async (route) => {
-      const response = await route.fetch()
-      const level: Episode = await response.json()
-      const room = level.rooms[level.start]
-      room.enemies = []
-      room.items = []
-      room.messages = []
-      level.portals = []
-      level.player = [168, 399]
-      room.grid = Array.from({ length: 35 }, (_, y) => {
-        if (y >= 25) return '#'.repeat(50)
-        if (y < 18) return '.'.repeat(50)
-        const x = 10 + 24 - y
-        return '.'.repeat(x) + 'H' + '.'.repeat(49 - x)
-      })
-      await route.fulfill({ response, json: level })
+test('stair controls appear above and below the fixed walking arrows', async ({ page }) => {
+  await page.route('**/game/episode0.json', async (route) => {
+    const response = await route.fetch()
+    const level: Episode = await response.json()
+    const room = level.rooms[level.start]
+    room.enemies = []
+    room.items = []
+    room.messages = []
+    level.portals = []
+    level.player = [168, 399]
+    room.grid = Array.from({ length: 35 }, (_, y) => {
+      if (y >= 25) return '#'.repeat(50)
+      if (y < 18) return '.'.repeat(50)
+      const x = 10 + 24 - y
+      return '.'.repeat(x) + 'H' + '.'.repeat(49 - x)
     })
-    await play(page)
-    if (style === 'dpad') await movement(page, 'dpad')
-    const jump = page.locator('[data-icon=jump]')
-    const client = await page.context().newCDPSession(page)
-    const up = await point(page, 'climb', 1)
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [up] })
-    await expect(jump).toBeDisabled()
-    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    const down = await point(page, 'descend', 2)
-    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [down] })
-    await expect(jump).toBeEnabled()
-    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await expect(page.locator('#walk .pushed')).toHaveCount(0)
-    if (style === 'arrows') await expect(page.locator('[data-icon=descend]')).toBeHidden()
+    await route.fulfill({ response, json: level })
   })
-}
+  await play(page)
+  const jump = page.locator('[data-icon=jump]')
+  const client = await page.context().newCDPSession(page)
+  const descend = page.locator('[data-icon=descend]')
+  await expect(page.locator('[data-icon=climb]')).toBeVisible()
+  await expect(descend).toBeHidden()
+  const left = await point(page, 'left', 1)
+  const right = await point(page, 'right', 1)
+  const up = await point(page, 'climb', 1)
+  expect(up.x).toBeCloseTo((left.x + right.x) / 2, 1)
+  expect(up.y).toBeLessThan(left.y)
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [up] })
+  await expect(jump).toBeDisabled()
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(descend).toBeVisible()
+  const down = await point(page, 'descend', 2)
+  expect(down.x).toBeCloseTo(up.x, 1)
+  expect(down.y).toBeGreaterThan(left.y)
+  expect(await point(page, 'left', 1)).toEqual(left)
+  expect(await point(page, 'right', 1)).toEqual(right)
+  expect(await point(page, 'climb', 1)).toEqual(up)
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [down] })
+  await expect(jump).toBeEnabled()
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(page.locator('#walk .pushed')).toHaveCount(0)
+  await expect(descend).toBeHidden()
+  expect(await point(page, 'left', 1)).toEqual(left)
+  expect(await point(page, 'right', 1)).toEqual(right)
+})
 
 test('a qualifying score focuses a real name field and returns to the menu by touch', async ({ page }) => {
   await seedSave(page, baseSave({ score: 5000 }))

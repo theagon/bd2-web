@@ -21,30 +21,12 @@ export function mountPhone(host: PhoneHost) {
   const belt = bindQuickBelt(host, artwork, buttons.weapon, menu, listeners.signal)
   const input = bindInput(host, buttons, listeners.signal, () => menu.open(), belt.cancel)
   const scoreEntry = bindScoreEntry(listeners.signal, clear)
-  const movement = byId('movement-options')
   let layout: Layout = preference('layout') === 'classic' ? 'classic' : 'full'
   let controlsVisible = false
   let rotatePromptVisible = false
   function clear() {
     input.clear()
     host.clearInput()
-  }
-  function applyMovement(style: 'arrows' | 'dpad') {
-    input.setDpad(style === 'dpad')
-    for (const button of movement.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.movement === style))
-    }
-  }
-  for (const button of movement.querySelectorAll('button')) {
-    button.addEventListener(
-      'click',
-      () => {
-        const style = button.dataset.movement === 'dpad' ? 'dpad' : 'arrows'
-        remember('movement', style)
-        applyMovement(style)
-      },
-      { signal: listeners.signal },
-    )
   }
   function setLayout(value: Layout) {
     layout = value
@@ -54,7 +36,6 @@ export function mountPhone(host: PhoneHost) {
     refresh()
   }
   function updateLayoutButtons() {
-    movement.hidden = layout !== 'full'
     for (const button of byId('modes').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === layout))
     }
@@ -83,7 +64,6 @@ export function mountPhone(host: PhoneHost) {
     camera.follow()
   }
   layoutButton.addEventListener('click', () => menu.open(), { signal: listeners.signal })
-  applyMovement(preference('movement') === 'dpad' ? 'dpad' : 'arrows')
   updateLayoutButtons()
   return {
     enterScore: scoreEntry.open,

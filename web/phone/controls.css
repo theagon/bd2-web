@@ -110,9 +110,10 @@ html.touch #loading {
   transform: translateY(2px) scale(0.96);
 }
 #walk {
-  --offset: calc((var(--button) - var(--prompt)) / 2);
+  --stair-gap: 4px;
   left: var(--insetL);
-  bottom: var(--base);
+  /* Reserve space for Descend even while hidden so the walking arrows stay put. */
+  bottom: max(var(--base), calc(env(safe-area-inset-bottom, 0px) + 12px + var(--prompt) + var(--stair-gap)));
 }
 #controls-overlay #fight {
   right: var(--insetR);
@@ -126,7 +127,6 @@ html.touch #loading {
   width: calc(var(--button) * 1.09);
   height: calc(var(--button) * 1.09);
 }
-/* Fixed slots keep Climb under the thumb as Descend appears. */
 #controls-overlay #nearby {
   inset: 0;
   display: block;
@@ -138,13 +138,16 @@ html.touch #loading {
   position: absolute;
   width: var(--prompt);
   height: var(--prompt);
-  bottom: calc(100% + 8px);
+}
+#walk [data-icon='climb'],
+#walk [data-icon='descend'] {
+  left: calc(50% - var(--prompt) / 2);
 }
 #walk [data-icon='climb'] {
-  left: var(--offset);
+  bottom: calc(100% + var(--stair-gap));
 }
 #walk [data-icon='descend'] {
-  right: var(--offset);
+  top: calc(100% + var(--stair-gap));
 }
 #nearby button[data-icon='enter'] {
   right: calc(var(--insetR) + (var(--button) * 1.09 - var(--prompt)) / 2);
@@ -602,8 +605,7 @@ html:not(.phone-wide) #attribution {
   transform: translate(5.625%, 2.34375%);
 }
 #controls-overlay [data-icon='jump'] .sign {
-  width: 63%;
-  transform: translate(-3.75%, -25%);
+  transform: translate(-3.75%, -11.25%);
 }
 #controls-overlay .action-label {
   position: absolute;
@@ -782,57 +784,6 @@ html:not(.phone-wide) #attribution {
   position: relative;
   width: 80px;
   height: 80px;
-}
-
-#movement-options {
-  align-items: center;
-}
-#movement-options span {
-  padding: 0 10px 0 4px;
-}
-/* Keep the four directions on one continuous surface, including the neutral center. */
-#controls-overlay.use-dpad #walk-area,
-#controls-overlay.use-dpad #walk img,
-#controls-overlay.use-dpad #walk .rungs {
-  display: none;
-}
-#controls-overlay.use-dpad #walk {
-  --diameter: clamp(132px, min(19vw, 40dvh), 208px);
-  --key: calc(var(--diameter) / 3);
-  width: var(--diameter);
-  height: var(--diameter);
-  border-radius: 50%;
-  pointer-events: auto;
-  touch-action: none;
-  background: url('./art/round.svg') center/contain no-repeat;
-}
-#controls-overlay.use-dpad #walk::before {
-  content: '';
-  position: absolute;
-  inset: 39%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #6b5035, #312112 62%, #170f09);
-  box-shadow: inset 0 0 0 2px #ae8754a6, 0 2px 4px #130b05;
-}
-#controls-overlay.use-dpad #walk button {
-  position: absolute;
-  inset: auto;
-  width: var(--key);
-  height: var(--key);
-}
-#controls-overlay.use-dpad #walk [data-icon='left'] { left: 3%; }
-#controls-overlay.use-dpad #walk [data-icon='right'] { right: 3%; }
-#controls-overlay.use-dpad #walk [data-icon='climb'] { left: var(--key); top: 3%; }
-#controls-overlay.use-dpad #walk [data-icon='descend'] { left: var(--key); bottom: 3%; }
-#controls-overlay.use-dpad #walk button .sign {
-  width: 100%;
-  height: auto;
-  left: 0;
-  clip-path: none;
-}
-#controls-overlay.use-dpad #walk button.pushed .sign {
-  scale: 0.92;
-  filter: brightness(1.4) drop-shadow(0 0 5px #ffc355);
 }
 
 #score-entry {

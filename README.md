@@ -62,14 +62,13 @@ Choose **Begin play**, **Load game**, **Top scores**, **Options**, **How to play
 
 ### Playing on a phone
 
-Turn your phone sideways for **Full Screen**, the default touch layout. Use your left thumb to move. Tap **Jump** with your right thumb, then slide onto the weapon to attack in the air. Tap **Enter** above the weapon when a shop or portal opens.
+Turn your phone sideways for **Full Screen**, the default touch layout. Slide your left thumb between **Left** and **Right** to walk. Press the red up arrow on the right to jump. Slide that thumb onto the weapon to attack in the air.
 
-Choose **Pause → Movement** to switch between two controls for your left thumb. The browser remembers your choice.
-
-| Arrows (default) | D-pad |
+| Walking | On stairs |
 | --- | --- |
-| ![Two movement arrows and a separate Jump button](docs/screenshots/mobile.jpg) | ![Four-way pad with Jump and Attack on the right](docs/screenshots/mobile-dpad.jpg) |
-| Slide between Left and Right to walk. Stair buttons appear when available. | Slide around the pad to walk or climb. Rest in the center to stop. Down also enters an open door or portal. |
+| ![Left and Right on the left, Jump and Attack on the right](docs/screenshots/mobile.jpg) | ![Climb up and down above and below the walking arrows](docs/screenshots/mobile-stairs.jpg) |
+
+The walking arrows stay in place. On stairs, hold the ladder button above them to climb or the one below to descend. Each appears only when you can move that way. Jump dims while climbing. Tap **Enter** above the weapon when a shop or portal opens.
 
 The attack button shows your equipped weapon. Once you have a second weapon, tap the switcher beside Pause to choose one. You can also drag left from the switcher and release over a weapon, or hold the switcher to pin the belt. Tap the switcher again to collapse it.
 
