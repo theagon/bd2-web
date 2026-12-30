@@ -172,6 +172,7 @@ test('purple gem and diamond render without an opaque black background', async (
     const response = await route.fetch()
     const ep = await response.json()
     const room = ep.rooms[ep.start]
+    room.background = 'tile29'
     room.layers = []
     room.mode = 1
     room.ambient = [255, 255, 255]

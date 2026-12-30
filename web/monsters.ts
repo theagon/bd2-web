@@ -93,6 +93,7 @@ export class Monster implements Shooter {
   private flight?: { x: number; y: number; fromX: number; fromY: number; speed: number }
   private jump = 0
   private falling = false
+  private droppedFromLedge = false
   private guard = 0
   private state = ''
   private phase = 0
@@ -505,7 +506,7 @@ export class Monster implements Shooter {
   // Walkers probe the centre of the next step. A landing or descending spider
   // can touch a surface anywhere along the collision box.
   private supportHalfWidth() {
-    return this.falling || this.type === 'Spider' ? Math.trunc(this.body.width / 2) : 0
+    return (this.falling && !this.droppedFromLedge) || this.type === 'Spider' ? Math.trunc(this.body.width / 2) : 0
   }
   private isOnGround(offset: number) {
     const s = this.body
@@ -944,6 +945,7 @@ export class Monster implements Shooter {
       if (this.isOnGround(0)) {
         if (this.snapToGround()) {
           this.falling = false
+          this.droppedFromLedge = false
           this.floating = false
           this.fallVelocity = 0
         }
@@ -963,7 +965,11 @@ export class Monster implements Shooter {
     if (this.climbing) return
     if (!this.jump && !this.falling) {
       this.snapToGround()
-      if (!this.isOnGround(0)) this.falling = true
+      if (!this.isOnGround(0)) {
+        // Keep the centre probe until landing so the old ledge cannot catch us again.
+        this.droppedFromLedge = true
+        this.falling = true
+      }
       return
     }
     this.vertical()

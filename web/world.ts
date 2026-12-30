@@ -129,10 +129,9 @@ export function paint(
   }
   for (const [id, x, y, flip, kind, , , , name, terrific] of room.layers) {
     if (kind === 'faith' || kind === 'broken') continue
-    // The current pack predates terrific export metadata, so its three cage
-    // scenery tiles remain as a name-free fallback. New exports carry the
-    // element name and TERRIFIC flag in the reserved trailing slots.
-    if (options.parentMode && (terrific || name?.toLowerCase().startsWith('cage') || CAGE_TILES.has(id)))
+    // Only legacy rooms lack the water map and use the old tile numbering.
+    const legacyCage = room.water === undefined && CAGE_TILES.has(id)
+    if (options.parentMode && (terrific || name?.toLowerCase().startsWith('cage') || legacyCage))
       continue
     const tile = image(kind === 'gate' && opened ? opened : id)
     ctx.save()

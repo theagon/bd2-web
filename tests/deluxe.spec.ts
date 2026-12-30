@@ -662,7 +662,20 @@ async function sampleRoom(
     room.items = []
     delete room.hiddenItems
     room.clear = 0
-    if (layers) room.layers = layers as Room['layers']
+    if (layers) {
+      // Feed the legacy renderer real cage pixels even when testing with v6 textures.
+      if (room.water !== undefined) {
+        const images = { tile172: 'tile170', tile97: 'tile172', tile173: 'tile171' }
+        for (const [legacy, current] of Object.entries(images)) {
+          await context.route('**/game/' + legacy + '.png*', async (route) => {
+            const response = await context.request.get(url + 'game/' + current + '.png')
+            await route.fulfill({ response })
+          })
+        }
+        delete room.water
+      }
+      room.layers = layers as Room['layers']
+    }
     await route.fulfill({ response, json: episode })
   })
   const page = await context.newPage()
