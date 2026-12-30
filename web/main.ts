@@ -24,7 +24,7 @@ import {
   updateRoomItems,
 } from './items'
 import { creatureDisplayOrigin, Episode, Item, Lift, World, isTerrificSample, paint } from './world'
-import { playSound } from './sound'
+import { playSound, type SampleAudio } from './sound'
 import { Lighting, playerLightColor } from './lighting'
 import { RoomMessage, messageActive, resetMessages, touchedMessage, triangleWave } from './messages'
 import { episodeTitle } from './titles'
@@ -574,6 +574,7 @@ class Game extends Phaser.Scene {
       (product) => this.stats.purchased(product),
       () => this.openMachine(),
       () => this.stats.clock.seconds * 1000,
+      this.sampleAudio(),
     )
 
     this.music.interrupt('shop')
@@ -583,10 +584,15 @@ class Game extends Phaser.Scene {
   }
 
   private openMachine() {
-    this.machine ??= new Machine(this, this.inv, () => {
-      this.music.resume()
-      this.shop?.resume()
-    })
+    this.machine ??= new Machine(
+      this,
+      this.inv,
+      () => {
+        this.music.resume()
+        this.shop?.resume()
+      },
+      this.sampleAudio(),
+    )
     this.music.interrupt('forest')
     touchMode(true)
     this.repeatCode = undefined
@@ -1746,7 +1752,7 @@ class Game extends Phaser.Scene {
     this.applySettings(repaint)
     if (this.optionsSelection === 1) {
       try {
-        playSound(this, undefined, 'weapon.fireball', { volume: 1 })
+        playSound(this, undefined, 'weapon.fireball', { volume: 1, pan: 0.5 })
       } catch {}
     }
     this.redrawOverlay()
@@ -2822,6 +2828,14 @@ class Game extends Phaser.Scene {
     if (hp < this.displayedHp) this.displayedHp--
     if (this.displayedHp < hp) this.displayedHp++
     this.drawHeart()
+  }
+
+  private sampleAudio(): SampleAudio {
+    return {
+      soundVolume: () => this.settings.data.soundVolume,
+      musicVolume: () => this.settings.data.musicVolume,
+      play: (name, volume, pan) => this.playSample(name, volume, pan),
+    }
   }
 
   private sampleFile(name: string) {

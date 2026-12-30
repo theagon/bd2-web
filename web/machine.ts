@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import type { Inventory } from './shop'
 import type { World } from './world'
-import { playSound } from './sound'
+import { sceneSampleAudio, type SampleAudio } from './sound'
 import { UI_FONT } from './draw'
 
 const SYMBOLS = 6
@@ -85,12 +85,15 @@ export class Machine {
   private remaining = [0, 0, 0]
   private elapsed = 0
   private showing = false
+  private audio: SampleAudio
 
   constructor(
     private scene: Phaser.Scene,
     private inv: Inventory,
     private leave: () => void,
+    audio?: SampleAudio,
   ) {
+    this.audio = audio ?? sceneSampleAudio(scene)
     const world: World | undefined = scene.cache.json.get('world')
     this.strings = world?.strings ?? {}
     this.layer = scene.add.container().setDepth(200).setVisible(false)
@@ -187,7 +190,7 @@ export class Machine {
       if (this.bet !== 0) {
         this.state = 'pulling'
         this.menu.setVisible(false)
-        playSound(this.scene, undefined, 'shop.chain')
+        this.audio.play('shop.chain', this.audio.musicVolume(), 50)
       }
       return
     }
@@ -201,7 +204,7 @@ export class Machine {
     const total = this.bet + amount
     if (total <= this.inv.score) {
       this.bet = total
-      playSound(this.scene, undefined, 'shop.cash')
+      this.audio.play('shop.cash', this.audio.musicVolume(), 50)
     }
     this.drawDigits()
   }
@@ -260,7 +263,7 @@ export class Machine {
       this.resolve()
       return
     }
-    playSound(this.scene, undefined, 'shop.chain2')
+    this.audio.play('shop.chain2', this.audio.musicVolume(), 50)
   }
 
   private resolve() {
