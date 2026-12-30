@@ -321,7 +321,7 @@ def export_episode(index, name):
         fields = {k.strip().lower():int(v) for k,v in
                   re.findall(r'(?im)^([\w ]+)\s*=\s*(-?\d+)\s*$',body)}
         if kind.lower() == 'lift':
-            routes.append([v for k,v in sorted(fields.items(), key=lambda item: int(item[0].split()[-1])) if k.startswith('waypoint')])
+            routes.append([v for k,v in sorted(((k, v) for k, v in fields.items() if k.startswith('waypoint')), key=lambda item: int(item[0].split()[-1]))])
             continue
         wx,wy,px,py = (fields[k] for k in ('worldx','worldy','positionx','positiony'))
         if kind.lower() == 'waypoint':
