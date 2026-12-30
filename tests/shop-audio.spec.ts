@@ -336,12 +336,13 @@ test('shop and machine sounds use music volume and centered pan', async ({ page 
   const calls = await page.evaluate(() => window.__soundCalls)
   const configs = (key: string) =>
     calls.filter((call) => call.key === key).map((call) => call.config)
-  expect(configs('shop.wave')[0]).toEqual({ volume: 0.52, pan: 0.76 })
+  // Phaser now applies the 50% sound level to each voice before playback.
+  expect(configs('shop.wave')[0]).toEqual({ volume: 0.26, pan: 0.76 })
   expect(configs('shop.cash').length).toBeGreaterThanOrEqual(2)
-  for (const config of configs('shop.cash')) expect(config).toEqual({ volume: 0.5, pan: 0.5 })
-  for (const config of configs('shop.chain')) expect(config).toEqual({ volume: 0.5, pan: 0.5 })
+  for (const config of configs('shop.cash')) expect(config).toEqual({ volume: 0.25, pan: 0.5 })
+  for (const config of configs('shop.chain')) expect(config).toEqual({ volume: 0.25, pan: 0.5 })
   expect(configs('shop.chain2').length).toBeGreaterThan(0)
-  for (const config of configs('shop.chain2')) expect(config).toEqual({ volume: 0.5, pan: 0.5 })
+  for (const config of configs('shop.chain2')) expect(config).toEqual({ volume: 0.25, pan: 0.5 })
   expect(errors).toEqual([])
 })
 
@@ -379,7 +380,7 @@ test('options sound preview uses centered pan and the selected sound volume', as
       soundVolume: scene.settings.data.soundVolume,
     }
   })
-  expect(state.calls[0].config).toEqual({ volume: 1, pan: 0.5 })
+  expect(state.calls[0].config).toEqual({ volume: 0.55, pan: 0.5 })
   expect(state.soundVolume).toBe(55)
   expect(errors).toEqual([])
 })

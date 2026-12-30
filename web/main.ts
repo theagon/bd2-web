@@ -3102,7 +3102,7 @@ class Game extends Phaser.Scene {
     this.game.canvas.dataset.room = String(id)
     document.getElementById('room-name')!.textContent = episodeTitle(this.episode)
     document.getElementById('room-id')!.textContent = String(id)
-    document.getElementById('room-xy')!.textContent = `X ${id % 80} Р вЂ™· Y ${Math.floor(id / 80)}`
+    document.getElementById('room-xy')!.textContent = `X ${id % 80} · Y ${Math.floor(id / 80)}`
     document.getElementById('location')!.hidden = false
     this.assets.warm(id)
   }
