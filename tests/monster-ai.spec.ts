@@ -238,6 +238,31 @@ test('visited-spot memory controls calm wall jumps and aggressive monsters alway
   expect(jumper.state.hasLandingAhead()).toBe(true)
 })
 
+test('walkers stay out of the room 658 lift shaft instead of falling and respawning', async ({
+  request,
+}) => {
+  const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+  const episode = await (await request.get(url + 'game/episode13.json')).json()
+  const grid: string[] = episode.rooms['658'].grid
+  const cell = (x: number, y: number) => grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '#'
+  const wall = (x: number, y: number) => '#B%$'.includes(cell(x, y))
+  const data = episode.rooms['658'].enemies.find(
+    (enemy: { type_name: string; x: number }) => enemy.type_name === 'Orc' && enemy.x === 102,
+  )
+  const orc = makeMonster('Orc', { x: data.x, y: data.y, dir: data.dir, wall, cell })
+  orc.state.nextAction = Number.MAX_SAFE_INTEGER
+  orc.state.use = true
+  let resets = 0
+  let previous = orc.body.y
+  for (let i = 0; i < 400; i++) {
+    orc.tick(null, false, false)
+    if (orc.body.y < previous - 100) resets++
+    previous = orc.body.y
+  }
+  expect(resets).toBe(0)
+  expect(orc.body.y).toBeLessThan(480)
+})
+
 test('bats perch under ceilings, wake within 200 px once and calm down out of range', () => {
   const scene = grid((_column, row) => row === 4)
   const bat = makeMonster('Bat', {

@@ -377,31 +377,18 @@ export class Monster implements Shooter {
   }
   private isOnGround(offset: number) {
     const s = this.body
-    const half = Math.trunc(s.width / 2)
     const footRow = Math.trunc((s.y + 1 + offset) / 16)
     if (footRow >= 35) return false
     const row = Math.min(34, Math.max(0, footRow))
-    const first = Math.max(0, Math.trunc((s.x - half) / 16))
-    const last = Math.min(49, Math.trunc((s.x + half) / 16))
-    for (let column = first; column <= last; column++)
-      if (this.blockedCell(column, row)) return true
-    return false
+    return this.blockedCell(Math.trunc(s.x / 16), row)
   }
   private snapToGround() {
     const s = this.body
-    const half = Math.trunc(s.width / 2)
-    const first = Math.max(0, Math.trunc((s.x - half) / 16))
-    const last = Math.min(49, Math.trunc((s.x + half) / 16))
+    const column = Math.max(0, Math.min(49, Math.trunc(s.x / 16)))
     let probe = s.y
     while (probe >= 0) {
       const row = Math.trunc(probe / 16)
-      let blocked = false
-      for (let column = first; column <= last; column++)
-        if (this.blockedCell(column, row)) {
-          blocked = true
-          break
-        }
-      if (!blocked) {
+      if (!this.blockedCell(column, row)) {
         if (this.falling && s.y - probe > 10) return false
         s.y = probe
         return true
