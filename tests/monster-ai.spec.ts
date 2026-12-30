@@ -181,6 +181,9 @@ test('ground walkers step up one tile, drop ledges only when allowed and avoid l
   expect(turned).toBe(true)
   expect(cautious.body.x).toBeLessThan(260)
   expect(cautious.state.falling).toBe(false)
+  for (let i = 0; i < 40; i++) cautious.tick(null, false, false)
+  expect(cautious.state.falling).toBe(false)
+  expect(cautious.body.y).toBe(y)
 
   const pit = grid((column, row) => row === floor && column < 12)
   const careful = makeMonster('Orc', { x: 80, y, wall: pit.wall, cell: pit.cell })
@@ -261,6 +264,84 @@ test('walkers stay out of the room 658 lift shaft instead of falling and respawn
   }
   expect(resets).toBe(0)
   expect(orc.body.y).toBeLessThan(480)
+})
+
+test('walkers stay on platforms in other rooms instead of falling and respawning', async ({
+  request,
+}) => {
+  const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+  const cases = [
+    { episode: 'episode1.json', room: '1622', type: 'Frog', x: 648 },
+    { episode: 'episode3.json', room: '1218', type: 'Orc', x: 670 },
+  ]
+  for (const item of cases) {
+    const episode = await (await request.get(url + 'game/' + item.episode)).json()
+    const grid: string[] = episode.rooms[item.room].grid
+    const cell = (x: number, y: number) => grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '#'
+    const wall = (x: number, y: number) => '#B%$'.includes(cell(x, y))
+    const data = episode.rooms[item.room].enemies.find(
+      (enemy: { type_name: string; x: number }) =>
+        enemy.type_name === item.type && enemy.x === item.x,
+    )
+    const walker = makeMonster(item.type, {
+      x: data.x,
+      y: data.y,
+      dir: data.dir,
+      wall,
+      cell,
+    })
+    walker.state.nextAction = Number.MAX_SAFE_INTEGER
+    walker.state.use = true
+    let resets = 0
+    let previous = walker.body.y
+    for (let i = 0; i < 400; i++) {
+      walker.tick(null, false, false)
+      if (walker.body.y < previous - 100) resets++
+      previous = walker.body.y
+    }
+    expect(resets).toBe(0)
+  }
+})
+
+test('walkers backing away from walls stay on their ledge', () => {
+  const floor = 29
+  const y = floor * 16 - 1
+  const ledge = grid(
+    (column, row) =>
+      (row === floor && column >= 18 && column <= 21) ||
+      (column === 22 && row >= 22 && row <= 27),
+  )
+  const orc = makeMonster('Orc', { x: 288, y, dir: 1, wall: ledge.wall, cell: ledge.cell })
+  orc.state.nextAction = Number.MAX_SAFE_INTEGER
+  orc.state.use = true
+  for (let i = 0; i < 300; i++) {
+    orc.tick(null, false, false)
+    expect(orc.body.y).toBe(y)
+    expect(orc.state.falling).toBe(false)
+  }
+})
+
+test('walkers backing away from walls stay inside the room', () => {
+  const walls = grid(() => true)
+  const stuck = makeMonster('Skeleton', {
+    x: 50,
+    y: 303,
+    dir: -1,
+    wall: walls.wall,
+    cell: walls.cell,
+  })
+  stuck.state.nextAction = Number.MAX_SAFE_INTEGER
+  stuck.state.use = true
+  let resets = 0
+  let previous = stuck.body.y
+  for (let i = 0; i < 300; i++) {
+    stuck.tick(null, false, false)
+    if (stuck.body.y < previous - 100) resets++
+    previous = stuck.body.y
+    expect(stuck.body.x).toBeGreaterThanOrEqual(0)
+    expect(stuck.body.x).toBeLessThanOrEqual(799)
+  }
+  expect(resets).toBe(0)
 })
 
 test('bats perch under ceilings, wake within 200 px once and calm down out of range', () => {
