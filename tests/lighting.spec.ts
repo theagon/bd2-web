@@ -469,37 +469,60 @@ test('browser renders static coronas, fire effects and white fire lights', async
   await context.close()
 })
 
-test('browser keeps type 5 minesShine coronas inside their 64 px pulse box', async ({
+test('browser pulses type 5 minesShine coronas from zero to 64 px', async ({
   browser,
 }) => {
   const { context, page } = await openLitRoom(browser, {
     lights: [[300, 272, 0, [0, 0, 255], 5, [0, 0, 0]]],
   })
-  const sample = () =>
-    page.evaluate(() => {
-      const scene = (
-        window as unknown as {
-          __bd2game: {
-            scene: {
-              scenes: {
-                textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
-              }[]
-            }
+  const result = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                drawCounter: number
+                drawEffects(): void
+                effectPlan: { coronas: { x: number; y: number; baseX: number; baseY: number }[] }
+              }
+              textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+            }[]
           }
         }
-      ).__bd2game.scene.scenes[0]
-      const canvas = scene.textures.get('light-effects').getSourceImage()
-      const data = canvas.getContext('2d')!.getImageData(0, 0, 800, 544).data
-      const read = (x: number, y: number) =>
-        Array.from(data.slice((y * 800 + x) * 4, (y * 800 + x) * 4 + 4))
-      return { center: read(300, 272), outer: read(334, 272) }
-    })
-  await expect.poll(async () => (await sample()).center[2]).toBeGreaterThan(0)
-  for (let i = 0; i < 40; i++) {
-    const value = await sample()
-    expect(value.outer.slice(0, 3)).toEqual([0, 0, 0])
-    await page.waitForTimeout(20)
-  }
+      }
+    ).__bd2game.scene.scenes[0]
+    const lighting = scene.lighting
+    const canvas = scene.textures.get('light-effects').getSourceImage()
+    const ctx = canvas.getContext('2d')!
+    const read = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data)
+    const corona = lighting.effectPlan.coronas[0]
+    const random = Math.random
+    try {
+      Math.random = () => 20 / 32768
+      corona.x = 300
+      corona.y = 272
+      lighting.drawCounter = 63
+      lighting.drawEffects()
+      const full = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 15
+      lighting.drawEffects()
+      const half = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 31
+      lighting.drawEffects()
+      const zero = { center: read(300, 272), corner: read(330, 302) }
+      return { full, half, zero, x: corona.x, y: corona.y }
+    } finally {
+      Math.random = random
+    }
+  })
+  expect(result.full.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.full.corner.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.corner).toEqual([0, 0, 0, 0])
+  expect(result.zero.center).toEqual([0, 0, 0, 0])
+  expect(result.zero.corner).toEqual([0, 0, 0, 0])
+  expect([result.x, result.y]).toEqual([304, 276])
   await context.close()
 })
 
