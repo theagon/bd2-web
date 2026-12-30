@@ -9,6 +9,15 @@ export const WorldCell = {
   WallBottom: 16,
 } as const
 
+export interface MapRoom {
+  column: number
+  row: number
+  walls: number
+  visited: boolean
+  key: boolean
+  portal: boolean
+}
+
 export type MapBorder = [number, number, number, number]
 
 // From Border = left,top,right,bottom in each original episode ini.

@@ -60,6 +60,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 </style>
 <link rel="stylesheet" href="./touch.css">
 <link rel="stylesheet" href="./phone/controls.css">
+<link rel="stylesheet" href="./phone/screens.css">
 </head>
 <body>
 <main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
@@ -196,6 +197,60 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <button data-icon="enter" hidden><span class="action-label">Enter</span></button>
   </div>
 </section>
+<section id="phone-paper" role="dialog" aria-label="Paused" hidden>
+  <div class="parchment">
+    <div id="pause-actions">
+      <div class="pause-status">
+        <h2 id="roomTitle"></h2>
+        <p id="stats"></p>
+        <div id="timers" hidden></div>
+      </div>
+      <div class="choices">
+        <button data-pause="resume">Resume</button>
+        <button id="phone-map">Map</button>
+        <button data-pause="save">Save game</button>
+        <button data-pause="load">Load game</button>
+        <button data-pause="options">Options</button>
+        <button id="phone-settings">Layout</button>
+        <button data-pause="exit">Exit to main menu</button>
+      </div>
+    </div>
+    <div id="phone-note" hidden>
+      <p id="note-text"></p>
+      <button id="close-note">Continue</button>
+    </div>
+  </div>
+</section>
+<section id="room-map" role="dialog" aria-labelledby="map-title" hidden>
+  <div class="map-scroll">
+    <div class="map-info">
+      <h2 id="map-title"></h2>
+      <p id="map-room"></p>
+      <p id="map-progress"></p>
+      <button id="close-map">Back to game</button>
+    </div>
+    <div class="map-drawing">
+      <svg id="map-rooms" role="img" aria-label="Room map"></svg>
+      <div class="map-legend">
+        <span>You are here</span>
+        <span id="map-key" hidden>Key</span>
+        <span id="map-portal" hidden>Portal</span>
+      </div>
+    </div>
+  </div>
+</section>
+<nav id="phone-tools" aria-label="Game controls" hidden>
+  <div class="directions">
+    <button data-command="ArrowUp" aria-label="Up">▲</button>
+    <button data-command="ArrowLeft" aria-label="Left">◀</button>
+    <button data-command="ArrowRight" aria-label="Right">▶</button>
+    <button data-command="ArrowDown" aria-label="Down">▼</button>
+  </div>
+  <div class="commands">
+    <button data-command="Escape">Back</button>
+    <button data-command="Enter">OK</button>
+  </div>
+</nav>
 <section id="phone-menu" role="dialog" aria-label="Game settings" hidden>
   <div id="weapon-picker" hidden>
     <div id="armory" role="group" aria-label="Weapons"></div>
@@ -205,19 +260,14 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <button id="pin-belt">Pin belt</button>
   </div>
   <div id="pause-book" class="book">
-    <h2 id="roomTitle"></h2>
-    <p id="stats"></p>
-    <div id="timers" hidden></div>
+    <h2>Mobile layout</h2>
+    <p>Full Screen follows your dwarf. Classic shows the whole room.</p>
     <div class="row" id="modes" role="group" aria-label="Layout">
       <button data-mode="classic">Classic</button>
       <button data-mode="full">Full Screen</button>
     </div>
-    <div class="row" id="game-actions">
-      <button id="phone-map">Map</button>
-      <button id="game-menu-button">Game menu</button>
-      <button id="expand">Hide browser bars</button>
-    </div>
-    <button id="continue">Resume</button>
+    <button id="expand">Hide browser bars</button>
+    <button id="continue">Done</button>
   </div>
 </section>
 <dialog id="score-entry" aria-labelledby="score-heading">

@@ -1,6 +1,6 @@
 import { createArtwork } from './artwork'
 import { createCamera } from './camera'
-import { byId, preference, remember, roles, type Buttons, type PhoneHost } from './host'
+import { byId, preference, remember, roles, type Buttons, type PhoneHost, type PhoneView } from './host'
 import { bindInput } from './input'
 import { bindMenu, type Layout } from './menu'
 import { bindQuickBelt } from './quick-belt'
@@ -19,11 +19,11 @@ export function mountPhone(host: PhoneHost) {
   const camera = createCamera(host)
   const menu = bindMenu(host, artwork, listeners.signal, setLayout, clear)
   const belt = bindQuickBelt(host, artwork, buttons.weapon, menu, listeners.signal)
-  const input = bindInput(host, buttons, listeners.signal, () => menu.open(), belt.cancel)
+  const input = bindInput(host, buttons, listeners.signal, () => host.action('Escape'), belt.cancel)
   const scoreEntry = bindScoreEntry(listeners.signal, clear)
   let layout: Layout = preference('layout') === 'classic' ? 'classic' : 'full'
-  let controlsVisible = false
-  let rotatePromptVisible = false
+  const root = document.documentElement
+  let currentView: PhoneView = 'menu'
   function clear() {
     input.clear()
     host.clearInput()
@@ -43,25 +43,29 @@ export function mountPhone(host: PhoneHost) {
   function refresh() {
     const allowLayout = host.canChooseLayout()
     if (layoutButton.hidden === allowLayout) layoutButton.hidden = !allowLayout
-    const playingFull = layout === 'full' && host.playing()
+    const screen = host.view()
     const portrait = window.innerHeight > window.innerWidth
-    const showControls = playingFull && !portrait
-    const showRotate = playingFull && portrait
-    if (showControls !== controlsVisible || showRotate !== rotatePromptVisible) {
-      controlsVisible = showControls
-      rotatePromptVisible = showRotate
+    const showRotate = layout === 'full' && portrait && screen === 'play'
+    const view = layout === 'full' && !portrait ? screen : 'menu'
+    const wide = view === 'play' || view === 'pause' || view === 'note' || view === 'map'
+    if (view !== currentView || rotate.hidden === showRotate) {
+      currentView = view
       clear()
-      rotate.hidden = !rotatePromptVisible
-      overlay.hidden = !controlsVisible
-      document.documentElement.classList.toggle('phone-wide', controlsVisible)
-      host.showPanel(!controlsVisible)
-      if (!controlsVisible) camera.reset()
+      rotate.hidden = !showRotate
+      overlay.hidden = view !== 'play'
+      root.classList.toggle('phone-wide', wide)
+      if (view === 'menu') delete root.dataset.phoneView
+      else root.dataset.phoneView = view
+      menu.showView(view)
+      host.showPanel(!wide)
+      if (!wide) camera.reset()
     }
-    if (!controlsVisible) return
+    if (view === 'pause') menu.updateSelection()
+    if (wide) camera.follow()
+    if (view !== 'play') return
     artwork.refresh()
     belt.refresh()
     input.updateContextButtons()
-    camera.follow()
   }
   layoutButton.addEventListener('click', () => menu.open(), { signal: listeners.signal })
   updateLayoutButtons()
@@ -77,7 +81,9 @@ export function mountPhone(host: PhoneHost) {
       listeners.abort()
       menu.dismiss()
       layoutButton.hidden = rotate.hidden = overlay.hidden = true
-      document.documentElement.classList.remove('phone-wide')
+      menu.showView('menu')
+      root.classList.remove('phone-wide')
+      delete root.dataset.phoneView
       overlay.querySelectorAll('button > img, button > .native-art').forEach((element) => element.remove())
     },
   }

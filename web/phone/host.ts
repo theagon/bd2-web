@@ -1,20 +1,27 @@
+import type { MapRoom } from '../maps'
 import type { Hero } from '../movement'
 import type { ResourcePlan } from '../plan'
 import type { Inventory, Slot } from '../shop'
+
+export type PhoneView = 'play' | 'note' | 'pause' | 'map' | 'shop' | 'slots' | 'storage' | 'options' | 'menu'
+export type PauseAction = 'resume' | 'options' | 'save' | 'load' | 'exit'
 
 export interface PhoneHost {
   hero: Hero
   inventory: Inventory
   plan: ResourcePlan
-  playing(): boolean
+  view(): PhoneView
+  message(): string | null
+  mapRooms(): MapRoom[]
+  pauseSelection(): PauseAction
   canChooseLayout(): boolean
   loading(): boolean
   canEnter(): boolean
   keys(): [number, number]
   ammo(slot: Slot): string
   selectWeapon(slot: Slot): void
-  openGameMenu(): void
-  openMap(): void
+  action(code: string): void
+  choosePause(action: PauseAction): void
   clearInput(): void
   showPanel(visible: boolean): void
   setBossBarY(y: number): void

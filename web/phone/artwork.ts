@@ -72,6 +72,8 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
     return new URL(path, document.baseURI).href
   }
   const background = (id: string) => 'url("' + url(id) + '")'
+  byId('phone-paper').style.setProperty('--parchment', background('message'))
+  byId('phone-paper').style.setProperty('--cursor', background('ArrowRight'))
   function productFor(slot: Slot) {
     return plan.world.goods.find((g) => (slot.item ? g.name === slot.name : g.weapon === slot.name))
   }

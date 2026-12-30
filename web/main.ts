@@ -1,5 +1,6 @@
 import { bindControls } from './controls'
 import { mountPhone } from './phone'
+import type { PauseAction } from './phone/host'
 import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
@@ -35,7 +36,7 @@ import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings } from 
 import { HighScores, MAX_SCORE_NAME } from './scores'
 import { startGlobalScoreRun, submitGlobalScore } from './globalScores'
 import { GamepadInput, PadAction } from './gamepad'
-import { EpisodeMap, WorldCell } from './maps'
+import { EpisodeMap, WorldCell, type MapRoom } from './maps'
 import { UI, UI_FONTS, HELP_TEXTS, CREDITS_TEXT, previewUrl, image, onImageLoad, preloadBase } from './ui'
 import { UI_FONT, drawText, drawSheetFrame, measureText, formatText, stripColorTags } from './draw'
 import {
@@ -79,6 +80,8 @@ function episodeUrl(episode: number, hero: number) {
   if (touchEnabled) next.set('touch', '1')
   return '?' + next.toString()
 }
+
+const PAUSE_ACTIONS: readonly PauseAction[] = ['resume', 'options', 'save', 'load', 'exit']
 
 type Screen =
   | 'none'
@@ -392,6 +395,7 @@ class Game extends Phaser.Scene {
       ignore: ({ target, code }) => {
         if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
         if (!(target instanceof HTMLButtonElement)) return false
+        if (target.closest('#phone-tools, #phone-paper')) return code !== 'Escape'
         if (!target.closest('#controls-overlay')) return true
         // Dismissing the picker restores focus to its button. Keep gameplay shortcuts live.
         return code !== 'Escape' && !this.isNextWeaponKey(code)
@@ -566,12 +570,19 @@ class Game extends Phaser.Scene {
       hero: this.hero,
       inventory: this.inv,
       plan: this.assets.plan,
-      playing: () =>
-        this.screen === 'none' &&
-        !this.dialogMode &&
-        this.openMessage === null &&
-        !this.shop?.active &&
-        !this.machine?.active,
+      view: () => {
+        if (this.dialogMode) return 'storage'
+        if (this.machine?.active) return 'slots'
+        if (this.shop?.active) return 'shop'
+        if (this.openMessage !== null) return 'note'
+        if (this.screen === 'exit') return 'pause'
+        if (this.screen === 'map') return 'map'
+        if (this.screen === 'options' && this.optionsBack === 'exit') return 'options'
+        return this.screen === 'none' ? 'play' : 'menu'
+      },
+      message: () => this.openMessage,
+      mapRooms: () => this.visibleMapRooms(),
+      pauseSelection: () => PAUSE_ACTIONS[this.exitSelection],
       canChooseLayout: () =>
         !this.dialogMode && (this.screen === 'title' || this.screen === 'menu' || this.screen === 'exit'),
       loading: () => this.assets.waiting,
@@ -585,8 +596,10 @@ class Game extends Phaser.Scene {
         this.combat.selectWeapon(slot)
         this.showHud()
       },
-      openGameMenu: () => this.action('Escape'),
-      openMap: () => this.action('MapToggle'),
+      action: (code) => this.action(code),
+      choosePause: (action) => {
+        if (this.screen === 'exit' && !this.dialogMode) this.choosePause(action)
+      },
       clearInput: () => {
         clearTouch()
         this.controls.clear()
@@ -594,7 +607,10 @@ class Game extends Phaser.Scene {
       showPanel: (visible) => {
         panel.setVisible(visible)
         this.hud.setVisible(visible)
-        if (visible) this.scale.refresh()
+        // Full Screen renders these sheets over the current camera position.
+        if (this.screen === 'exit' || this.screen === 'map' || this.openMessage !== null)
+          this.uiImage.setVisible(visible)
+        this.scale.refresh()
       },
       setBossBarY: (y) => this.combat.setBossBarY(y),
       delta: () => this.game.loop.delta,
@@ -1866,13 +1882,13 @@ class Game extends Phaser.Scene {
       return
     }
     if (code === 'ArrowUp') {
-      this.exitSelection = (this.exitSelection + 4) % 5
+      this.exitSelection = (this.exitSelection + PAUSE_ACTIONS.length - 1) % PAUSE_ACTIONS.length
       this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
-      this.exitSelection = (this.exitSelection + 1) % 5
+      this.exitSelection = (this.exitSelection + 1) % PAUSE_ACTIONS.length
       this.resetCursorIdle()
       this.redrawOverlay()
       return
@@ -1885,25 +1901,32 @@ class Game extends Phaser.Scene {
       this.openDialog('load')
       return
     }
-    if (!this.exitConfirmCode(code)) return
-    switch (this.exitSelection) {
-      case 0:
+    if (code === 'MapToggle') {
+      this.showScreen('map')
+      return
+    }
+    if (this.exitConfirmCode(code)) this.choosePause(PAUSE_ACTIONS[this.exitSelection])
+  }
+
+  private choosePause(action: PauseAction) {
+    switch (action) {
+      case 'resume':
         this.resumeGame()
         break
-      case 1:
+      case 'options':
         this.optionsBack = 'exit'
         this.optionsSelection = 0
         this.optionsWaiting = -1
         this.detailOnEnter = this.settings.data.detail
         this.showScreen('options')
         break
-      case 2:
+      case 'save':
         this.openDialog('save')
         break
-      case 3:
+      case 'load':
         this.openDialog('load')
         break
-      case 4:
+      case 'exit':
         this.openScores(this.inv.score, true)
         break
     }
@@ -1924,6 +1947,7 @@ class Game extends Phaser.Scene {
 
   private mapKey(code: string) {
     if (
+      (this.phone && code === 'Escape') ||
       code === 'MapToggle' ||
       (!!this.settings.data.keys.map && code === this.settings.data.keys.map)
     ) {
@@ -2575,26 +2599,39 @@ class Game extends Phaser.Scene {
     )
   }
 
+  private visibleMapRooms() {
+    const [left, top, right, bottom] = this.episodeMap.border
+    const showAll = this.inv.owned.has('ItemMap')
+    const showKeys = this.inv.owned.has('ItemCompass')
+    const showPortals = this.inv.owned.has('ItemPendant')
+    const rooms: MapRoom[] = []
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        const id = column + row * 80
+        const visited = this.visited.has(id)
+        if (!visited && !showAll) continue
+        const walls = this.episodeMap.at(column, row)
+        if (!(walls & WorldCell.Exists)) continue
+        const key =
+          showKeys && this.episode.rooms[id].items.some((item) => item.name === 'KeyMain' && !this.picked.has(item))
+        const portal = showPortals && this.episode.portals.some((p) => p.room === id && p.kind !== 3)
+        rooms.push({ column, row, walls, visited, key, portal })
+      }
+    }
+    return rooms
+  }
+
   private drawMap(ctx: CanvasRenderingContext2D) {
     const strings = this.strings()
     const map = image(UI.gamemap)
     if (map) ctx.drawImage(map, 0, 0, 800, 500)
     const sheets = image(UI.cells)
-    const [left, top, right, bottom] = this.episodeMap.border
+    const [left, , right, bottom] = this.episodeMap.border
     const column = this.hero.room % 80
     const row = Math.floor(this.hero.room / 80)
     const originX = Math.trunc(((left - right) * 9 + 800) / 2)
     const pos = (c: number, r: number): [number, number] => [originX + (c - left) * 9, r * 9 + 120]
-    const visited = (c: number, r: number) => this.visited.has(c + r * 80)
-    const hasKey = (c: number, r: number) =>
-      !!this.episode.rooms[c + r * 80]?.items.some(
-        (item) => item.name === 'KeyMain' && !this.picked.has(item),
-      )
-    const hasTeleport = (c: number, r: number) =>
-      this.episode.portals.some((portal) => portal.room === c + r * 80 && portal.kind !== 3)
-    const showAll = this.inv.owned.has('ItemMap')
-    const showKeys = this.inv.owned.has('ItemCompass')
-    const showTeleports = this.inv.owned.has('ItemPendant')
+    const rooms = this.visibleMapRooms()
     const cell = (frame: number, x: number, y: number) => {
       if (sheets) ctx.drawImage(sheets, frame * 10, 0, 10, 10, x, y, 10, 10)
     }
@@ -2610,31 +2647,22 @@ class Game extends Phaser.Scene {
       [WorldCell.WallTop, 6],
       [WorldCell.WallBottom, 7],
     ]
-    for (let r = top; r < bottom - 1; r++) {
-      for (let c = left; c < right; c++) {
-        const flags = this.episodeMap.at(c, r)
-        if (!(flags & WorldCell.Exists)) continue
-        const seen = visited(c, r)
-        if (!seen && !showAll) continue
-        const [x, y] = pos(c, r)
-        cell(seen ? 8 : 11, x, y)
-        if (c === column && r === row) cell(9, x, y)
-        if (showKeys && hasKey(c, r)) cell(10, x, y)
-        if (showTeleports && hasTeleport(c, r)) cell(12, x, y)
-        for (const [flag, frame] of openWalls) {
-          if ((flags & flag) === 0) cell(frame, x, y)
-        }
+    for (const room of rooms) {
+      // Preserve the original last-row clipping and draw shared walls last.
+      if (room.row === bottom - 1) continue
+      const [x, y] = pos(room.column, room.row)
+      cell(room.visited ? 8 : 11, x, y)
+      if (room.column === column && room.row === row) cell(9, x, y)
+      if (room.key) cell(10, x, y)
+      if (room.portal) cell(12, x, y)
+      for (const [flag, frame] of openWalls) {
+        if ((room.walls & flag) === 0) cell(frame, x, y)
       }
     }
-    for (let r = top; r < bottom; r++) {
-      for (let c = left; c < right; c++) {
-        if (!showAll && !visited(c, r)) continue
-        const flags = this.episodeMap.at(c, r)
-        if (!(flags & WorldCell.Exists)) continue
-        const [x, y] = pos(c, r)
-        for (const [flag, frame] of closedWalls) {
-          if ((flags & flag) !== 0) cell(frame, x, y)
-        }
+    for (const room of rooms) {
+      const [x, y] = pos(room.column, room.row)
+      for (const [flag, frame] of closedWalls) {
+        if ((room.walls & flag) !== 0) cell(frame, x, y)
       }
     }
     const labels = [
@@ -3229,12 +3257,16 @@ class Game extends Phaser.Scene {
     if (inWater && !h.inWater)
       this.playSample('level.watersplash', this.settings.data.musicVolume, 50)
     h.inWater = inWater
-    h.tick(
-      +this.down('right') - +this.down('left'),
-      this.down('jump'),
-      Number(this.down('down') || this.phone?.descending()) - Number(this.down('up')),
-      this.combat.strike,
-    )
+    // Honor a tap on the visible doorway before a held direction can move
+    // the dwarf past its edge. The portal still checks its gate and cooldown.
+    if (!this.phone?.enterPressed()) {
+      h.tick(
+        +this.down('right') - +this.down('left'),
+        this.down('jump'),
+        Number(this.down('down') || this.phone?.descending()) - Number(this.down('up')),
+        this.combat.strike,
+      )
+    }
     this.teleport()
     if (before !== h.room) {
       this.assets.require(this.assets.plan.room(h.room), 'Loading room', () => this.showRoom())

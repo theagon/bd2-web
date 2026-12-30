@@ -156,7 +156,7 @@ test('fire closes the message and it stays consumed', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('touch fire closes the message overlay', async ({ browser }) => {
+test('Full Screen shows the note over the room until Continue is tapped', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 },
     hasTouch: true,
@@ -170,7 +170,12 @@ test('touch fire closes the message overlay', async ({ browser }) => {
   await page.goto(url + '?episode=1&touch=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-message', 'open')
-  await page.locator('#attack').tap()
+  await expect(page.locator('#note-text')).toHaveText('Spawn message')
+  await expect(page.locator('#pad')).toBeHidden()
+  await expect(page.locator('#controls-overlay')).toBeHidden()
+  expect((await canvas.boundingBox())!.width).toBe(844)
+  await page.locator('#close-note').tap()
+  await expect(page.locator('#controls-overlay')).toBeVisible()
   await expect(canvas).not.toHaveAttribute('data-message')
   await page.waitForTimeout(250)
   await expect(canvas).not.toHaveAttribute('data-message')

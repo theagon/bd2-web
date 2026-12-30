@@ -38,22 +38,43 @@ test('Full Screen fills the phone and returns from the map and game menu', async
   }
   await expect(page.locator('[data-icon=weapon]')).toBeHidden()
   await pause.tap()
+  await expect(page.locator('#phone-paper')).toBeVisible()
+  await expect(page.locator('[data-pause=save]')).toBeVisible()
   await page.locator('#phone-map').tap()
   await expect(canvas).toHaveAttribute('data-screen', 'map')
   await expect(pause).toBeHidden()
-  await page.locator('#map').tap()
+  await expect(page.locator('#pad')).toBeHidden()
+  await expect(page.locator('#phone-tools')).toBeHidden()
+  await expect(page.locator('#map-room')).toContainText('Room 965')
+  await expect(page.locator('#map-rooms .current')).toHaveCount(1)
+  const map = (await page.locator('#room-map').boundingBox())!
+  expect(map).toMatchObject(landscape)
+  await page.locator('#close-map').tap()
   await pause.tap()
-  await page.locator('#game-menu-button').tap()
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
-  await page.locator('#jump').tap()
+  await page.locator('[data-pause=resume]').tap()
   await expect(pause).toBeVisible()
+})
+
+test('all pause choices fit on short landscape screens', async ({ page }) => {
+  await play(page)
+  await page.locator('[data-icon=pause]').tap()
+  const actions = page.locator('#pause-actions')
+  for (const [width, height] of [[568, 320], [740, 296], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await expect(actions).toBeVisible()
+    expect(await actions.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+    await expect(page.locator('[data-pause=exit]')).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test('Classic persists until the player switches back through Layout', async ({ page }) => {
   await play(page)
   await page.locator('[data-icon=pause]').tap()
+  await page.locator('#phone-settings').tap()
   await page.locator('[data-mode=classic]').tap()
   await page.locator('#continue').tap()
+  await page.locator('#jump').tap()
   await expect(page.locator('#pause')).toBeVisible()
   await page.reload()
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
@@ -63,7 +84,7 @@ test('Classic persists until the player switches back through Layout', async ({ 
   await expect(page.locator('[data-mode=classic]')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('[data-mode=full]').tap()
   await page.locator('#continue').tap()
-  await page.locator('#jump').tap()
+  await page.locator('[data-pause=resume]').tap()
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
@@ -166,27 +187,99 @@ test('cancel drops a slide without losing a completed tap from another finger', 
   expect(touches.held('enter')).toBe(false)
 })
 
-test('Enter opens the shop and Back returns to Full Screen', async ({ page }) => {
+async function startAtShop(page: Page, offset: number) {
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()
     const level: Episode = await response.json()
     const shop = level.portals.find((portal) => portal.kind === 2)!
-    // Omit the animated gate that otherwise closes this shop for its first 20 seconds.
+    // Keep the animated gate open so each test starts with the same doorway.
     const room = level.rooms[shop.room]
     room.items = room.items.filter((item) => item.name !== 'Teleport')
+    room.enemies = []
     level.start = shop.room
-    level.player = [shop.x + 32, shop.y + 62]
+    level.player = [shop.x + offset, shop.y + 62]
     await route.fulfill({ response, json: level })
   })
   await page.goto(url + '?episode=1')
-  await page.locator('[data-icon=enter]').tap()
-  await expect(page.locator('#pad')).toHaveClass(/selecting/)
-  await expect(page.locator('#controls-overlay')).toBeHidden()
-  // The merchant ignores Escape for the first ten ticks of the entrance walk.
-  await page.waitForTimeout(350)
-  await page.locator('#jump').tap()
-  await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '805')
+}
+
+const back = '#phone-tools [data-command=Escape]'
+
+for (const [offset, direction] of [[0, 'left'], [63, 'right']] as const) {
+  test('Enter beats movement at the ' + direction + ' edge of the shop', async ({ page }) => {
+    await startAtShop(page, offset)
+    await expect(page.locator('[data-icon=enter]')).toBeVisible()
+    const client = await page.context().newCDPSession(page)
+    const touchPoints = [await point(page, 'enter', 1), await point(page, direction, 2)]
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('html')).toHaveAttribute('data-phone-view', 'shop')
+    await expect(page.locator('#controls-overlay')).toBeHidden()
+    await expect(page.locator('#pad')).toBeHidden()
+    expect((await page.locator('canvas').boundingBox())!.height).toBe(landscape.height)
+    // The merchant ignores Escape for the first ten ticks of the entrance walk.
+    await page.waitForTimeout(350)
+    await page.locator(back).tap()
+    await expect(page.locator('#controls-overlay')).toBeVisible()
+    await expect(page.locator('[data-icon=enter]')).toBeHidden()
+  })
+}
+
+test('Enter stays hidden one pixel outside the shop', async ({ page }) => {
+  await startAtShop(page, -1)
+  await expect(page.locator('[data-icon=left]')).toBeVisible()
   await expect(page.locator('[data-icon=enter]')).toBeHidden()
+})
+
+test('shop and slot machine expose only their own controls', async ({ page }) => {
+  await startAtShop(page, 32)
+  await page.locator('[data-icon=enter]').tap()
+  const left = page.locator('#phone-tools [data-command=ArrowLeft]')
+  const up = page.locator('#phone-tools [data-command=ArrowUp]')
+  await expect(left).toBeVisible()
+  await expect(up).toBeHidden()
+  // A direct tap on the dwarf also checks the canvas hit areas after resizing.
+  const canvas = page.locator('canvas')
+  const bounds = (await canvas.boundingBox())!
+  await expect(async () => {
+    await canvas.tap({ position: { x: bounds.width * 509 / 800, y: bounds.height * 457 / 600 } })
+    await expect(canvas).toHaveAttribute('data-hero', 'Dwarf2', { timeout: 400 })
+  }).toPass({ timeout: 6000 })
+  await page.locator('#phone-tools [data-command=Enter]').tap()
+  await expect(up).toBeVisible()
+  await expect(left).toBeHidden()
+  await page.waitForTimeout(350)
+  await page.locator(back).tap()
+  await expect(left).toBeVisible()
+  await page.locator(back).tap()
+  await expect(page.locator('[data-icon=pause]')).toBeVisible()
+})
+
+test('storage and options return to the same pause menu with a single tap', async ({ page }) => {
+  await play(page)
+  await page.locator('[data-icon=pause]').tap()
+  for (const action of ['save', 'load', 'options']) {
+    await page.locator('[data-pause=' + action + ']').tap()
+    await expect(page.locator('#phone-paper')).toBeHidden()
+    await expect(page.locator('#pad')).toBeHidden()
+    await page.locator(back).tap()
+    await expect(page.locator('[data-pause=resume]')).toBeVisible()
+  }
+})
+
+test('the map follows exploration and preserves item visibility', async ({ page }) => {
+  await seedSave(page, baseSave({ map: true, pendant: true }))
+  await play(page)
+  await page.locator('[data-icon=pause]').tap()
+  await page.locator('#phone-map').tap()
+  await expect(page.locator('#map-rooms .visited')).toHaveCount(1)
+  await expect(page.locator('#map-rooms .unvisited').first()).toBeVisible()
+  await expect(page.locator('#map-rooms .portal').first()).toBeVisible()
+  await expect(page.locator('#map-rooms .key')).toHaveCount(0)
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.locator('#close-map').tap()
+  await expect(page.locator('[data-icon=pause]')).toBeVisible()
 })
 
 test('walking arrows reverse and cancel while the other thumb jumps', async ({ page }) => {
@@ -281,9 +374,7 @@ test('a qualifying score focuses a real name field and returns to the menu by to
   await seedSave(page, baseSave({ score: 5000 }))
   await play(page)
   await page.locator('[data-icon=pause]').tap()
-  await page.locator('#game-menu-button').tap()
-  for (let i = 0; i < 4; i++) await page.locator('#dpad [data-code=ArrowDown]').tap()
-  await page.locator('#attack').tap()
+  await page.locator('[data-pause=exit]').tap()
   const name = page.getByRole('textbox', { name: 'Leaderboard name' })
   await expect(name).toBeFocused()
   await expect(name).toHaveAttribute('maxlength', '31')

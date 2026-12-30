@@ -1,7 +1,8 @@
-import { byId, type PhoneHost } from './host'
+import { byId, type PhoneHost, type PauseAction, type PhoneView } from './host'
 import type { createArtwork } from './artwork'
 import { canFullscreen, fullscreenElement, toggleFullscreen } from '../screen'
 import { bindTool } from './input'
+import { renderMap } from './map'
 
 type Artwork = ReturnType<typeof createArtwork>
 export type Layout = 'classic' | 'full'
@@ -77,6 +78,49 @@ export function bindMenu(
 ) {
   const menu = byId('phone-menu')
   const picker = byId('weapon-picker')
+  const paper = byId('phone-paper')
+  const tools = byId('phone-tools')
+  const pauseButtons = paper.querySelectorAll<HTMLButtonElement>('[data-pause]')
+  let selected: PauseAction | undefined
+  function showView(view: PhoneView) {
+    const reading = view === 'note'
+    paper.hidden = !reading && view !== 'pause'
+    tools.hidden = !['shop', 'slots', 'storage', 'options'].includes(view)
+    byId('room-map').hidden = view !== 'map'
+    if (view === 'map') renderMap(host)
+    if (paper.hidden) return
+    paper.setAttribute('aria-label', reading ? 'Note' : 'Paused')
+    byId('phone-note').hidden = !reading
+    byId('pause-actions').hidden = reading
+    if (reading) {
+      byId('note-text').textContent = host.message()
+      byId('note-text').scrollTop = 0
+      return
+    }
+    const [found, total] = host.keys()
+    byId('roomTitle').textContent = byId('room-name').textContent
+    byId('stats').textContent =
+      'Room ' + host.hero.room + '  ·  Score ' + host.inventory.score + '  ·  Keys ' + found + ' / ' + total
+    renderStatus(host, artwork)
+    byId('pause-actions').scrollTop = 0
+  }
+  function updateSelection() {
+    const current = host.pauseSelection()
+    if (selected === current) return
+    selected = current
+    for (const button of pauseButtons) button.classList.toggle('selected', button.dataset.pause === current)
+  }
+
+  for (const button of pauseButtons) {
+    button.addEventListener('click', () => host.choosePause(button.dataset.pause as PauseAction), { signal })
+  }
+  for (const button of tools.querySelectorAll<HTMLButtonElement>('[data-command]')) {
+    button.addEventListener('click', () => host.action(button.dataset.command!), { signal })
+  }
+  byId('phone-map').addEventListener('click', () => host.action('MapToggle'), { signal })
+  byId('close-map').addEventListener('click', () => host.action('MapToggle'), { signal })
+  byId('close-note').addEventListener('click', () => host.action('Enter'), { signal })
+  byId('phone-settings').addEventListener('click', () => open(), { signal })
   let pickerListeners: AbortController | undefined
   let keyboardTrigger: HTMLElement | null = null
   const expand = byId('expand')
@@ -90,6 +134,7 @@ export function bindMenu(
     menu.hidden = true
     picker.hidden = true
     byId('controls-overlay').classList.remove('choosing-weapon')
+    paper.inert = false
     byId('pad').inert = false
     byId('controls-overlay').inert = false
     keyboardTrigger?.focus({ preventScroll: true })
@@ -98,11 +143,12 @@ export function bindMenu(
   }
   function open(weapons = false) {
     if (!menu.hidden || !byId('rotatePhone').hidden || host.loading()) return
-    if (!host.playing() && !host.canChooseLayout()) return
+    if (weapons ? host.view() !== 'play' : !host.canChooseLayout()) return
     keyboardTrigger = document.querySelector<HTMLElement>(
-      '#controls-overlay button:focus-visible, #layout-button:focus-visible',
+      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #phone-settings:focus-visible',
     )
     clear()
+    paper.inert = true
     byId('pad').inert = true
     byId('controls-overlay').inert = true
     byId('controls-overlay').classList.toggle('choosing-weapon', weapons)
@@ -113,15 +159,6 @@ export function bindMenu(
       pickerListeners = new AbortController()
       renderWeapons(host, artwork, dismiss, pickerListeners.signal)
     } else {
-      const playing = host.playing()
-      byId('roomTitle').textContent = playing ? byId('room-name').textContent : 'Mobile layout'
-      byId('game-actions').hidden = byId('stats').hidden = !playing
-      byId('continue').textContent = playing ? 'Resume' : 'Done'
-      const [found, total] = host.keys()
-      byId('stats').textContent =
-        'Room ' + host.hero.room + '  ·  Score ' + host.inventory.score + '  ·  Keys ' + found + ' / ' + total
-      if (playing) renderStatus(host, artwork)
-      else byId('timers').hidden = true
       updateFullscreenLabel()
     }
     menu.hidden = false
@@ -155,23 +192,7 @@ export function bindMenu(
   expand.addEventListener('click', () => void toggleFullscreen(), { signal })
   for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
     document.addEventListener(type, updateFullscreenLabel, { signal })
-  byId('phone-map').addEventListener(
-    'click',
-    () => {
-      dismiss()
-      host.openMap()
-    },
-    { signal },
-  )
   byId('continue').addEventListener('click', dismiss, { signal })
-  byId('game-menu-button').addEventListener(
-    'click',
-    () => {
-      dismiss()
-      host.openGameMenu()
-    },
-    { signal },
-  )
   byId('vertical').addEventListener(
     'click',
     () => {
@@ -190,5 +211,5 @@ export function bindMenu(
     },
     { capture: true, signal },
   )
-  return { open, dismiss }
+  return { open, dismiss, showView, updateSelection }
 }

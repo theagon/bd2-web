@@ -300,7 +300,8 @@ html:not(:fullscreen) #pad.selecting .revision {
   top: calc(100% + 6px);
   letter-spacing: 1px;
 }
-@media (orientation: portrait), (max-aspect-ratio: 13/10) {
+/* The mouse preview above uses a landscape phone even in a tall desktop window. */
+@media (max-aspect-ratio: 13/10) and ((width < 844px) or (height < 390px) or (not (pointer: fine))) {
   .touch #location {
     top: calc((var(--vh) - var(--pad) - 36px + var(--h)) / 2 + 20px);
     left: 50%;

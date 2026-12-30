@@ -35,11 +35,6 @@ html.touch.phone-wide #main canvas {
   pointer-events: none;
   will-change: transform;
 }
-.phone-wide #pad,
-.phone-wide #location,
-html.touch.phone-wide #fullscreen {
-  display: none !important;
-}
 html.touch #loading {
   z-index: 10;
 }
@@ -284,9 +279,7 @@ html:not(.phone-wide) #attribution {
     padding-bottom: 16px;
   }
 }
-#timers {
-  color: #ffda98;
-}
+
 #phone-menu:not([hidden]) ~ #attribution {
   z-index: 6;
 }

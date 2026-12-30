@@ -72,7 +72,19 @@ The walking arrows stay in place. On stairs, hold the ladder button above them t
 
 The attack button shows your equipped weapon. Once you have a second weapon, tap the switcher beside Pause to choose one. You can also drag left from the switcher and release over a weapon, or hold the switcher to pin the belt. Tap the switcher again to collapse it.
 
-Use **Pause** for the map, game menu or **Classic** layout. Classic keeps the whole room visible and puts controls outside it. Choose **Layout** on the title or pause menu to switch back. In portrait you can turn the phone or play Classic upright.
+Tap **Pause** to resume, open the map, save, load, change options or exit. The map fits the rooms you’ve explored and marks your room with a red X. **Back to game** closes the map. Tap **Continue** to put away a note.
+
+| Pause | Map with portal markers |
+| --- | --- |
+| ![Pause actions on the original parchment](docs/screenshots/mobile-pause.jpg) | ![Explored rooms and portal markers](docs/screenshots/mobile-map.jpg) |
+
+In the shop, tap an item to buy it or use the arrows and **OK**. Tap the dwarf to switch heroes. **Back** leaves the slot machine or shop.
+
+| Note | Shop |
+| --- | --- |
+| ![A note with a Continue button](docs/screenshots/mobile-note.jpg) | ![The merchant’s shelves with browse, Back and OK controls](docs/screenshots/mobile-shop.jpg) |
+
+Choose **Pause → Layout → Classic** to keep the whole room visible with controls outside it. To switch back, tap **Layout → Full Screen** on the title or pause menu. In portrait you can turn the phone or play Classic upright.
 
 If you earn a high score, enter a leaderboard name and tap **Save score** or the keyboard’s **Done** key. Tap the name field to reopen the keyboard. A blank name saves as **Player**.
 
