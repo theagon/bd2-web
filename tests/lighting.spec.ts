@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
-import { addFireLights, CORONA_HALF_SIZE, planLightEffects, staticRoomLights } from '../web/lightfx'
+import { addFireLights, coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -178,10 +178,14 @@ test('light metadata drives static coronas, fires and extra white fire lights', 
   })
 })
 
-test('coronas use fixed half-sizes 16, 48 and 64 for types 1, 3 and 5', () => {
-  expect(CORONA_HALF_SIZE[1]).toBe(16)
-  expect(CORONA_HALF_SIZE[3]).toBe(48)
-  expect(CORONA_HALF_SIZE[5]).toBe(64)
+test('type 5 coronas pulse from zero to 64 px on staggered phases', () => {
+  expect([0, 1, 2, 31, 32, 33, 62, 63, 64].map((frame) => coronaHalfSize(5, 0, frame))).toEqual([
+    32, 31, 30, 1, 0, 1, 30, 31, 32,
+  ])
+  expect(coronaHalfSize(5, 1, 1)).toBe(1)
+  expect(coronaHalfSize(5, 1, 32)).toBe(32)
+  expect(coronaHalfSize(1, 0, 10)).toBe(16)
+  expect(coronaHalfSize(3, 0, 10)).toBe(48)
 })
 
 test('fire lights accumulate permanently in the room lights up to 31', () => {
@@ -465,62 +469,37 @@ test('browser renders static coronas, fire effects and white fire lights', async
   await context.close()
 })
 
-test('browser draws fixed 128 px type 5 coronas every frame and wanders at wave zero', async ({
+test('browser keeps type 5 minesShine coronas inside their 64 px pulse box', async ({
   browser,
 }) => {
   const { context, page } = await openLitRoom(browser, {
     lights: [[300, 272, 0, [0, 0, 255], 5, [0, 0, 0]]],
   })
-  const result = await page.evaluate(() => {
-    const scene = (
-      window as unknown as {
-        __bd2game: {
-          scene: {
-            scenes: {
-              lighting: {
-                drawCounter: number
-                drawEffects(): void
-                effectPlan: { coronas: { x: number; y: number; baseX: number; baseY: number }[] }
-              }
-              textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
-            }[]
+  const sample = () =>
+    page.evaluate(() => {
+      const scene = (
+        window as unknown as {
+          __bd2game: {
+            scene: {
+              scenes: {
+                textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+              }[]
+            }
           }
         }
-      }
-    ).__bd2game.scene.scenes[0]
-    const lighting = scene.lighting
-    const canvas = scene.textures.get('light-effects').getSourceImage()
-    const ctx = canvas.getContext('2d')!
-    const read = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data)
-    const corona = lighting.effectPlan.coronas[0]
-    const random = Math.random
-    try {
-      Math.random = () => 20 / 32768
-      lighting.drawCounter = 30
-      corona.x = 300
-      corona.y = 272
-      lighting.drawEffects()
-      const before = { x: corona.x, y: corona.y, corner: read(240, 212), center: read(300, 272) }
-      lighting.drawEffects()
-      const after = {
-        x: corona.x,
-        y: corona.y,
-        center: read(304, 276),
-        outside: read(304 - 66, 276),
-      }
-      return { before, after }
-    } finally {
-      Math.random = random
-    }
-  })
-  expect(result.before.x).toBe(300)
-  expect(result.before.y).toBe(272)
-  expect(result.before.corner.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.before.center.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.after.x).toBe(304)
-  expect(result.after.y).toBe(276)
-  expect(result.after.center.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.after.outside).toEqual([0, 0, 0, 0])
+      ).__bd2game.scene.scenes[0]
+      const canvas = scene.textures.get('light-effects').getSourceImage()
+      const data = canvas.getContext('2d')!.getImageData(0, 0, 800, 544).data
+      const read = (x: number, y: number) =>
+        Array.from(data.slice((y * 800 + x) * 4, (y * 800 + x) * 4 + 4))
+      return { center: read(300, 272), outer: read(334, 272) }
+    })
+  await expect.poll(async () => (await sample()).center[2]).toBeGreaterThan(0)
+  for (let i = 0; i < 40; i++) {
+    const value = await sample()
+    expect(value.outer.slice(0, 3)).toEqual([0, 0, 0])
+    await page.waitForTimeout(20)
+  }
   await context.close()
 })
 
