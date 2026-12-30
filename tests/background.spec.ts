@@ -367,7 +367,9 @@ test('a neighbouring ArrowDig disappears, awards its score and shows a popup', a
     const active = scene?.combat?.popups?.slots.find(Boolean)
     return active
       ? {
-          x: active.x,
+          // The first popup starts at dy = -3 and gains one unit every 11 ticks.
+          // Recover its spawn position independently of drift and browser polling time.
+          originX: active.x - active.dx * ((active.dy + 3) * 11 + active.ticks),
           y: active.y,
           value: active.value,
           digits: active.images.map((image) => image.frame.name),
@@ -376,8 +378,7 @@ test('a neighbouring ArrowDig disappears, awards its score and shows a popup', a
   })
   expect(popup).not.toBeNull()
   expect(popup).toMatchObject({ value: 500, digits: [5, 0, 0] })
-  expect(popup!.x).toBeGreaterThan(350)
-  expect(popup!.x).toBeLessThan(410)
+  expect(popup!.originX).toBe(400)
   expect(popup!.y).toBeGreaterThan(200)
   expect(popup!.y).toBeLessThanOrEqual(300)
   await page.waitForTimeout(250)
