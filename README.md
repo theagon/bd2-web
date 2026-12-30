@@ -62,13 +62,20 @@ Choose **Begin play**, **Load game**, **Top scores**, **Options**, **How to play
 
 ### Playing on a phone
 
-Turn your phone sideways for **Full Screen**, the default touch layout. Slide your left thumb between the arrows to walk. Use your right thumb to jump, then slide onto the weapon to attack in the air. Climb and Enter appear when you can use them.
+Turn your phone sideways for **Full Screen**, the default touch layout. Use your left thumb to move. Tap **Jump** with your right thumb, then slide onto the weapon to attack in the air. Tap **Enter** above the weapon when a shop or portal opens.
+
+Choose **Pause → Movement** to switch between two controls for your left thumb. The browser remembers your choice.
+
+| Arrows (default) | D-pad |
+| --- | --- |
+| ![Two movement arrows and a separate Jump button](docs/screenshots/mobile.jpg) | ![Four-way pad with Jump and Attack on the right](docs/screenshots/mobile-dpad.jpg) |
+| Slide between Left and Right to walk. Stair buttons appear when available. | Slide around the pad to walk or climb. Rest in the center to stop. Down also enters an open door or portal. |
 
 The attack button shows your equipped weapon. Once you have a second weapon, tap the switcher beside Pause to choose one. You can also drag left from the switcher and release over a weapon, or hold the switcher to pin the belt. Tap the switcher again to collapse it.
 
-![Full Screen with movement on the left and Jump and Attack on the right](docs/screenshots/mobile.jpg)
+Use **Pause** for the map, game menu or **Classic** layout. Classic keeps the whole room visible and puts controls outside it. Choose **Layout** on the title or pause menu to switch back. In portrait you can turn the phone or play Classic upright.
 
-Use **Pause** for the map, game menu or **Classic** layout. Classic keeps the whole room visible and puts controls outside it. Choose **Layout** on the title or pause menu to switch back. The browser remembers your choice. In portrait you can turn the phone or play Classic upright.
+If you earn a high score, enter a leaderboard name and tap **Save score** or the keyboard’s **Done** key. Tap the name field to reopen the keyboard. A blank name saves as **Player**.
 
 The browser fullscreen button on the title screen controls the browser bars separately. Where fullscreen is unavailable, the button shows how to add the game to your Home Screen.
 

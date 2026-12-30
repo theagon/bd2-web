@@ -44,6 +44,7 @@ html.touch #loading {
   z-index: 10;
 }
 #controls-overlay {
+  --prompt: max(44px, calc(var(--button) * 0.8));
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -109,6 +110,7 @@ html.touch #loading {
   transform: translateY(2px) scale(0.96);
 }
 #walk {
+  --offset: calc((var(--button) - var(--prompt)) / 2);
   left: var(--insetL);
   bottom: var(--base);
 }
@@ -126,23 +128,23 @@ html.touch #loading {
 }
 /* Fixed slots keep Climb under the thumb as Descend appears. */
 #controls-overlay #nearby {
-  --prompt: max(44px, calc(var(--button) * 0.8));
-  --offset: calc((var(--button) - var(--prompt)) / 2);
   inset: 0;
   display: block;
   pointer-events: none;
 }
+#walk [data-icon='climb'],
+#walk [data-icon='descend'],
 #nearby button[data-icon] {
   position: absolute;
   width: var(--prompt);
   height: var(--prompt);
-  bottom: calc(var(--base) + var(--button) + 8px);
+  bottom: calc(100% + 8px);
 }
-#nearby [data-icon='climb'] {
-  left: calc(var(--insetL) + var(--offset));
+#walk [data-icon='climb'] {
+  left: var(--offset);
 }
-#nearby [data-icon='descend'] {
-  left: calc(var(--insetL) + var(--offset) + var(--button) + clamp(2px, 0.55vw, 8px));
+#walk [data-icon='descend'] {
+  right: var(--offset);
 }
 #nearby button[data-icon='enter'] {
   right: calc(var(--insetR) + (var(--button) * 1.09 - var(--prompt)) / 2);
@@ -223,6 +225,7 @@ html.touch #loading {
   color: #f4d89f;
   box-shadow: inset 0 0 0 2px #190f09;
 }
+#score-entry button,
 .book button[aria-pressed='true'],
 .book #continue,
 .book #vertical {
@@ -599,12 +602,25 @@ html:not(.phone-wide) #attribution {
   transform: translate(5.625%, 2.34375%);
 }
 #controls-overlay [data-icon='jump'] .sign {
-  transform: translate(-3.75%, -11.25%);
+  width: 63%;
+  transform: translate(-3.75%, -25%);
 }
-#controls-overlay #nearby .rungs {
+#controls-overlay .action-label {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 15%;
+  color: #ffeba9;
+  font: clamp(13px, calc(0.22 * var(--button)), 20px) / 1 Zepplin, Georgia, serif;
+  text-shadow: 0 1px 1px #160600, 0 0 4px #140802, 0 0 5px #140802;
+  pointer-events: none;
+}
+#controls-overlay #walk .rungs {
   clip-path: inset(15% 53% 14% 14%);
 }
-#controls-overlay #nearby .sign {
+#controls-overlay #walk [data-icon='climb'] .sign,
+#controls-overlay #walk [data-icon='descend'] .sign {
   width: 72%;
   height: 72%;
   left: 30%;
@@ -617,8 +633,9 @@ html:not(.phone-wide) #attribution {
   transform: translate(-3.125%, 10.625%);
 }
 #controls-overlay #nearby .lit-door {
-  width: 82%;
-  height: 72%;
+  width: 76%;
+  height: 52%;
+  bottom: 24%;
   border-radius: 16%;
   background-size: 1320% 100%;
   background-position: 77.04918% 0;
@@ -626,8 +643,8 @@ html:not(.phone-wide) #attribution {
 #controls-overlay #nearby [data-icon='enter'] .sign {
   width: 42%;
   height: 35%;
-  left: -40%;
-  top: 11%;
+  left: -36%;
+  bottom: 18%;
   clip-path: none;
   opacity: 1;
 }
@@ -765,4 +782,99 @@ html:not(.phone-wide) #attribution {
   position: relative;
   width: 80px;
   height: 80px;
+}
+
+#movement-options {
+  align-items: center;
+}
+#movement-options span {
+  padding: 0 10px 0 4px;
+}
+/* Keep the four directions on one continuous surface, including the neutral center. */
+#controls-overlay.use-dpad #walk-area,
+#controls-overlay.use-dpad #walk img,
+#controls-overlay.use-dpad #walk .rungs {
+  display: none;
+}
+#controls-overlay.use-dpad #walk {
+  --diameter: clamp(132px, min(19vw, 40dvh), 208px);
+  --key: calc(var(--diameter) / 3);
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  background: url('./art/round.svg') center/contain no-repeat;
+}
+#controls-overlay.use-dpad #walk::before {
+  content: '';
+  position: absolute;
+  inset: 39%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #6b5035, #312112 62%, #170f09);
+  box-shadow: inset 0 0 0 2px #ae8754a6, 0 2px 4px #130b05;
+}
+#controls-overlay.use-dpad #walk button {
+  position: absolute;
+  inset: auto;
+  width: var(--key);
+  height: var(--key);
+}
+#controls-overlay.use-dpad #walk [data-icon='left'] { left: 3%; }
+#controls-overlay.use-dpad #walk [data-icon='right'] { right: 3%; }
+#controls-overlay.use-dpad #walk [data-icon='climb'] { left: var(--key); top: 3%; }
+#controls-overlay.use-dpad #walk [data-icon='descend'] { left: var(--key); bottom: 3%; }
+#controls-overlay.use-dpad #walk button .sign {
+  width: 100%;
+  height: auto;
+  left: 0;
+  clip-path: none;
+}
+#controls-overlay.use-dpad #walk button.pushed .sign {
+  scale: 0.92;
+  filter: brightness(1.4) drop-shadow(0 0 5px #ffc355);
+}
+
+#score-entry {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  margin: 0;
+  width: min(410px, 93vw);
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
+}
+#score-entry::backdrop {
+  background: #080400a3;
+  backdrop-filter: blur(2px);
+}
+#score-entry .book {
+  width: 100%;
+}
+#score-points {
+  margin-left: 0.35em;
+  color: #fff0c8;
+}
+#score-entry input {
+  box-sizing: border-box;
+  flex: 2;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #b18d56;
+  border-radius: 6px;
+  font: 18px Georgia, serif;
+  color: #fff0c8;
+  background: #160d08;
+  touch-action: manipulation;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#score-entry input:focus {
+  outline: 2px solid #ffda77;
+  outline-offset: -2px;
+}
+#score-entry input::placeholder {
+  color: #c2ae8b;
 }

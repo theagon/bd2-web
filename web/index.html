@@ -182,18 +182,18 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <button data-icon="pause" aria-label="Pause and settings"></button>
   </div>
   <div id="walk-area" aria-hidden="true"></div>
-  <div id="walk">
+  <div id="walk" role="group" aria-label="Movement">
     <button data-icon="left" aria-label="Walk left"></button>
     <button data-icon="right" aria-label="Walk right"></button>
+    <button data-icon="climb" aria-label="Climb up" hidden></button>
+    <button data-icon="descend" aria-label="Climb down" hidden></button>
   </div>
   <div id="fight">
-    <button data-icon="jump" aria-label="Jump"></button>
+    <button data-icon="jump"><span class="action-label">Jump</span></button>
     <button data-icon="attack" aria-label="Attack"></button>
   </div>
   <div id="nearby">
-    <button data-icon="climb" aria-label="Climb up" hidden></button>
-    <button data-icon="descend" aria-label="Climb down" hidden></button>
-    <button data-icon="enter" aria-label="Enter" hidden></button>
+    <button data-icon="enter" hidden><span class="action-label">Enter</span></button>
   </div>
 </section>
 <section id="phone-menu" role="dialog" aria-label="Game settings" hidden>
@@ -212,6 +212,11 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
       <button data-mode="classic">Classic</button>
       <button data-mode="full">Full Screen</button>
     </div>
+    <div class="row" id="movement-options" role="group" aria-label="Movement">
+      <span>Movement</span>
+      <button data-movement="arrows">Arrows</button>
+      <button data-movement="dpad">D-pad</button>
+    </div>
     <div class="row" id="game-actions">
       <button id="phone-map">Map</button>
       <button id="game-menu-button">Game menu</button>
@@ -220,6 +225,16 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <button id="continue">Resume</button>
   </div>
 </section>
+<dialog id="score-entry" aria-labelledby="score-heading">
+  <form class="book">
+    <h2 id="score-heading">New high score <span id="score-points"></span></h2>
+    <div class="row">
+      <input id="score-name" aria-label="Leaderboard name" placeholder="Player" autocomplete="off"
+             enterkeyhint="done" autocorrect="off" spellcheck="false" autofocus>
+      <button type="submit">Save score</button>
+    </div>
+  </form>
+</dialog>
 <section id="rotatePhone" hidden>
   <div class="book">
     <span id="equipped-icon"></span>

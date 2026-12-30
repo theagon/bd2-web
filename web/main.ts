@@ -1230,6 +1230,12 @@ class Game extends Phaser.Scene {
       this.scoreState = 'entering'
     }
     this.showScreen('scores')
+    if (this.scoreState === 'entering') {
+      this.phone?.enterScore(score, (name) => {
+        this.scoreTyped = name
+        this.finalizeScoreName()
+      })
+    }
   }
 
   private openExit() {
@@ -1707,7 +1713,8 @@ class Game extends Phaser.Scene {
       }
       return
     }
-    if (this.screenTicks > 5) this.leaveScores()
+    // A confirmed name is a separate action. The initial debounce only protects read-only scores.
+    if (this.scoreHighlight >= 0 || this.screenTicks > 5) this.leaveScores()
   }
 
   private optionsKey(code: string, _key?: string) {

@@ -102,7 +102,11 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
   arrow('jump', 'ArrowJump')
   for (const role of ['climb', 'descend'] as const) {
     symbol(buttons[role], 'rungs').style.backgroundImage = 'url("' + climb + '")'
-    arrow(role, role === 'climb' ? 'ArrowUp' : 'ArrowDown')
+    const id = role === 'climb' ? 'ArrowUp' : 'ArrowDown'
+    // Hidden prompts don't load CSS backgrounds until the player reaches a stair.
+    const preload = new Image()
+    preload.src = url(id)
+    arrow(role, id)
   }
   symbol(buttons.enter, 'lit-door').style.backgroundImage = background('Teleport')
   arrow('enter', 'ArrowRight')

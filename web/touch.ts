@@ -68,7 +68,9 @@ if (touchEnabled) {
   )
   const keepsClick = (target: EventTarget | null) =>
     target instanceof Element &&
-    !!target.closest('a, #fullscreen, #loading, #fullscreen-help, #phone-menu, #rotatePhone, #layout-button')
+    !!target.closest(
+      'a, #fullscreen, #loading, #fullscreen-help, #phone-menu, #rotatePhone, #layout-button, #score-entry',
+    )
   let multiTouch = false
   let lastTouchEnd = -1
   document.addEventListener(
