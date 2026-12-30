@@ -186,6 +186,9 @@ export class Combat {
     ;(this.monsterGroup ?? this.shots.group).add(sprite)
     const size = collisionSize(this.world.clips[unit.type], body.width, body.height)
     const attached: MonsterBody = {
+      get parentContainer() {
+        return sprite.parentContainer
+      },
       get x() {
         return sprite.x
       },

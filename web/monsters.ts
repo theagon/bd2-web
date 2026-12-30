@@ -5,6 +5,7 @@ import { water } from './movement'
 
 type Wall = (x: number, y: number) => boolean
 export interface MonsterBody {
+  readonly parentContainer?: Phaser.GameObjects.Container | null
   x: number
   y: number
   width: number
@@ -501,20 +502,38 @@ export class Monster implements Shooter {
   private freeCell(column: number, row: number) {
     return this.freeAt(column * 16, row * 16)
   }
+  // Walkers probe the centre of the next step. A landing or descending spider
+  // can touch a surface anywhere along the collision box.
+  private supportHalfWidth() {
+    return this.falling || this.type === 'Spider' ? Math.trunc(this.body.width / 2) : 0
+  }
   private isOnGround(offset: number) {
     const s = this.body
+    const half = this.supportHalfWidth()
     const footRow = Math.trunc((s.y + 1 + offset) / 16)
     if (footRow >= 35) return false
     const row = Math.min(34, Math.max(0, footRow))
-    return this.blockedCell(Math.trunc(s.x / 16), row)
+    const first = Math.max(0, Math.trunc((s.x - half) / 16))
+    const last = Math.min(49, Math.trunc((s.x + half) / 16))
+    for (let column = first; column <= last; column++)
+      if (this.blockedCell(column, row)) return true
+    return false
   }
   private snapToGround() {
     const s = this.body
-    const column = Math.max(0, Math.min(49, Math.trunc(s.x / 16)))
+    const half = this.supportHalfWidth()
+    const first = Math.max(0, Math.trunc((s.x - half) / 16))
+    const last = Math.min(49, Math.trunc((s.x + half) / 16))
     let probe = s.y
     while (probe >= 0) {
       const row = Math.trunc(probe / 16)
-      if (!this.blockedCell(column, row)) {
+      let blocked = false
+      for (let column = first; column <= last; column++)
+        if (this.blockedCell(column, row)) {
+          blocked = true
+          break
+        }
+      if (!blocked) {
         if (this.falling && s.y - probe > 10) return false
         s.y = probe
         return true

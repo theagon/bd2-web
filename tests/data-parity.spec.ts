@@ -355,12 +355,12 @@ test('TraderLeft exports a horizontally mirrored Vivarus clip for the Completed 
   expect(left.width).toBe(normal.width)
   expect(left.height).toBe(normal.height)
   expect(left.timeline).toEqual(normal.timeline)
-  expect(Object.keys(left.timeline).sort()).toEqual([
-    'ask1left',
-    'ask2left',
-    'ask3left',
-    'stayleft',
-  ])
+  const actions = ['ask1', 'ask2', 'ask3', 'stay']
+  expect(Object.keys(left.timeline).sort()).toEqual(
+    actions.flatMap((action) => [action + 'left', action + 'right']),
+  )
+  for (const action of actions)
+    expect(left.timeline[action + 'right']).toEqual(left.timeline[action + 'left'])
 
   await page.goto(url + 'game/TraderLeft.png')
   const result = await page.evaluate(
