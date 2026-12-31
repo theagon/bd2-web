@@ -26,7 +26,7 @@ html.touch[data-phone-view] #main canvas {
   position: absolute;
   bottom: max(11%, env(safe-area-inset-bottom));
   display: grid;
-  gap: clamp(4px, 2.5dvh, 10px);
+  gap: clamp(4px, calc(var(--vh) * 0.025), 10px);
   width: var(--side);
 }
 #phone-tools .directions {
@@ -283,6 +283,39 @@ html[data-phone-view]:not([data-phone-view='play']) #attribution {
     border-bottom: 1px solid #85451654;
   }
   #phone-paper .choices button {
-    min-height: clamp(40px, 15dvh, 45px);
+    min-height: clamp(40px, calc(var(--vh) * 0.15), 45px);
   }
+}
+
+/* Keep the original 4:3 compositions intact. Paint the surrounding area
+   with the same forest, cropped away from the logo and credits. */
+html.touch:is([data-phone-view='options'], [data-phone-view='scores'], [data-phone-view='credits'],
+              [data-phone-view='completed'], [data-phone-view='ending'], [data-phone-view='help']) body {
+  background:
+    linear-gradient(#01111dad, #001222c9),
+    url('../ui/menu1.jpg') right 5% center / 190% auto;
+}
+html.touch #loading {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+}
+html.touch #loading #panel {
+  left: 50%;
+  right: auto;
+  width: min(70%, calc(var(--vh) * 0.82));
+  transform: translateX(-50%);
+}
+html.touch #loading #copyright {
+  font-size: min(calc(var(--vw) * 0.015), calc(var(--vh) * 0.02));
+}
+html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) #main {
+  background:
+    linear-gradient(#130700b8, #0e0602c9),
+    var(--shop) center / cover no-repeat;
+}
+#phone-tools.next-only .directions,
+#phone-tools.next-only [data-command='Escape'],
+[data-phone-view='help'] #phone-tools [data-command='Enter'] {
+  display: none;
 }

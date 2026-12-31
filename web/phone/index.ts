@@ -2,6 +2,7 @@ import { createArtwork } from './artwork'
 import { createCamera } from './camera'
 import { byId, preference, remember, roles, type Buttons, type PhoneHost, type PhoneView } from './host'
 import { bindInput } from './input'
+import { bindStart, isStartView } from './start'
 import { bindMenu, type Layout } from './menu'
 import { bindQuickBelt } from './quick-belt'
 import { bindScoreEntry } from './score-entry'
@@ -16,14 +17,15 @@ export function mountPhone(host: PhoneHost) {
     roles.map((role) => [role, overlay.querySelector('[data-icon="' + role + '"]')]),
   ) as Buttons
   const artwork = createArtwork(host, buttons)
-  const camera = createCamera(host)
+  const camera = createCamera(host, buttons)
   const menu = bindMenu(host, artwork, listeners.signal, setLayout, clear)
+  const start = bindStart(host, listeners.signal, () => menu.open())
   const belt = bindQuickBelt(host, artwork, buttons.weapon, menu, listeners.signal)
   const input = bindInput(host, buttons, listeners.signal, () => host.action('Escape'), belt.cancel)
   const scoreEntry = bindScoreEntry(listeners.signal, clear)
   let layout: Layout = preference('layout') === 'classic' ? 'classic' : 'full'
   const root = document.documentElement
-  let currentView: PhoneView = 'menu'
+  let currentView: PhoneView = 'classic'
   function clear() {
     input.clear()
     host.clearInput()
@@ -44,9 +46,9 @@ export function mountPhone(host: PhoneHost) {
     const allowLayout = host.canChooseLayout()
     if (layoutButton.hidden === allowLayout) layoutButton.hidden = !allowLayout
     const screen = host.view()
-    const portrait = window.innerHeight > window.innerWidth
-    const showRotate = layout === 'full' && portrait && screen === 'play'
-    const view = layout === 'full' && !portrait ? screen : 'menu'
+    const portrait = document.body.clientHeight > document.body.clientWidth
+    const showRotate = layout === 'full' && portrait && !isStartView(screen)
+    const view = layout === 'full' && !showRotate ? screen : 'classic'
     const wide = view === 'play' || view === 'pause' || view === 'note' || view === 'map'
     if (view !== currentView || rotate.hidden === showRotate) {
       currentView = view
@@ -54,18 +56,24 @@ export function mountPhone(host: PhoneHost) {
       rotate.hidden = !showRotate
       overlay.hidden = view !== 'play'
       root.classList.toggle('phone-wide', wide)
-      if (view === 'menu') delete root.dataset.phoneView
+      if (view === 'classic') delete root.dataset.phoneView
       else root.dataset.phoneView = view
+      start.show(view)
       menu.showView(view)
       host.showPanel(!wide)
       if (!wide) camera.reset()
     }
+    if (isStartView(view)) {
+      byId('phone-start').classList.toggle('upright', portrait)
+      start.updateSelection()
+    }
     if (view === 'pause') menu.updateSelection()
+    if (view === 'play') {
+      input.updateContextButtons()
+      artwork.refresh()
+      belt.refresh()
+    }
     if (wide) camera.follow()
-    if (view !== 'play') return
-    artwork.refresh()
-    belt.refresh()
-    input.updateContextButtons()
   }
   layoutButton.addEventListener('click', () => menu.open(), { signal: listeners.signal })
   updateLayoutButtons()
@@ -81,7 +89,8 @@ export function mountPhone(host: PhoneHost) {
       listeners.abort()
       menu.dismiss()
       layoutButton.hidden = rotate.hidden = overlay.hidden = true
-      menu.showView('menu')
+      menu.showView('classic')
+      start.show('classic')
       root.classList.remove('phone-wide')
       delete root.dataset.phoneView
       overlay.querySelectorAll('button > img, button > .native-art').forEach((element) => element.remove())

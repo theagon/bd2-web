@@ -395,6 +395,7 @@ class Game extends Phaser.Scene {
       ignore: ({ target, code }) => {
         if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
         if (!(target instanceof HTMLButtonElement)) return false
+        if (target.closest('#phone-start') && (code === 'Escape' || code.startsWith('Arrow'))) return false
         if (target.closest('#phone-tools, #phone-paper')) return code !== 'Escape'
         if (!target.closest('#controls-overlay')) return true
         // Dismissing the picker restores focus to its button. Keep gameplay shortcuts live.
@@ -570,15 +571,35 @@ class Game extends Phaser.Scene {
       hero: this.hero,
       inventory: this.inv,
       plan: this.assets.plan,
+      arrows: this.arrows,
       view: () => {
         if (this.dialogMode) return 'storage'
         if (this.machine?.active) return 'slots'
         if (this.shop?.active) return 'shop'
         if (this.openMessage !== null) return 'note'
         if (this.screen === 'exit') return 'pause'
-        if (this.screen === 'map') return 'map'
-        if (this.screen === 'options' && this.optionsBack === 'exit') return 'options'
-        return this.screen === 'none' ? 'play' : 'menu'
+        if (this.screen === 'menu' && this.menuLoadMode) return 'saves'
+        if (this.screen === 'episodes' && this.episodeHeroStep) return 'heroes'
+        return this.screen === 'none' ? 'play' : this.screen
+      },
+      startSelection: () => {
+        if (this.screen !== 'episodes') return this.menuSelection
+        return this.episodeHeroStep ? this.episodeHero : this.episodeSelection
+      },
+      chooseStart: (index) => {
+        if (this.screen === 'menu') this.menuSelection = index
+        if (this.screen === 'episodes') {
+          if (this.episodeHeroStep) this.episodeHero = index
+          else {
+            this.episodeSelection = index
+            this.redrawOverlay()
+          }
+        }
+        this.action('Enter')
+      },
+      episodeStatus: (index) => {
+        if (!this.canStartEpisode(index)) return 'locked'
+        return this.progress.isCompleted(this.assets.plan.world.episodes[index].name) ? 'completed' : 'open'
       },
       message: () => this.openMessage,
       mapRooms: () => this.visibleMapRooms(),
@@ -2012,11 +2033,11 @@ class Game extends Phaser.Scene {
       }
       return
     }
-    if (this.screen === 'scores') {
-      this.action('Enter')
-      return
-    }
-    if (this.screen === 'completed' || this.screen === 'ending' || this.screen === 'credits') {
+    if (
+      (this.phone && (this.screen === 'title' || this.screen === 'gameover')) ||
+      this.screen === 'scores' || this.screen === 'completed' ||
+      this.screen === 'ending' || this.screen === 'credits'
+    ) {
       this.action('Enter')
       return
     }
@@ -2217,10 +2238,14 @@ class Game extends Phaser.Scene {
     ctx.fillRect(0, 0, 800, 600)
   }
 
+  private continuePrompt(strings: Record<string, string>) {
+    return this.phone ? 'Tap to continue' : strings.AnyKey ?? 'Press any key to continue'
+  }
+
   private drawTitle(ctx: CanvasRenderingContext2D) {
     this.background(ctx, UI.title)
     const strings = this.strings()
-    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 528, 18, {
+    this.overlayText(ctx, this.continuePrompt(strings), 400, 528, 18, {
       align: 'center',
       shadow: 2,
     })
@@ -2374,7 +2399,7 @@ class Game extends Phaser.Scene {
       this.overlayText(ctx, score, 700 - width, y, 24, { color, shadow: 2 })
     })
     if (this.scoreState === 'showing') {
-      this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 570, 20, {
+      this.overlayText(ctx, this.continuePrompt(strings), 400, 570, 20, {
         align: 'center',
         shadow: 2,
       })
@@ -2458,7 +2483,7 @@ class Game extends Phaser.Scene {
     if (page !== 0) parts.push(`${strings.Help_Prev ?? ''}    `)
     if (page !== 8) parts.push(strings.Help_Next ?? '')
     parts.push(`    ${strings.Help_Esc ?? ''}`)
-    this.overlayText(ctx, parts.join(''), 400, 580, 18, {
+    this.overlayText(ctx, this.phone ? 'Tap the arrows to turn the page' : parts.join(''), 400, 580, 18, {
       family: 'Zepplin',
       color: '#ffffff',
       align: 'center',
@@ -2543,7 +2568,7 @@ class Game extends Phaser.Scene {
     lines.forEach((line, i) => {
       this.overlayText(ctx, line, 100, 160 + i * 40, 20, { color: '#ffffff', shadow: 0 })
     })
-    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 570, 20, {
+    this.overlayText(ctx, this.continuePrompt(strings), 400, 570, 20, {
       align: 'center',
       shadow: 2,
     })
@@ -2560,7 +2585,7 @@ class Game extends Phaser.Scene {
         shadowColor: '#000000',
       })
     })
-    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 595, 18, {
+    this.overlayText(ctx, this.continuePrompt(strings), 400, 595, 18, {
       align: 'center',
       shadow: 0,
     })
@@ -2692,7 +2717,7 @@ class Game extends Phaser.Scene {
       align: 'center',
       shadow: 0,
     })
-    this.overlayText(ctx, strings.AnyKey ?? 'Press any key to continue', 400, 350, 28, {
+    this.overlayText(ctx, this.continuePrompt(strings), 400, 350, 28, {
       family: 'Zepplin',
       align: 'center',
       shadow: 0,
@@ -2964,7 +2989,7 @@ class Game extends Phaser.Scene {
       const sprite = this.add.sprite(item.x, item.y, item.name).play(item.name + 'goleft')
       this.itemSprites.set(item, sprite)
       this.placeItem(room, item, sprite)
-      if (item.name === 'ArrowJump') this.arrows.set(item, sprite)
+      if (item.name.startsWith('Arrow')) this.arrows.set(item, sprite)
       if (item.name === 'Teleport') {
         sprite.stop()
         this.portalItems.set(item, sprite)
@@ -3284,6 +3309,7 @@ class Game extends Phaser.Scene {
       this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
       const centerX = block[1] + (block[5] || 0) / 2
       for (const [arrow, sprite] of [...this.arrows]) {
+        if (arrow.name !== 'ArrowJump') continue
         if (Math.abs(arrow.x - centerX) >= 100 || Math.abs(arrow.y - block[2] - 100) >= 100)
           continue
         sprite.destroy()
@@ -3417,10 +3443,11 @@ class Game extends Phaser.Scene {
     ) {
       this.elapsed -= 16
       this.music.tick()
+      const striking = this.combat.strike
       this.tick()
       this.updateHud()
       finishInputTick()
-      this.phone?.finishTick()
+      this.phone?.finishTick(striking)
     }
     const h = this.hero
     if (this.assets.waiting) return

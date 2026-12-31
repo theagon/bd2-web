@@ -1,16 +1,27 @@
+import type Phaser from 'phaser'
+import type { Item } from '../world'
 import type { MapRoom } from '../maps'
 import type { Hero } from '../movement'
 import type { ResourcePlan } from '../plan'
 import type { Inventory, Slot } from '../shop'
 
-export type PhoneView = 'play' | 'note' | 'pause' | 'map' | 'shop' | 'slots' | 'storage' | 'options' | 'menu'
+export type StartView = 'title' | 'menu' | 'saves' | 'heroes' | 'episodes'
+export type PhoneView =
+  | StartView
+  | 'classic' | 'play' | 'note' | 'pause' | 'map'
+  | 'shop' | 'slots' | 'storage' | 'options' | 'help'
+  | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover'
 export type PauseAction = 'resume' | 'options' | 'save' | 'load' | 'exit'
 
 export interface PhoneHost {
   hero: Hero
   inventory: Inventory
   plan: ResourcePlan
+  arrows: ReadonlyMap<Item, Phaser.GameObjects.Sprite>
   view(): PhoneView
+  startSelection(): number
+  chooseStart(index: number): void
+  episodeStatus(index: number): 'locked' | 'completed' | 'open'
   message(): string | null
   mapRooms(): MapRoom[]
   pauseSelection(): PauseAction

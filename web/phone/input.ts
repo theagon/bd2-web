@@ -80,6 +80,9 @@ export function bindInput(
 ) {
   const overlay = byId('controls-overlay')
   const touches = new Touches<Role>()
+  // A strike temporarily locks a grounded dwarf. Keep a slide to Jump until
+  // the first free simulation step, even if the thumb already lifted.
+  let queuedJump: number | undefined
   const cancelPause = bindTool(buttons.pause, openPause, signal)
   function paint() {
     const pressed = new Set(touches.active.values())
@@ -88,6 +91,7 @@ export function bindInput(
   function clear() {
     cancelPause()
     cancelWeapons()
+    queuedJump = undefined
     touches.clear()
     paint()
   }
@@ -119,16 +123,17 @@ export function bindInput(
     (event) => {
       const role = touches.active.get(event.pointerId)
       if (role === 'left' || role === 'right') press(event.pointerId, walkDirection(event.clientX, role))
-      if (role === 'jump') {
-        const rect = buttons.attack.getBoundingClientRect()
-        if (
-          event.clientX >= rect.left + 1 &&
-          event.clientX <= rect.right - 1 &&
-          event.clientY >= rect.top - 5 &&
-          event.clientY <= rect.bottom + 5
-        )
-          press(event.pointerId, 'attack')
-      }
+      if (role !== 'jump' && role !== 'attack') return
+      const next = role === 'jump' ? 'attack' : 'jump'
+      if (buttons[next].disabled) return
+      const rect = buttons[next].getBoundingClientRect()
+      const distance = Math.hypot(
+        event.clientX - rect.x - rect.width / 2,
+        event.clientY - rect.y - rect.height / 2,
+      )
+      if (distance > rect.width / 2) return
+      queuedJump = next === 'jump' ? event.pointerId : undefined
+      press(event.pointerId, next)
     },
     { signal },
   )
@@ -136,7 +141,9 @@ export function bindInput(
     overlay.addEventListener(
       type,
       (event) => {
-        if (touches.release(event.pointerId, event.type !== 'pointerup')) paint()
+        if (!touches.release(event.pointerId, event.type !== 'pointerup')) return
+        if (event.type !== 'pointerup' && event.pointerId === queuedJump) queuedJump = undefined
+        paint()
       },
       { signal },
     )
@@ -150,6 +157,7 @@ export function bindInput(
     buttons.descend.hidden = !host.hero.canClimb(1)
     buttons.enter.hidden = !host.canEnter()
     buttons.jump.disabled = host.hero.ladder
+    if (buttons.jump.disabled) queuedJump = undefined
     for (const [id, role] of touches.active) {
       if (buttons[role].hidden || buttons[role].disabled) {
         touches.release(id, true)
@@ -164,7 +172,7 @@ export function bindInput(
     // Only the Full Screen arrows yield to an explicit climb or descent.
     if ((role === 'left' || role === 'right') && (touches.held('climb') || touches.held('descend')))
       return false
-    return touches.held(role)
+    return (role === 'jump' && queuedJump !== undefined) || touches.held(role)
   }
   return {
     clear,
@@ -172,7 +180,8 @@ export function bindInput(
     updateContextButtons,
     descending: () => touches.held('descend'),
     enterPressed: () => touches.held('enter'),
-    finishTick() {
+    finishTick(striking: boolean) {
+      if (!striking) queuedJump = undefined
       touches.finishTick()
       // Multiple simulation steps may run before the next paint.
       if (touches.active.size) updateContextButtons()

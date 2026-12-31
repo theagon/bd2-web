@@ -340,7 +340,7 @@ html:not(:fullscreen) #pad.selecting .revision {
 #fullscreen-help {
   position: fixed;
   inset: 0;
-  z-index: 3;
+  z-index: 9;
   display: grid;
   place-items: center;
   padding:

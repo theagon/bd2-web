@@ -20,6 +20,38 @@ async function withWeapons(page: Page) {
   await play(page)
 }
 
+test('the title, menu and episode list fill the screen without the Classic controls', async ({ page }) => {
+  await page.goto(url)
+  const front = page.locator('#phone-start')
+  const list = page.locator('#start-list')
+  await expect(page.locator('#start-title')).toBeVisible()
+  expect(await front.boundingBox()).toMatchObject(landscape)
+  await page.touchscreen.tap(422, 318)
+  await page.getByRole('button', { name: 'Load game' }).tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-menu-load', 'true')
+  await page.locator('#start-back').tap()
+  await page.getByRole('button', { name: 'New game' }).tap()
+  await page.getByRole('button', { name: 'Wizard' }).tap()
+  const rows = list.getByRole('button')
+  await expect(rows).toHaveCount(26)
+  for (const [width, height] of [[568, 320], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('#pad')).toBeHidden()
+    expect(await front.boundingBox()).toMatchObject({ width, height })
+    expect(await rows.evaluateAll((buttons) => buttons.every((b) => b.clientHeight >= 44))).toBe(true)
+    await expect(page.locator('#start-back')).toBeInViewport({ ratio: 1 })
+  }
+  await rows.nth(1).tap()
+  await expect(page.locator('#start-hint')).toContainText('Complete Moon walk')
+  await page.keyboard.press('ArrowUp')
+  await expect(rows.first()).toHaveAttribute('aria-current', 'true')
+  await expect(page.locator('#start-hint')).toBeHidden()
+  await rows.last().tap()
+  await expect(page.locator('#start-hint')).toContainText('Complete Stone Tableland')
+  await page.locator('#start-back').tap()
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible()
+})
+
 test('Full Screen fills the phone and returns from the map and game menu', async ({ page }) => {
   await play(page)
   const canvas = page.locator('canvas')
@@ -123,6 +155,24 @@ test('a running jump can roll into an attack without releasing the movement thum
   await expect(ammo).toHaveText('24')
   await expect(page.locator('[data-icon=right]')).toHaveClass(/pushed/)
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+})
+
+test('a quick slide from Attack to Jump waits for the strike to finish', async ({ page }) => {
+  await play(page)
+  const client = await page.context().newCDPSession(page)
+  const jump = await point(page, 'jump', 1)
+  const attack = await point(page, 'attack', 1)
+  const canvas = page.locator('canvas')
+  const floor = (await canvas.boundingBox())!.y
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [attack] })
+  await expect(page.locator('[data-icon=attack]')).toHaveClass(/pushed/)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [jump] })
+  await expect(page.locator('[data-icon=jump]')).toHaveClass(/pushed/)
+  await expect(page.locator('[data-icon=attack]')).not.toHaveClass(/pushed/)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  // The camera follows the jump upward after the finger is off the screen.
+  await expect.poll(async () => (await canvas.boundingBox())!.y, { intervals: [50] }).toBeGreaterThan(floor + 50)
+  await expect(page.locator('#controls-overlay .pushed')).toHaveCount(0)
 })
 
 test('jump and walk release independently across rooms', async ({ page }) => {
@@ -385,6 +435,7 @@ test('a qualifying score focuses a real name field and returns to the menu by to
   await expect(name).toBeHidden()
   const scores = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.scores')!))
   expect(scores).toContainEqual({ name: 'Fia Stone', score: 5000 })
-  await page.locator('#attack').tap()
+  await expect(page.locator('#pad')).toBeHidden()
+  await page.locator('#phone-tools [data-command=Enter]').tap()
   await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'menu')
 })

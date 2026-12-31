@@ -106,20 +106,22 @@ function syncControl() {
     )
   showControl()
 }
-const showHelp = touchEnabled && !canFullscreen && !standalone
-if (canFullscreen || showHelp) {
+export const showFullscreenHelp = touchEnabled && !canFullscreen && !standalone
+if (canFullscreen || showFullscreenHelp) {
   button.hidden = false
   button.onclick = toggleFullscreen
-  if (showHelp) {
+  if (showFullscreenHelp) {
     button.setAttribute('aria-label', 'Play full screen')
     button.title = 'Play full screen'
     if (help && closeHelp) {
       closeHelp.onclick = () => {
         help.hidden = true
-        button.focus()
+        const layout = document.getElementById('phone-menu')
+        const trigger = layout && !layout.hidden ? document.getElementById('expand') : button
+        trigger?.focus()
       }
       help.addEventListener('click', (event) => {
-        if (event.target === help) help.hidden = true
+        if (event.target === help) closeHelp.click()
       })
     }
   } else {

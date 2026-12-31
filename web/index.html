@@ -61,6 +61,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 <link rel="stylesheet" href="./touch.css">
 <link rel="stylesheet" href="./phone/controls.css">
 <link rel="stylesheet" href="./phone/screens.css">
+<link rel="stylesheet" href="./phone/start.css">
 </head>
 <body>
 <main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
@@ -195,6 +196,19 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
   </div>
   <div id="nearby">
     <button data-icon="enter" hidden><span class="action-label">Enter</span></button>
+  </div>
+</section>
+<section id="phone-start" aria-label="Brave Dwarves 2" hidden>
+  <button id="start-title"><span>Tap to start</span></button>
+  <div id="start-footer">
+    <button id="start-layout">Layout</button>
+    <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer">Tavern</a>
+  </div>
+  <button id="start-back">Back</button>
+  <div id="start-content">
+    <h2 id="start-heading"></h2>
+    <nav id="start-list" aria-labelledby="start-heading"></nav>
+    <p id="start-hint" role="status" hidden></p>
   </div>
 </section>
 <section id="phone-paper" role="dialog" aria-label="Paused" hidden>

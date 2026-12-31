@@ -1,6 +1,6 @@
 import { byId, type PhoneHost, type PauseAction, type PhoneView } from './host'
 import type { createArtwork } from './artwork'
-import { canFullscreen, fullscreenElement, toggleFullscreen } from '../screen'
+import { canFullscreen, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
 import { bindTool } from './input'
 import { renderMap } from './map'
 
@@ -85,7 +85,10 @@ export function bindMenu(
   function showView(view: PhoneView) {
     const reading = view === 'note'
     paper.hidden = !reading && view !== 'pause'
-    tools.hidden = !['shop', 'slots', 'storage', 'options'].includes(view)
+    const next = ['completed', 'ending', 'gameover', 'scores', 'credits'].includes(view)
+    tools.hidden = !next && !['shop', 'slots', 'storage', 'options', 'help'].includes(view)
+    tools.classList.toggle('next-only', next)
+    tools.querySelector('[data-command="Enter"]')!.textContent = next ? 'Next' : 'OK'
     byId('room-map').hidden = view !== 'map'
     if (view === 'map') renderMap(host)
     if (paper.hidden) return
@@ -125,8 +128,10 @@ export function bindMenu(
   let keyboardTrigger: HTMLElement | null = null
   const expand = byId('expand')
   function updateFullscreenLabel() {
-    expand.hidden = !canFullscreen
-    expand.textContent = fullscreenElement() ? 'Show browser bars' : 'Hide browser bars'
+    expand.hidden = !canFullscreen && !showFullscreenHelp
+    expand.textContent = showFullscreenHelp
+      ? 'How to hide browser bars'
+      : fullscreenElement() ? 'Show browser bars' : 'Hide browser bars'
   }
   function dismiss() {
     pickerListeners?.abort()
@@ -134,6 +139,7 @@ export function bindMenu(
     menu.hidden = true
     picker.hidden = true
     byId('controls-overlay').classList.remove('choosing-weapon')
+    byId('phone-start').inert = false
     paper.inert = false
     byId('pad').inert = false
     byId('controls-overlay').inert = false
@@ -145,9 +151,10 @@ export function bindMenu(
     if (!menu.hidden || !byId('rotatePhone').hidden || host.loading()) return
     if (weapons ? host.view() !== 'play' : !host.canChooseLayout()) return
     keyboardTrigger = document.querySelector<HTMLElement>(
-      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #phone-settings:focus-visible',
+      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #start-layout:focus-visible, #phone-settings:focus-visible',
     )
     clear()
+    byId('phone-start').inert = true
     paper.inert = true
     byId('pad').inert = true
     byId('controls-overlay').inert = true
@@ -205,7 +212,10 @@ export function bindMenu(
     'keydown',
     (event) => {
       if (menu.hidden && byId('rotatePhone').hidden) return
-      if (event.code === 'Escape' && !menu.hidden) dismiss()
+      if (event.code === 'Escape' && !menu.hidden) {
+        if (!byId('fullscreen-help').hidden) byId('fullscreen-help-close').click()
+        else dismiss()
+      }
       // Keep the browser's default Tab, Space and Enter behavior inside the dialog.
       event.stopImmediatePropagation()
     },

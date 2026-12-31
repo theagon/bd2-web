@@ -13,12 +13,12 @@
   }
 }
 html.touch body {
-  --button: clamp(50px, min(9.1vw, 21dvh), 100px);
-  --insetL: max(6.5vw, calc(env(safe-area-inset-left, 0px) + 9px));
-  --insetR: max(6.5vw, calc(env(safe-area-inset-right, 0px) + 9px));
-  --base: max(9dvh, calc(env(safe-area-inset-bottom, 0px) + 12px));
-  --small: clamp(44px, min(6vw, 14dvh), 60px);
-  --topEdge: max(3dvh, env(safe-area-inset-top, 0px));
+  --button: clamp(50px, min(calc(var(--vw) * 0.091), calc(var(--vh) * 0.21)), 100px);
+  --insetL: max(calc(var(--vw) * 0.065), calc(env(safe-area-inset-left, 0px) + 9px));
+  --insetR: max(calc(var(--vw) * 0.065), calc(env(safe-area-inset-right, 0px) + 9px));
+  --base: max(calc(var(--vh) * 0.09), calc(env(safe-area-inset-bottom, 0px) + 12px));
+  --small: clamp(44px, min(calc(var(--vw) * 0.06), calc(var(--vh) * 0.14)), 60px);
+  --topEdge: max(calc(var(--vh) * 0.03), env(safe-area-inset-top, 0px));
 }
 /* Keep the panned canvas out of the page's scroll area when a tool gets focus. */
 html.touch.phone-wide #main {
@@ -49,7 +49,7 @@ html.touch #loading {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: clamp(2px, 0.55vw, 8px);
+  gap: clamp(2px, calc(var(--vw) * 0.0055), 8px);
 }
 #walk,
 #fight {
@@ -155,7 +155,7 @@ html.touch #loading {
 #controls-overlay .toolrow {
   right: var(--insetR);
   top: var(--topEdge);
-  gap: 1.28vw;
+  gap: calc(var(--vw) * 0.0128);
 }
 #controls-overlay .toolrow button {
   width: var(--small);
@@ -203,7 +203,7 @@ html.touch #loading {
   margin: 0;
 }
 .book h2 {
-  font-size: clamp(20px, 5.7dvh, 27px);
+  font-size: clamp(20px, calc(var(--vh) * 0.057), 27px);
   color: #ffcf76;
   text-shadow: 0 2px 2px #160501;
 }
@@ -299,7 +299,7 @@ html:not(.phone-wide) #attribution {
   position: absolute;
   right: var(--insetR);
   max-width: calc(100% - var(--insetL) - var(--insetR));
-  gap: clamp(4px, 1vw, 11px);
+  gap: clamp(4px, calc(var(--vw) * 0.01), 11px);
   align-items: flex-start;
 }
 #weapon-picker button {
@@ -311,7 +311,7 @@ html:not(.phone-wide) #attribution {
   cursor: pointer;
   color: #f9e5c1;
   font:
-    clamp(13px, 1.95vw, 17px) / 1 Zepplin,
+    clamp(13px, calc(var(--vw) * 0.0195), 17px) / 1 Zepplin,
     Georgia,
     serif;
   text-align: center;
@@ -378,7 +378,7 @@ html:not(.phone-wide) #attribution {
 }
 /* The first 44px recess starts at 276,60 on the 800px panel. Pitch is 55px. */
 #weapon-picker {
-  --unit: clamp(0.8px, min(0.2vw, 0.34dvh), 1.5px);
+  --unit: clamp(0.8px, min(calc(var(--vw) * 0.002), calc(var(--vh) * 0.0034)), 1.5px);
   --slot-size: calc(44 * var(--unit));
   top: var(--topEdge);
 }
@@ -784,7 +784,7 @@ html:not(.phone-wide) #attribution {
   inset: 50% auto auto 50%;
   translate: -50% -50%;
   margin: 0;
-  width: min(410px, 93vw);
+  width: min(410px, calc(var(--vw) * 0.93));
   padding: 4px;
   border: 0;
   background: transparent;

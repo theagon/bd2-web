@@ -169,7 +169,8 @@ test('two fingers, independent release, room transition, cancel and menu', async
   expect(errors).toEqual([])
 })
 
-test('canceling Load Game on a phone returns to the title menu', async ({ page }) => {
+test('canceling Load Game in Classic returns to the title menu', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url)
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
@@ -193,20 +194,36 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
-  await expect(page.locator('#attack')).toHaveText('OK')
-  await expect(page.locator('#map')).toBeHidden()
-  await page.locator('#attack').tap()
+  await expect(page.locator('#pad')).toBeHidden()
+  await expect(page.locator('#start-title')).toHaveAccessibleName('Tap to start')
+  await page.touchscreen.tap(35, 75)
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
-  await page.locator('#attack').tap()
-  await page.locator('[data-code="ArrowRight"]').tap()
-  await page.locator('#attack').tap()
-  await page.locator('#attack').tap()
+  await page.getByRole('button', { name: 'New game' }).tap()
+  await page.getByRole('button', { name: 'Warrior' }).tap()
+  await page.getByRole('button', { name: 'Moon walk' }).tap()
   await expect(page).toHaveURL(/[?]episode=1&hero=2&touch=1/)
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
   await expect(page.locator('#controls-overlay')).toBeVisible()
   await expect(page.locator('#pad')).toBeHidden()
+})
+
+test.describe('desktop touch preview', () => {
+  test.use({ hasTouch: false, isMobile: false, deviceScaleFactor: 1 })
+
+  test('the title prompt and menu fit inside the simulated phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(url + '?touch=1')
+    const prompt = page.locator('#start-title span')
+    await expect(prompt).toBeVisible()
+    const phone = (await page.locator('#phone-start').boundingBox())!
+    const label = (await prompt.boundingBox())!
+    expect(label.y + label.height).toBeLessThanOrEqual(phone.y + phone.height)
+    await prompt.click()
+    await expect(page.getByRole('button', { name: 'New game' })).toBeVisible()
+    expect(await page.locator('#start-list').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+  })
 })
 
 test('touch fullscreen button stays visible when the auto-hide timer fires', async ({ page }) => {
