@@ -487,6 +487,13 @@ test('marked bosses respawn off-screen and keep the empty boss frame visible aft
 })
 
 
+test('butterflies do not attack or hurt the player when overlapping', () => {
+  const { combat, inv } = makeCombat([enemy('Fly', 400, 399, 30)], [400, 399])
+  inv.hp = 100
+  for (let i = 0; i < 60; i++) combat.tick(false)
+  expect(inv.hp).toBe(100)
+})
+
 test('Bat summons screech immediately while from-seed Bats start calm and silent', () => {
   const friendly = makeCombat([])
   const owner = { body: { x: 180, y: 399, width: 96, height: 80 }, type: 'Dwarf1', dir: 1, hostile: false }

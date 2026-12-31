@@ -1572,6 +1572,7 @@ export class Monster implements Shooter {
           this.speed = this.flySpeed
           this.fly()
         }
+        canAttack = false
         break
       }
       case 'Bee':
