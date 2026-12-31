@@ -84,6 +84,12 @@ Tap **Pause** to resume, open the map, save, load, change options or exit. The m
 | --- | --- |
 | ![Pause actions on the original parchment](docs/screenshots/mobile-pause.jpg) | ![Explored rooms and portal markers](docs/screenshots/mobile-map.jpg) |
 
+Choose **Save game** and tap an empty slot. Tap **Replace** to overwrite an existing save, or **Cancel** to keep it. Both **Load game** screens show the episode, dwarf, room and score for each save.
+
+| Save from Pause | Load from the main menu |
+| --- | --- |
+| ![Five save slots on the full-screen parchment](docs/screenshots/mobile-save.jpg) | ![Saved dwarves, rooms and scores](docs/screenshots/mobile-load.jpg) |
+
 Open **Options** from the main menu or Pause. Drag the volume sliders, choose a detail level or toggle child mode and gamepad support. **Touch controls** explains the gestures. Tap **Done** to save and return.
 
 In the shop, tap an item to see its price, then **Buy** or **Cancel**. Tap the dwarf or **Switch dwarf** to change heroes. On the slot machine, tap an amount to add it to the bet, then **Spin** or **Clear bet**. **Back to shop** returns to the merchant.
