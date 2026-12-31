@@ -444,6 +444,31 @@ test('the shop confirms a purchase, swaps dwarves and blocks purchases behind th
   await expect(page.locator('[data-icon=pause]')).toBeVisible()
 })
 
+test('the shop header and the original HUD agree after a winning spin', async ({ page }) => {
+  await captureGame(page)
+  await startAtShop(page, 32)
+  await page.locator('[data-icon=enter]').tap()
+  await page.locator('#play-slots').tap()
+  await page.locator('#bet-amounts button').first().tap()
+
+  // The original A+S+D shortcut guarantees a 20x payout on a 100-point bet.
+  for (const key of ['a', 's', 'd']) await page.keyboard.down(key)
+  await page.locator('#spin').tap()
+  await expect(page.locator('#slot-score')).toHaveText('51900', { timeout: 10000 })
+  for (const key of ['a', 's', 'd']) await page.keyboard.up(key)
+  await page.locator('#leave-slots').tap()
+  await expect(page.locator('#shop-score')).toHaveText('Score 51900')
+
+  const hudScore = await page.evaluate(() => {
+    const game = (window as GameWindow).__bd2game
+    const scene = game.scene.scenes[0] as Phaser.Scene & { hud: Phaser.GameObjects.Container }
+    const images = scene.hud.list as Phaser.GameObjects.Image[]
+    return images.filter((image) => image.texture.key === 'digits' && image.y === 556)
+      .map((image) => image.frame.name).join('')
+  })
+  expect(hudScore).toBe('51900')
+})
+
 test('touch options persist from the title and preserve keyboard bindings', async ({ page }) => {
   await page.goto(url)
   await page.locator('#start-title').tap()

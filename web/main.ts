@@ -733,6 +733,7 @@ class Game extends Phaser.Scene {
           )
         else if (this.machinePreviousTrack) this.music.play(this.machinePreviousTrack)
         this.shop?.resume()
+        this.showHud()
       },
       this.sampleAudio(),
       (action) => this.modalHeld(action as Action),
