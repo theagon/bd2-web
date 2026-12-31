@@ -56,6 +56,8 @@ function makeHealthDisplay() {
   }
 }
 
+export type Artwork = ReturnType<typeof createArtwork>
+
 export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, buttons: Buttons) {
   for (const role of roles) {
     const frame = new Image()
@@ -73,9 +75,9 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
   }
   const background = (id: string) => 'url("' + url(id) + '")'
   document.body.style.setProperty('--parchment', background('message'))
+  document.body.style.setProperty('--cursor', background('ArrowRight'))
+  document.body.style.setProperty('--panel', background('panel'))
   byId('main').style.setProperty('--shop', background('Shop1'))
-  byId('phone-paper').style.setProperty('--cursor', background('ArrowRight'))
-  byId('phone-start').style.setProperty('--cursor', background('ArrowRight'))
   function productFor(slot: Slot) {
     return plan.world.goods.find((g) => (slot.item ? g.name === slot.name : g.weapon === slot.name))
   }
@@ -85,6 +87,11 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
     if (slot.name === 'bt_axe') return 'Axe'
     if (slot.name === 'bt_charge') return 'Magic bolt'
     return slot.name.replace(/^bt_/, '').replaceAll('_', ' ')
+  }
+  // The spoken name of a belt weapon, with any ammunition it has left.
+  function describe(slot: Slot) {
+    const remaining = ammoLabel(slot)
+    return label(slot) + (remaining ? ', ' + remaining + ' left' : '')
   }
   // Keep the first pose still. The game atlas packs ten frames per row.
   function arrow(role: Role, id: string) {
@@ -114,34 +121,25 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
   }
   symbol(buttons.enter, 'lit-door').style.backgroundImage = background('Teleport')
   arrow('enter', 'ArrowRight')
-  function inventoryArt(glyph: HTMLElement, slot: Slot) {
-    glyph.classList.add('inventory-tile')
-    const tile = background(slot.name + 'Icon')
-    glyph.style.backgroundImage = tile
-    if (preferInventoryTile.has(slot.name)) return
-    const product = productFor(slot)
-    if (!product) return // The starter weapons have no shop portrait.
-    // Leave the inventory tile underneath while the larger portrait loads.
-    glyph.classList.add('shop-art')
-    glyph.style.backgroundImage = background(product.name) + ', ' + tile
-  }
   function weaponGlyph(slot: Slot) {
     const glyph = document.createElement('span')
-    glyph.className = 'weapon-glyph'
+    glyph.className = 'weapon-glyph inventory-tile'
     glyph.dataset.weapon = slot.name
     glyph.setAttribute('aria-hidden', 'true')
-    inventoryArt(glyph, slot)
+    const tile = background(slot.name + 'Icon')
+    // The starter weapons have no shop portrait.
+    const product = preferInventoryTile.has(slot.name) ? undefined : productFor(slot)
+    glyph.classList.toggle('shop-art', !!product)
+    // Leave the inventory tile underneath while the larger portrait loads.
+    glyph.style.backgroundImage = product ? background(product.name) + ', ' + tile : tile
     return glyph
   }
   const attack = symbol(buttons.attack, 'weapon-art')
   const ammo = symbol(buttons.attack, 'ammo')
   const life = byId('game-life')
-  life.style.setProperty('--panel', background('panel'))
   life.style.setProperty('--red-heart', background('heart'))
   life.style.setProperty('--numerals', background('digits'))
-  const picker = byId('weapon-picker')
-  picker.style.setProperty('--panel', background('panel'))
-  picker.style.setProperty('--socket', 'url("' + square + '")')
+  byId('weapon-picker').style.setProperty('--socket', 'url("' + square + '")')
 
   let lastWeapon = '',
     lastAmmo = ''
@@ -164,5 +162,5 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
   }
 
   refresh()
-  return { refresh, weaponGlyph, label }
+  return { refresh, weaponGlyph, label, describe }
 }

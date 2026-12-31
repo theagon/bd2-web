@@ -1,6 +1,6 @@
 import { bindControls } from './controls'
 import { mountPhone } from './phone'
-import type { PauseAction } from './phone/host'
+import { PAUSE_ACTIONS, type PauseAction } from './phone/host'
 import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
@@ -96,8 +96,6 @@ function episodeUrl(episode: number, hero: number) {
   if (touchEnabled) next.set('touch', '1')
   return '?' + next.toString()
 }
-
-const PAUSE_ACTIONS: readonly PauseAction[] = ['resume', 'options', 'save', 'load', 'exit']
 
 type Screen =
   | 'none'
@@ -272,6 +270,7 @@ class Game extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Container
   private hudPanel!: Phaser.GameObjects.Image
   private hudHeart!: Phaser.GameObjects.Image
+  private hudStale = false
   private displayedHp = 0
   private surface!: Phaser.Textures.CanvasTexture
   private lighting!: Lighting
@@ -644,10 +643,7 @@ class Game extends Phaser.Scene {
         }
         this.action('Enter', undefined, 'touch')
       },
-      episodeStatus: (index) => {
-        if (!this.canStartEpisode(index)) return 'locked'
-        return this.progress.isCompleted(this.assets.plan.world.episodes[index].name) ? 'completed' : 'open'
-      },
+      episodeStatus: (index) => this.episodeStatus(index),
       message: () => this.openMessage,
       mapRooms: () => this.visibleMapRooms(),
       pauseSelection: () => PAUSE_ACTIONS[this.exitSelection],
@@ -676,6 +672,7 @@ class Game extends Phaser.Scene {
         this.dialog.setVisible(visible && !!this.dialogMode)
         panel.setVisible(visible)
         this.hud.setVisible(visible)
+        if (visible && this.hudStale) this.showHud()
         // Full Screen renders these sheets over the current camera position.
         if (this.screen === 'exit' || this.screen === 'map' || this.openMessage !== null)
           this.uiImage.setVisible(visible)
@@ -2133,7 +2130,7 @@ class Game extends Phaser.Scene {
       return
     }
     // A phone player can pause by touch and immediately dismiss with Escape.
-    if (!this.inputReady(source) && !(this.phone && code === 'Escape')) return
+    if (!this.inputReady(source) && !(touchEnabled && code === 'Escape')) return
     if (code === 'Escape') {
       this.resumeGame()
       return
@@ -2196,7 +2193,7 @@ class Game extends Phaser.Scene {
 
   private mapKey(code: string) {
     if (
-      (this.phone && code === 'Escape') ||
+      (touchEnabled && code === 'Escape') ||
       code === 'MapToggle' ||
       (!!this.settings.data.keys.map && code === this.settings.data.keys.map)
     ) {
@@ -2266,7 +2263,7 @@ class Game extends Phaser.Scene {
       return
     }
     if (
-      (this.phone && (this.screen === 'title' || this.screen === 'gameover')) ||
+      (touchEnabled && (this.screen === 'title' || this.screen === 'gameover')) ||
       this.screen === 'scores' || this.screen === 'completed' ||
       this.screen === 'ending' || this.screen === 'credits'
     ) {
@@ -2473,7 +2470,7 @@ class Game extends Phaser.Scene {
   }
 
   private continuePrompt(strings: Record<string, string>) {
-    return this.phone ? 'Tap to continue' : strings.AnyKey ?? 'Press any key to continue'
+    return touchEnabled ? 'Tap to continue' : strings.AnyKey ?? 'Press any key to continue'
   }
 
   private drawTitle(ctx: CanvasRenderingContext2D) {
@@ -2550,6 +2547,11 @@ class Game extends Phaser.Scene {
     this.drawMenuFooter(ctx)
   }
 
+  private episodeStatus(index: number) {
+    if (!this.canStartEpisode(index)) return 'locked'
+    return this.progress.isCompleted(this.assets.plan.world.episodes[index].name) ? 'completed' : 'open'
+  }
+
   private drawEpisodes(ctx: CanvasRenderingContext2D) {
     this.background(ctx, UI.menu)
     const world: World = this.cache.json.get('world')
@@ -2576,11 +2578,10 @@ class Game extends Phaser.Scene {
     this.overlayText(ctx, strings.Episode_Select ?? 'Select episode to play', 120, 500, 26, {
       shadow: 1,
     })
+    const colors = { locked: '#808080', completed: '#ffff00', open: '#00ff00' }
     world.episodes.forEach((episode, i) => {
-      const completed = this.progress.isCompleted(episode.name)
-      const locked = !this.canStartEpisode(i)
       this.overlayText(ctx, episodeTitle(episode), 450, 50 + i * 20, 18, {
-        color: locked ? '#808080' : completed ? '#ffff00' : '#00ff00',
+        color: colors[this.episodeStatus(i)],
         shadow: 1,
       })
     })
@@ -2590,12 +2591,12 @@ class Game extends Phaser.Scene {
     })
     if (this.episodeSelection < world.episodes.length) {
       const selected = world.episodes[this.episodeSelection]
-      const locked = !this.canStartEpisode(this.episodeSelection)
-      const completed = this.progress.isCompleted(selected.name)
-      this.game.canvas.dataset.episodeStatus = locked ? 'locked' : completed ? 'completed' : 'open'
+      const state = this.episodeStatus(this.episodeSelection)
+      const locked = state === 'locked'
+      this.game.canvas.dataset.episodeStatus = state
       const status = locked
         ? (strings.Episode_Prev ?? 'You have to complete\n previous episode').replaceAll('\\n', '\n')
-        : completed
+        : state === 'completed'
           ? strings.Episode_OK ?? 'Completed!'
           : ''
       if (status) {
@@ -2725,7 +2726,7 @@ class Game extends Phaser.Scene {
     if (page !== 0) parts.push(`${strings.Help_Prev ?? ''}    `)
     if (page !== 8) parts.push(strings.Help_Next ?? '')
     parts.push(`    ${strings.Help_Esc ?? ''}`)
-    this.overlayText(ctx, this.phone ? 'Tap the arrows to turn the page' : parts.join(''), 400, 580, 18, {
+    this.overlayText(ctx, touchEnabled ? 'Tap the arrows to turn the page' : parts.join(''), 400, 580, 18, {
       family: 'Zepplin',
       color: '#ffffff',
       align: 'center',
@@ -2879,13 +2880,20 @@ class Game extends Phaser.Scene {
         if (!visited && !showAll) continue
         const walls = this.episodeMap.at(column, row)
         if (!(walls & WorldCell.Exists)) continue
-        const key =
-          showKeys && this.episode.rooms[id].items.some((item) => item.name === 'KeyMain' && !this.picked.has(item))
-        const portal = showPortals && this.episode.portals.some((p) => p.room === id && p.kind !== 3)
+        const key = showKeys && this.roomHasKey(id)
+        const portal = showPortals && this.roomHasPortal(id)
         rooms.push({ column, row, walls, visited, key, portal })
       }
     }
     return rooms
+  }
+
+  private roomHasKey(id: number) {
+    return !!this.episode.rooms[id]?.items.some((item) => item.name === 'KeyMain' && !this.picked.has(item))
+  }
+
+  private roomHasPortal(id: number) {
+    return this.episode.portals.some((portal) => portal.room === id && portal.kind !== 3)
   }
 
   private drawMap(ctx: CanvasRenderingContext2D) {
@@ -3053,6 +3061,9 @@ class Game extends Phaser.Scene {
   }
 
   private showHud() {
+    // Full Screen hides the classic panel. Rebuild it when it next appears.
+    this.hudStale = !this.hud.visible
+    if (this.hudStale) return
     this.hud.removeAll(true)
     const digits = (x: number, y: number, n: number) =>
       Array.from(String(n), (digit, i) => {
@@ -3082,12 +3093,6 @@ class Game extends Phaser.Scene {
     const row = Math.floor(id / 80)
     const inside = (c: number, r: number) => c >= 0 && c < 80 && r >= 0 && r < 40
     const visited = (c: number, r: number) => inside(c, r) && this.visited.has(c + r * 80)
-    const hasKey = (c: number, r: number) =>
-      !!this.episode.rooms[c + r * 80]?.items.some(
-        (item) => item.name === 'KeyMain' && !this.picked.has(item),
-      )
-    const hasTeleport = (c: number, r: number) =>
-      this.episode.portals.some((portal) => portal.room === c + r * 80 && portal.kind !== 3)
     const showAll = this.inv.owned.has('ItemMap')
     const showKeys = this.inv.owned.has('ItemCompass')
     const showTeleports = this.inv.owned.has('ItemPendant')
@@ -3125,8 +3130,8 @@ class Game extends Phaser.Scene {
         const y = j * 9
         picture(realVisit ? 8 : 11, x, y)
         if (c === column && r === row) picture(9, x, y)
-        if (showKeys && hasKey(c, r)) picture(10, x, y)
-        if (showTeleports && hasTeleport(c, r)) picture(12, x, y)
+        if (showKeys && this.roomHasKey(c + r * 80)) picture(10, x, y)
+        if (showTeleports && this.roomHasPortal(c + r * 80)) picture(12, x, y)
         for (const [flag, frame] of openWalls) {
           if ((flags & flag) === 0) picture(frame, x, y)
         }
@@ -3805,7 +3810,8 @@ class Game extends Phaser.Scene {
         if ((this.screen as Screen) === 'none' || this.screen !== before) break
       }
       if ((this.screen as Screen) === 'none') return
-      if (this.overlayDirty) {
+      // An opaque phone screen hides the canvas menu. Repaint it once uncovered.
+      if (this.overlayDirty && !this.phone?.coversCanvas()) {
         this.overlayDirty = false
         this.redrawOverlay()
       }

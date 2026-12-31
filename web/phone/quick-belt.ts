@@ -1,15 +1,14 @@
 import type { Slot } from '../shop'
-import type { createArtwork } from './artwork'
-import { byId, preference, remember, type PhoneHost } from './host'
-import { bindTool } from './input'
+import type { Artwork } from './artwork'
+import { byId, preference, remember, setHidden, type PhoneHost } from './host'
+import { bindTool, dragThreshold } from './input'
 import type { bindMenu } from './menu'
 
 const holdMs = 420
-const dragThreshold = 14
 
 export function bindQuickBelt(
   host: PhoneHost,
-  art: ReturnType<typeof createArtwork>,
+  art: Artwork,
   trigger: HTMLButtonElement,
   menu: ReturnType<typeof bindMenu>,
   signal: AbortSignal,
@@ -21,7 +20,6 @@ export function bindQuickBelt(
   let timer: number | undefined
   let highlighted: HTMLButtonElement | undefined
   let lastWeapon: Slot | undefined
-  let lastPinned: boolean | undefined
 
   // Stable targets let a second finger keep moving, even if a shot uses up a slot.
   const cells = inventory.belt.slots.map((_, index) => {
@@ -44,13 +42,12 @@ export function bindQuickBelt(
         if (slot) button.replaceChildren(art.weaponGlyph(slot), count)
         else button.replaceChildren()
       }
-      if (button.hidden !== !slot) button.hidden = !slot
+      setHidden(button, !slot)
       if (!slot) return
       if (remaining !== slot.remaining) {
         remaining = slot.remaining
-        const ammo = host.ammo(slot)
-        count.textContent = ammo
-        button.setAttribute('aria-label', art.label(slot) + (ammo ? ', ' + ammo + ' left' : ''))
+        count.textContent = host.ammo(slot)
+        button.setAttribute('aria-label', art.describe(slot))
       }
       const selected = String(inventory.belt.current === index)
       if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed', selected)
@@ -62,14 +59,13 @@ export function bindQuickBelt(
   function refresh() {
     const weapon = inventory.weapon
     const hasChoice = inventory.belt.slots.some((s) => s && !s.item && s !== weapon)
-    if (trigger.hidden === hasChoice) trigger.hidden = !hasChoice
+    setHidden(trigger, !hasChoice)
     if (!hasChoice && press) cancelPress()
     const show = hasChoice && (pinned || !!press?.sliding)
-    if (row.hidden === show) row.hidden = !show
+    setHidden(row, !show)
     if (show) for (const cell of cells) cell.update()
-    if (!weapon || (weapon === lastWeapon && pinned === lastPinned)) return
+    if (!weapon || weapon === lastWeapon) return
     lastWeapon = weapon
-    lastPinned = pinned
     const action = pinned ? 'Collapse weapon belt' : 'Switch weapon'
     trigger.setAttribute('aria-label', action + ' · ' + art.label(weapon) + ' equipped')
     trigger.setAttribute('aria-controls', pinned ? 'quick-belt' : 'weapon-picker')
@@ -80,6 +76,7 @@ export function bindQuickBelt(
   function pin(value: boolean) {
     pinned = value
     remember('pin-belt', value ? 'yes' : 'no')
+    lastWeapon = undefined // Relabel the trigger for its new role.
     refresh()
   }
   function tap() {

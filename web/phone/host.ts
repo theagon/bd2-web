@@ -13,7 +13,8 @@ export type PhoneView =
   | 'classic' | 'play' | 'note' | 'pause' | 'map'
   | 'shop' | 'slots' | 'storage' | 'options' | 'help'
   | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover'
-export type PauseAction = 'resume' | 'options' | 'save' | 'load' | 'exit'
+export const PAUSE_ACTIONS = ['resume', 'options', 'save', 'load', 'exit'] as const
+export type PauseAction = (typeof PAUSE_ACTIONS)[number]
 
 export interface PhoneHost {
   hero: Hero
@@ -65,6 +66,19 @@ export type Role = (typeof roles)[number]
 export type Buttons = Record<Role, HTMLButtonElement>
 export const byId = (id: string) => document.getElementById(id)!
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
+
+// Writing an unchanged value still invalidates style, so the per-frame paths skip it.
+export function setHidden(element: HTMLElement, hidden: boolean) {
+  if (element.hidden !== hidden) element.hidden = hidden
+}
+
+// A key pressed inside a dialog must never reach the game beneath it.
+export function bindDialog(id: string, signal: AbortSignal, cancelId?: string) {
+  const dialog = byId(id) as HTMLDialogElement
+  dialog.addEventListener('keydown', (event) => event.stopPropagation(), { signal })
+  if (cancelId) byId(cancelId).addEventListener('click', () => dialog.close(), { signal })
+  return dialog
+}
 
 export function preference(key: string) {
   try {

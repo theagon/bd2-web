@@ -1,10 +1,9 @@
 import { byId, type PhoneHost, type PauseAction, type PhoneView } from './host'
-import type { createArtwork } from './artwork'
+import type { Artwork } from './artwork'
 import { canFullscreen, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
 import { bindTool } from './input'
 import { renderMap } from './map'
 
-type Artwork = ReturnType<typeof createArtwork>
 export type Layout = 'classic' | 'full'
 
 // Keep a six-weapon belt on one line. Screen readers retain the full shop names.
@@ -31,8 +30,7 @@ function renderWeapons(host: PhoneHost, artwork: Artwork, dismiss: () => void, s
     socket.className = 'weapon-socket'
     socket.append(artwork.weaponGlyph(slot))
     const name = document.createElement('span')
-    const fullName = artwork.label(slot)
-    name.textContent = shortNames[slot.name] ?? fullName
+    name.textContent = shortNames[slot.name] ?? artwork.label(slot)
     button.append(socket, name)
     const ammo = host.ammo(slot)
     if (ammo) {
@@ -41,7 +39,7 @@ function renderWeapons(host: PhoneHost, artwork: Artwork, dismiss: () => void, s
       count.textContent = ammo
       socket.append(count)
     }
-    button.setAttribute('aria-label', fullName + (ammo ? ', ' + ammo + ' left' : ''))
+    button.setAttribute('aria-label', artwork.describe(slot))
     button.setAttribute('aria-pressed', String(index === belt.current))
     bindTool(
       button,
@@ -88,7 +86,6 @@ export function bindMenu(
     const next = ['completed', 'ending', 'gameover', 'scores', 'credits'].includes(view)
     tools.hidden = !next && view !== 'help'
     tools.classList.toggle('next-only', next)
-    tools.querySelector('[data-command="Enter"]')!.textContent = next ? 'Next' : 'OK'
     byId('room-map').hidden = view !== 'map'
     if (view === 'map') renderMap(host)
     if (paper.hidden) return
@@ -129,6 +126,11 @@ export function bindMenu(
   byId('phone-settings').addEventListener('click', () => open(), { signal })
   let pickerListeners: AbortController | undefined
   let keyboardTrigger: HTMLElement | null = null
+  // Everything behind the open menu, which must not take focus or taps.
+  const behind = [byId('phone-start'), paper, byId('pad'), byId('controls-overlay')]
+  function setInert(inert: boolean) {
+    for (const element of behind) element.inert = inert
+  }
   const expand = byId('expand')
   function updateFullscreenLabel() {
     expand.hidden = !canFullscreen && !showFullscreenHelp
@@ -142,10 +144,7 @@ export function bindMenu(
     menu.hidden = true
     picker.hidden = true
     byId('controls-overlay').classList.remove('choosing-weapon')
-    byId('phone-start').inert = false
-    paper.inert = false
-    byId('pad').inert = false
-    byId('controls-overlay').inert = false
+    setInert(false)
     keyboardTrigger?.focus({ preventScroll: true })
     keyboardTrigger = null
     clear()
@@ -157,24 +156,19 @@ export function bindMenu(
       '#controls-overlay button:focus-visible, #layout-button:focus-visible, #start-layout:focus-visible, #phone-settings:focus-visible',
     )
     clear()
-    byId('phone-start').inert = true
-    paper.inert = true
-    byId('pad').inert = true
-    byId('controls-overlay').inert = true
+    setInert(true)
     byId('controls-overlay').classList.toggle('choosing-weapon', weapons)
     byId('pause-book').hidden = weapons
     picker.hidden = !weapons
     menu.setAttribute('aria-label', weapons ? 'Switch weapon' : 'Game settings')
+    menu.hidden = false
     if (weapons) {
       pickerListeners = new AbortController()
       renderWeapons(host, artwork, dismiss, pickerListeners.signal)
+      if (keyboardTrigger)
+        picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
     } else {
       updateFullscreenLabel()
-    }
-    menu.hidden = false
-    if (weapons && keyboardTrigger)
-      picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
-    if (!weapons) {
       byId('pause-book').scrollTop = 0
       if (keyboardTrigger) byId('continue').focus({ preventScroll: true })
     }

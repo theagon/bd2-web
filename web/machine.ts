@@ -171,8 +171,7 @@ export class Machine {
   }
   choose(row: number) {
     if (!this.canChoose(row)) return
-    this.selection = row
-    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, row * LABEL_STEP + 25)
+    this.moveSelection(row - this.selection)
     this.confirm()
   }
 

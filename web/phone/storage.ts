@@ -1,6 +1,6 @@
 import { readSave, SAVE_SLOTS } from '../saves'
 import { episodeTitle } from '../titles'
-import { byId, type PhoneHost } from './host'
+import { bindDialog, byId, type PhoneHost } from './host'
 
 export function renderSlot(button: HTMLButtonElement, slot: number, host: PhoneHost, saving = false) {
   const save = readSave(slot)
@@ -21,7 +21,7 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
   const sheet = byId('phone-storage')
   const list = byId('save-slots')
   const hint = byId('storage-hint')
-  const dialog = byId('overwrite-dialog') as HTMLDialogElement
+  const dialog = bindDialog('overwrite-dialog', signal, 'cancel-overwrite')
   const episodes = host.plan.world.episodes
   let selected = -1
   let guidance = ''
@@ -34,12 +34,10 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
   })
   list.replaceChildren(...rows)
   byId('storage-back').addEventListener('click', () => host.action('Escape'), { signal })
-  byId('cancel-overwrite').addEventListener('click', () => dialog.close(), { signal })
   byId('confirm-overwrite').addEventListener('click', () => {
     dialog.close()
     replace?.()
   }, { signal })
-  dialog.addEventListener('keydown', (event) => event.stopPropagation(), { signal })
 
   function show(visible: boolean) {
     sheet.hidden = !visible

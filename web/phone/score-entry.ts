@@ -1,8 +1,9 @@
 import { MAX_SCORE_NAME } from '../scores'
-import { byId } from './host'
+import { bindDialog, byId } from './host'
 
 export function bindScoreEntry(signal: AbortSignal, clear: () => void) {
-  const dialog = byId('score-entry') as HTMLDialogElement
+  // Keep spaces, arrow keys and the F shortcut out of the game's key handlers.
+  const dialog = bindDialog('score-entry', signal)
   const form = dialog.querySelector('form')!
   const input = byId('score-name') as HTMLInputElement
   const viewport = window.visualViewport
@@ -17,8 +18,6 @@ export function bindScoreEntry(signal: AbortSignal, clear: () => void) {
   }
   viewport?.addEventListener('resize', position, { signal })
   viewport?.addEventListener('scroll', position, { signal })
-  // Keep spaces, arrow keys and the F shortcut out of the game's key handlers.
-  dialog.addEventListener('keydown', (event) => event.stopPropagation(), { signal })
   // The pad confirms on pointerdown. Some phones allow the keyboard only on
   // the matching touchend. Never take focus away from a tap inside this dialog.
   document.addEventListener(

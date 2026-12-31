@@ -1,9 +1,9 @@
-import { byId, type PhoneHost, type PhoneView } from './host'
+import { bindDialog, byId, type PhoneHost, type PhoneView } from './host'
 
 export function bindStore(host: PhoneHost, signal: AbortSignal) {
   const shop = byId('shop-controls')
   const slots = byId('slot-controls')
-  const dialog = byId('buy-dialog') as HTMLDialogElement
+  const dialog = bindDialog('buy-dialog', signal, 'cancel-buy')
   const confirm = byId('confirm-buy') as HTMLButtonElement
   const play = byId('play-slots') as HTMLButtonElement
   const leave = byId('leave-shop') as HTMLButtonElement
@@ -31,9 +31,6 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
     }
     dialog.showModal()
   }
-  byId('cancel-buy').addEventListener('click', () => dialog.close(), { signal })
-  // A key inside the purchase dialog must never trigger the shop beneath it.
-  dialog.addEventListener('keydown', (event) => event.stopPropagation(), { signal })
   signal.addEventListener('abort', () => { confirm.onclick = null }, { once: true })
   const shelves = Array.from({ length: 6 }, (_, index) => {
     const button = document.createElement('button')
@@ -55,56 +52,52 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
 
   // Both screens stay live for keyboard and gamepad users. Only update labels
   // when stock, balance, the cursor or the merchant's animation phase changes.
-  let lastStock: typeof inventory.stock = []
-  let lastScore = -1
-  let lastSelection = -1
-  let lastReady = false
-  let lastBet = -1
-  function refresh(view: 'shop' | 'slots') {
+  let rendered: unknown[] = []
+  function changed(...state: unknown[]) {
+    if (state.length === rendered.length && state.every((value, index) => value === rendered[index])) return false
+    rendered = state
+    return true
+  }
+  function refreshShop() {
+    const merchant = host.shop()!
+    const ready = merchant.ready
+    const cursor = merchant.selection
     const score = inventory.score
-    if (view === 'shop') {
-      const merchant = host.shop()!
-      const ready = merchant.ready
-      const cursor = merchant.selection
-      if (lastReady === ready && lastSelection === cursor && lastScore === score &&
-          lastStock === inventory.stock) return
-      lastStock = inventory.stock
-      lastReady = ready
-      lastSelection = cursor
-      lastScore = score
-      byId('shop-score').textContent = 'Score ' + score
-      play.disabled = swap.disabled = dwarf.disabled = !ready
-      play.classList.toggle('selected', ready && cursor === 0)
-      leave.classList.toggle('selected', ready && cursor === 7)
-      shelves.forEach((button, index) => {
-        const item = inventory.stock[index]
-        button.disabled = !ready || !item
-        button.classList.toggle('selected', ready && !!item && cursor === index + 1)
-        button.replaceChildren()
-        button.hidden = !item
-        button.style.gridColumn = String(index + 1)
-        if (!item) return
-        const price = document.createElement('span')
-        price.textContent = String(item.price)
-        button.append(price, item.title)
-      })
-    } else {
-      const machine = host.machine()!
-      const ready = machine.betting
-      const cursor = machine.selectedRow
-      const bet = machine.wager
-      if (lastReady === ready && lastSelection === cursor && lastScore === score && lastBet === bet) return
-      lastReady = ready
-      lastSelection = cursor
-      lastScore = score
-      lastBet = bet
-      byId('slot-score').textContent = String(score)
-      byId('slot-bet').textContent = String(bet)
-      actions.forEach((button, row) => {
-        button.disabled = !machine.canChoose(row)
-        button.classList.toggle('selected', ready && row === cursor)
-      })
-    }
+    if (!changed(ready, cursor, score, ...inventory.stock)) return
+    byId('shop-score').textContent = 'Score ' + score
+    play.disabled = swap.disabled = dwarf.disabled = !ready
+    play.classList.toggle('selected', ready && cursor === 0)
+    leave.classList.toggle('selected', ready && cursor === 7)
+    shelves.forEach((button, index) => {
+      const item = inventory.stock[index]
+      button.disabled = !ready || !item
+      button.classList.toggle('selected', ready && !!item && cursor === index + 1)
+      button.replaceChildren()
+      button.hidden = !item
+      button.style.gridColumn = String(index + 1)
+      if (!item) return
+      const price = document.createElement('span')
+      price.textContent = String(item.price)
+      button.append(price, item.title)
+    })
+  }
+  function refreshSlots() {
+    const machine = host.machine()!
+    const ready = machine.betting
+    const cursor = machine.selectedRow
+    const score = inventory.score
+    const bet = machine.wager
+    if (!changed(ready, cursor, score, bet)) return
+    byId('slot-score').textContent = String(score)
+    byId('slot-bet').textContent = String(bet)
+    actions.forEach((button, row) => {
+      button.disabled = !machine.canChoose(row)
+      button.classList.toggle('selected', ready && row === cursor)
+    })
+  }
+  function refresh(view: 'shop' | 'slots') {
+    if (view === 'shop') refreshShop()
+    else refreshSlots()
   }
   function show(view: PhoneView) {
     if (dialog.open) dialog.close()
@@ -116,7 +109,7 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
     if (!slots.hidden && machine) {
       amounts.forEach((button, row) => { button.textContent = machine.label(row) })
     }
-    lastSelection = -1
+    rendered = [] // Redraw whichever screen opens.
   }
   return { refresh, show, confirming: () => dialog.open }
 }

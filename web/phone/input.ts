@@ -1,4 +1,4 @@
-import { byId, roles, type Buttons, type PhoneHost, type Role } from './host'
+import { byId, roles, setHidden, type Buttons, type PhoneHost, type Role } from './host'
 import { Touches } from './touches'
 
 const keys: Record<string, Role> = {
@@ -8,6 +8,9 @@ const keys: Record<string, Role> = {
   ControlLeft: 'attack',
   ArrowUp: 'climb',
 }
+
+// A finger may drift this many CSS pixels and still count as a tap.
+export const dragThreshold = 14
 
 // Secondary touches don't consistently synthesize a click. Complete the tap on
 // pointerup and reserve the click handler for keyboard and assistive activation.
@@ -29,7 +32,10 @@ export function bindTool(button: HTMLButtonElement, activate: () => void, signal
   button.addEventListener(
     'pointermove',
     (event) => {
-      if (start?.id === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 14)
+      if (
+        start?.id === event.pointerId &&
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > dragThreshold
+      )
         cancel()
     },
     { signal },
@@ -40,7 +46,7 @@ export function bindTool(button: HTMLButtonElement, activate: () => void, signal
       if (!start || start.id !== event.pointerId) return
       const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y)
       cancel()
-      if (distance <= 14 && button.contains(document.elementFromPoint(event.clientX, event.clientY)))
+      if (distance <= dragThreshold && button.contains(document.elementFromPoint(event.clientX, event.clientY)))
         activate()
     },
     { signal },
@@ -153,9 +159,9 @@ export function bindInput(
   document.addEventListener('visibilitychange', clear, { signal })
 
   function updateContextButtons() {
-    buttons.climb.hidden = !host.hero.canClimb(-1)
-    buttons.descend.hidden = !host.hero.canClimb(1)
-    buttons.enter.hidden = !host.canEnter()
+    setHidden(buttons.climb, !host.hero.canClimb(-1))
+    setHidden(buttons.descend, !host.hero.canClimb(1))
+    setHidden(buttons.enter, !host.canEnter())
     buttons.jump.disabled = host.hero.ladder
     if (buttons.jump.disabled) queuedJump = undefined
     for (const [id, role] of touches.active) {

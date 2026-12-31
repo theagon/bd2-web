@@ -1,6 +1,6 @@
 import { createArtwork } from './artwork'
 import { createCamera } from './camera'
-import { byId, preference, remember, roles, type Buttons, type PhoneHost, type PhoneView } from './host'
+import { byId, preference, remember, roles, setHidden, type Buttons, type PhoneHost, type PhoneView } from './host'
 import { bindInput } from './input'
 import { bindStorage } from './storage'
 import { bindStore } from './store'
@@ -9,6 +9,9 @@ import { bindMenu, type Layout } from './menu'
 import { bindOptions } from './options'
 import { bindQuickBelt } from './quick-belt'
 import { bindScoreEntry } from './score-entry'
+
+// These views fill the screen with the room and hide the classic panel.
+const wideViews: readonly PhoneView[] = ['play', 'pause', 'note', 'map', 'storage']
 
 export function mountPhone(host: PhoneHost) {
   const listeners = new AbortController()
@@ -48,27 +51,29 @@ export function mountPhone(host: PhoneHost) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === layout))
     }
   }
+  function showView(view: PhoneView) {
+    overlay.hidden = view !== 'play'
+    root.classList.toggle('phone-wide', wideViews.includes(view))
+    if (view === 'classic') delete root.dataset.phoneView
+    else root.dataset.phoneView = view
+    start.show(view)
+    options.show(view === 'options')
+    menu.showView(view)
+    storage.show(view === 'storage')
+    store.show(view)
+  }
   function refresh() {
-    const allowLayout = host.canChooseLayout()
-    if (layoutButton.hidden === allowLayout) layoutButton.hidden = !allowLayout
+    setHidden(layoutButton, !host.canChooseLayout())
     const screen = host.view()
     const portrait = document.body.clientHeight > document.body.clientWidth
     const showRotate = layout === 'full' && portrait && !isStartView(screen) && screen !== 'options'
     const view = layout === 'full' && !showRotate ? screen : 'classic'
-    const wide = view === 'play' || view === 'pause' || view === 'note' || view === 'map' || view === 'storage'
+    const wide = wideViews.includes(view)
     if (view !== currentView || rotate.hidden === showRotate) {
       currentView = view
       clear()
       rotate.hidden = !showRotate
-      overlay.hidden = view !== 'play'
-      root.classList.toggle('phone-wide', wide)
-      if (view === 'classic') delete root.dataset.phoneView
-      else root.dataset.phoneView = view
-      start.show(view)
-      options.show(view === 'options')
-      menu.showView(view)
-      storage.show(view === 'storage')
-      store.show(view)
+      showView(view)
       host.showPanel(!wide)
       if (!wide) camera.reset()
     }
@@ -103,14 +108,8 @@ export function mountPhone(host: PhoneHost) {
     destroy() {
       listeners.abort()
       menu.dismiss()
-      layoutButton.hidden = rotate.hidden = overlay.hidden = true
-      menu.showView('classic')
-      start.show('classic')
-      options.show(false)
-      storage.show(false)
-      store.show('classic')
-      root.classList.remove('phone-wide')
-      delete root.dataset.phoneView
+      layoutButton.hidden = rotate.hidden = true
+      showView('classic')
       overlay.querySelectorAll('button > img, button > .native-art').forEach((element) => element.remove())
     },
   }
