@@ -2,6 +2,7 @@ import { bindControls } from './controls'
 import { touchEnabled, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
+import { PlayerStats } from './playerStats'
 import { Cheat, CheatInput } from './cheats'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
@@ -304,6 +305,7 @@ class Game extends Phaser.Scene {
   private scrollSprites: { message: RoomMessage; sprite: Phaser.GameObjects.Image }[] = []
   private over = false
   private stats!: GameStats
+  private lifetime = new PlayerStats()
   private settings = new Settings()
   private scores = new HighScores()
   private cheatInput = new CheatInput()
@@ -531,7 +533,15 @@ class Game extends Phaser.Scene {
       .setDepth(-1)
     this.setPlayerOrigin()
     this.hudPanel = this.add.image(0, 486, 'panel').setOrigin(0).setDepth(99)
-    this.combat = new Combat(this, this.hero, this.inv, world, e, this.lighting)
+    this.combat = new Combat(
+      this,
+      this.hero,
+      this.inv,
+      world,
+      e,
+      this.lighting,
+      (dwarf, boss) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss),
+    )
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
@@ -591,7 +601,10 @@ class Game extends Phaser.Scene {
         if (this.shopReturn)
           this.music.loadPlaylist(this.shopReturn.tracks, this.shopReturn.key)
       },
-      (product) => this.stats.purchased(product),
+      (product) => {
+        this.stats.purchased(product)
+        this.lifetime.purchase(product.price)
+      },
       () => this.openMachine(),
       () => this.gameNow,
       this.sampleAudio(),
@@ -1332,6 +1345,11 @@ class Game extends Phaser.Scene {
     this.over = true
     this.progress.complete(this.episode.name)
     this.stats.complete()
+    this.lifetime.completeEpisode(
+      this.episode.name,
+      this.inv.dwarf === 2 ? 2 : 1,
+      this.inv.score,
+    )
     if (index + 1 < 26) {
       writeCarry({
         from: index,
@@ -3051,6 +3069,7 @@ class Game extends Phaser.Scene {
     const room = this.episode.rooms[id]
     if (!room) return
     this.visited.add(id)
+    if (!this.atTitle) this.lifetime.visitRoom()
     this.lighting.setRoom(room)
     this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
     this.combat.effects?.setRoom(room)
@@ -3216,8 +3235,13 @@ class Game extends Phaser.Scene {
         this.inv.score += bonus
         this.combat.popups.add(Math.trunc(item.x), Math.trunc(item.y), bonus)
       }
-      if (item.secret) this.inv.secretGemsCollected++
-      else if (countsTowardCollected(name)) this.inv.itemsCollected++
+      if (item.secret) {
+        this.inv.secretGemsCollected++
+        this.lifetime.collect(true)
+      } else if (countsTowardCollected(name)) {
+        this.inv.itemsCollected++
+        this.lifetime.collect(false)
+      }
       this.picked.add(item)
       this.pickups.delete(item)
       this.itemSprites.delete(item)
@@ -3524,6 +3548,7 @@ class Game extends Phaser.Scene {
     if (this.inv.hp <= 0) {
       this.handleDeath()
       this.stats.death(h.room)
+      this.lifetime.death(this.inv.dwarf === 2 ? 2 : 1, this.inv.score, this.over)
     }
     this.combat.finish()
     if (old !== state()) this.showHud()
@@ -3641,6 +3666,7 @@ class Game extends Phaser.Scene {
         this.down('jump') ||
         this.down('fire')
       this.stats.clock.tick(Math.min(delta, 250), input)
+      this.lifetime.tick(Math.min(Math.max(delta, 0), 250), this.inv.dwarf === 2 ? 2 : 1)
     }
     this.elapsed += Math.min(delta, 250)
     while (

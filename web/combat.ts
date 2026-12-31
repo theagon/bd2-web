@@ -80,6 +80,7 @@ export class Combat {
     private world: World,
     private episode: Episode,
     lights?: DynamicLights,
+    private onKill?: (dwarf: number, boss: boolean) => void,
   ) {
     this.popups = new ScorePopups(scene)
     this.shots = new Projectiles(
@@ -541,6 +542,7 @@ export class Combat {
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i]
       if (u.data.hp > 0) continue
+      if (u.hostile) this.onKill?.(this.inv.dwarf, !!u.data.boss)
       const original = this.originals.get(u.data)
       if (original) {
         const reward = Math.trunc(original.max / 2)
