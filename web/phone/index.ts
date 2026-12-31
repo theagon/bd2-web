@@ -1,6 +1,9 @@
 import { createArtwork } from './artwork'
 import { createCamera } from './camera'
-import { byId, preference, remember, roles, setHidden, type Buttons, type PhoneHost, type PhoneView } from './host'
+import {
+  byId, canChooseLayout, preference, remember, roles, setHidden,
+  type Buttons, type PhoneHost, type PhoneView,
+} from './host'
 import { bindInput } from './input'
 import { bindStorage } from './storage'
 import { bindStore } from './store'
@@ -35,6 +38,7 @@ export function mountPhone(host: PhoneHost) {
   let layout: Layout = preference('layout') === 'classic' ? 'classic' : 'full'
   const root = document.documentElement
   let currentView: PhoneView = 'classic'
+  let currentNote: string | null = null
   function clear() {
     input.clear()
     host.clearInput()
@@ -63,14 +67,17 @@ export function mountPhone(host: PhoneHost) {
     store.show(view)
   }
   function refresh() {
-    setHidden(layoutButton, !host.canChooseLayout())
     const screen = host.view()
+    setHidden(layoutButton, !canChooseLayout(screen))
     const portrait = document.body.clientHeight > document.body.clientWidth
     const showRotate = layout === 'full' && portrait && !isStartView(screen) && screen !== 'options'
     const view = layout === 'full' && !showRotate ? screen : 'classic'
     const wide = wideViews.includes(view)
-    if (view !== currentView || rotate.hidden === showRotate) {
+    // A second scroll can open on the same tick that the first one closes.
+    const note = view === 'note' ? host.message() : null
+    if (view !== currentView || note !== currentNote || rotate.hidden === showRotate) {
       currentView = view
+      currentNote = note
       clear()
       rotate.hidden = !showRotate
       showView(view)
@@ -92,6 +99,10 @@ export function mountPhone(host: PhoneHost) {
     }
     if (wide) camera.follow()
   }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
+    const command = button.dataset.command!
+    button.addEventListener('click', () => host.action(command), { signal: listeners.signal })
+  }
   layoutButton.addEventListener('click', () => menu.open(), { signal: listeners.signal })
   updateLayoutButtons()
   return {
@@ -101,9 +112,15 @@ export function mountPhone(host: PhoneHost) {
     coversCanvas: () => isStartView(currentView) || currentView === 'options' || currentView === 'pause' || currentView === 'storage',
     refresh,
     frozen: () => !pauseMenu.hidden || !rotate.hidden || scoreEntry.dialog.open || store.confirming() || storage.confirming(),
+    ignoresKey(target: HTMLButtonElement, code: string) {
+      if (target.closest('#phone-start, #phone-storage') && (code === 'Escape' || code.startsWith('Arrow'))) return false
+      if (target.closest('#phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls')) return code !== 'Escape'
+      // Enter activates the focused button. Space and the other gameplay keys
+      // still belong to the game when focus returns from the weapon picker.
+      if (target.closest('#controls-overlay')) return code === 'Enter'
+      return true
+    },
     held: input.held,
-    descending: input.descending,
-    enterPressed: input.enterPressed,
     finishTick: input.finishTick,
     destroy() {
       listeners.abort()

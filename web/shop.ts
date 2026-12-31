@@ -322,7 +322,7 @@ export class Shop {
     if (this.phase !== 'machine') return
     this.phase = 'buy'
     this.counter = 0
-    this.arrow.setVisible(true).setFrame(0)
+    this.arrow.setVisible(!this.touchMenu).setFrame(0)
     this.placeArrow()
   }
   private close() {
@@ -403,7 +403,7 @@ export class Shop {
       this.phase = 'buy'
       this.counter = 0
       this.hero.play(this.inv.name + 'Shopstayleft')
-      this.arrow.setVisible(true).setFrame(0)
+      this.arrow.setVisible(!this.touchMenu).setFrame(0)
       this.placeArrow()
     }
   }

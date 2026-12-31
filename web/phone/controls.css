@@ -1,16 +1,10 @@
 /* Use the vacant Pause position on the title, main and in-game menus. */
 .touch #pad #layout-button {
-  top: max(4px, calc(10% - 22px));
   left: calc(var(--rail) - 57px);
   width: 55px;
   height: 44px;
   font: bold 14px Georgia, serif;
   border-radius: 10px;
-}
-@media (orientation: portrait), (max-aspect-ratio: 13/10) {
-  .touch #pad #layout-button {
-    top: max(10px, env(safe-area-inset-top));
-  }
 }
 html.touch body {
   --button: clamp(50px, min(calc(var(--vw) * 0.091), calc(var(--vh) * 0.21)), 100px);
@@ -22,16 +16,15 @@ html.touch body {
 }
 /* Keep the panned canvas out of the page's scroll area when a tool gets focus. */
 html.touch.phone-wide #main {
+  --w: var(--canvas-w);
+  --h: var(--canvas-h);
   position: relative;
   overflow: clip;
 }
 html.touch.phone-wide #main canvas {
-  inset: 0 auto auto 0 !important;
-  box-shadow: none !important;
-  height: var(--canvas-h) !important;
-  width: var(--canvas-w) !important;
+  inset: 0 auto auto 0;
+  box-shadow: none;
   transform: translate3d(var(--pan-x), var(--pan-y), 0);
-  margin: 0 !important;
   pointer-events: none;
   will-change: transform;
 }
@@ -341,16 +334,17 @@ html.touch #loading {
 }
 #armory .rounds {
   position: absolute;
-  right: 4%;
-  bottom: 4%;
-  padding: 1px 4px;
+  right: 50%;
+  bottom: calc(-8 * var(--unit));
+  transform: translateX(50%);
+  padding: 1px 6px;
   font:
     bold max(13px, calc(0.21 * var(--slot-size))) / 1 Georgia,
     serif;
-  box-shadow: 0 0 0 1px #7a532abd;
+  box-shadow: 0 0 0 1px #936336;
   border-radius: 4px;
   color: #ffe7ac;
-  background: #190e06ed;
+  background: #190e06f5;
 }
 /* The first 44px recess starts at 276,60 on the 800px panel. Pitch is 55px. */
 #weapon-picker {
@@ -402,17 +396,9 @@ html.touch #loading {
 #weapon-picker #close-weapons {
   margin-top: calc(19 * var(--unit));
 }
-#armory [aria-pressed='true'] .inventory-tile {
+#armory [aria-pressed='true'] .weapon-glyph {
   outline: 2px solid #ffdf65;
   outline-offset: -2px;
-}
-#weapon-picker .inventory-tile + .rounds {
-  right: 50%;
-  bottom: calc(-8 * var(--unit));
-  transform: translateX(50%);
-  padding: 1px 6px;
-  background: #190e06f5;
-  box-shadow: 0 0 0 1px #936336;
 }
 #close-weapons {
   position: relative;
@@ -464,7 +450,7 @@ html.touch #loading {
   box-shadow: inset 0 0 0 1px #ab7f46;
   border-radius: 4px;
 }
-#quick-belt .inventory-tile {
+#quick-belt .weapon-glyph {
   width: 96%;
 }
 #controls-overlay #quick-belt button[aria-pressed='true'] {
@@ -716,15 +702,12 @@ html.touch #loading {
   aspect-ratio: 1;
   background: no-repeat;
   pointer-events: none;
-  filter: drop-shadow(0 2px 1px #080201) brightness(1.3);
-}
-.weapon-glyph.inventory-tile {
   width: 100%;
   background-size: contain;
   filter: brightness(0.94) contrast(1.14);
 }
 /* Fit the inner parchment of the shop portrait into the existing socket. */
-.inventory-tile.shop-art {
+.weapon-glyph.shop-art {
   background-position:
     50% 55%,
     center;
@@ -738,7 +721,7 @@ html.touch #loading {
   filter: brightness(0.94) contrast(1.2) saturate(0.8);
 }
 /* The round Attack mount crops the corners of the paper, leaving the art intact. */
-.weapon-art .inventory-tile {
+.weapon-art .weapon-glyph {
   width: 92%;
   border-radius: 50%;
   box-shadow: inset 0 0 6px 2px #251001;

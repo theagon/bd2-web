@@ -17,7 +17,7 @@ export function renderMap(host: PhoneHost) {
   const rooms = host.mapRooms()
   const current = host.hero.room
   const [found, total] = host.keys()
-  byId('map-title').textContent = byId('room-name').textContent
+  byId('map-title').textContent = host.episodeTitle()
   byId('map-room').textContent = 'Room ' + current + '  ·  X ' + (current % 80) + '  ·  Y ' + Math.floor(current / 80)
   byId('map-progress').textContent = 'Keys ' + found + ' / ' + total + '  ·  Score ' + host.inventory.score
   byId('map-key').hidden = !rooms.some((room) => room.key)

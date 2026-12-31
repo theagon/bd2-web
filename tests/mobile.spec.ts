@@ -1,7 +1,6 @@
-import { expect, test, type Page } from './fixtures'
+import { captureGame, editMoonWalk, expect, test, startOnStairs, type Page } from './fixtures'
 import { baseSave, seedSave } from './save-fixture'
 import { Touches } from '../web/phone/touches'
-import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const landscape = { width: 844, height: 390 }
@@ -11,6 +10,12 @@ async function play(page: Page) {
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   await expect(page.locator('#controls-overlay')).toBeVisible()
+}
+
+type GameWindow = Window & { __bd2game: Phaser.Game }
+
+function animationsPaused(page: Page) {
+  return page.evaluate(() => (window as GameWindow).__bd2game.anims.paused)
 }
 
 async function withWeapons(page: Page) {
@@ -63,6 +68,7 @@ test('the title, menu and episode list fill the screen without the Classic contr
     await expect(page.locator('#start-back')).toBeInViewport({ ratio: 1 })
   }
   await rows.nth(1).tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-episode-status', 'locked')
   await expect(page.locator('#start-hint')).toContainText('Complete Moon walk')
   await page.keyboard.press('ArrowUp')
   await expect(rows.first()).toHaveAttribute('aria-current', 'true')
@@ -216,6 +222,22 @@ test('jump and walk release independently across rooms', async ({ page }) => {
   await expect(active).toHaveCount(0)
 })
 
+test('the picker and rotate prompt pause sprite animations until play resumes', async ({ page }) => {
+  await captureGame(page)
+  await withWeapons(page)
+  const paused = () => animationsPaused(page)
+  await expect.poll(paused).toBe(false)
+  await page.locator('[data-icon=weapon]').tap()
+  await expect.poll(paused).toBe(true)
+  await page.locator('#close-weapons').tap()
+  await expect.poll(paused).toBe(false)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('#rotatePhone')).toBeVisible()
+  await expect.poll(paused).toBe(true)
+  await page.setViewportSize(landscape)
+  await expect.poll(paused).toBe(false)
+})
+
 test('pinning the belt lets a tap change the equipped weapon and ammo', async ({ page }) => {
   await withWeapons(page)
   const switcher = page.locator('[data-icon=weapon]')
@@ -285,12 +307,9 @@ for (const [name, text, expected] of [
   ['portal', 'Use DOWN button to activate it.', 'Tap Enter to activate it.'],
 ]) {
   test('the ' + name + ' note keeps its paragraphs and describes the phone controls', async ({ page }) => {
-    await page.route('**/game/episode0.json', async (route) => {
-      const response = await route.fetch()
-      const level: Episode = await response.json()
+    await editMoonWalk(page, (level) => {
       const [x, y] = level.player
       level.rooms[level.start].messages = [{ x, y, text }]
-      await route.fulfill({ response, json: level })
     })
     await page.goto(url + '?episode=1')
     const note = page.locator('#note-text')
@@ -300,6 +319,26 @@ for (const [name, text, expected] of [
     await expect(page.locator('#controls-overlay')).toBeVisible()
   })
 }
+
+test('overlapping scrolls show the next note even without a frame between them', async ({ page }) => {
+  await captureGame(page)
+  await editMoonWalk(page, (level) => {
+    const [x, y] = level.player
+    level.rooms[level.start].messages = ['First', 'Second'].map((text) => ({ x, y, text }))
+  })
+  await page.goto(url + '?episode=1')
+  const note = page.locator('#note-text')
+  await expect(note).toHaveText('First')
+  await page.evaluate(() => {
+    // Pick up the second scroll before Phaser's next postupdate refreshes the phone.
+    document.getElementById('close-note')!.click()
+    const scene = (window as GameWindow).__bd2game.scene.scenes[0]
+    scene.update(0, 32)
+  })
+  await expect(note).toHaveText('Second')
+  await page.locator('#close-note').tap()
+  await expect(page.locator('#controls-overlay')).toBeVisible()
+})
 
 test('cancel drops a slide without losing a completed tap from another finger', () => {
   const touches = new Touches<string>()
@@ -316,9 +355,7 @@ test('cancel drops a slide without losing a completed tap from another finger', 
 })
 
 async function startAtShop(page: Page, offset: number) {
-  await page.route('**/game/episode0.json', async (route) => {
-    const response = await route.fetch()
-    const level: Episode = await response.json()
+  await editMoonWalk(page, (level) => {
     const shop = level.portals.find((portal) => portal.kind === 2)!
     // Keep the animated gate open so each test starts with the same doorway.
     const room = level.rooms[shop.room]
@@ -327,7 +364,6 @@ async function startAtShop(page: Page, offset: number) {
     room.items.push({ name: 'GoldCoin', x: shop.x + offset, y: shop.y + 48, score: 50000 })
     level.start = shop.room
     level.player = [shop.x + offset, shop.y + 62]
-    await route.fulfill({ response, json: level })
   })
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '805')
@@ -347,8 +383,6 @@ for (const [offset, direction] of [[0, 'left'], [63, 'right']] as const) {
     await expect(page.locator('#controls-overlay')).toBeHidden()
     await expect(page.locator('#pad')).toBeHidden()
     expect((await page.locator('canvas').boundingBox())!.height).toBe(landscape.height)
-    // The merchant ignores Escape for the first ten ticks of the entrance walk.
-    await page.waitForTimeout(350)
     await page.locator('#leave-shop').tap()
     await expect(page.locator('#controls-overlay')).toBeVisible()
     await expect(page.locator('[data-icon=enter]')).toBeHidden()
@@ -362,6 +396,7 @@ test('Enter stays hidden one pixel outside the shop', async ({ page }) => {
 })
 
 test('the shop confirms a purchase, swaps dwarves and blocks purchases behind the machine', async ({ page }) => {
+  await captureGame(page)
   await startAtShop(page, 32)
   await page.locator('[data-icon=enter]').tap()
   await expect(page.locator('#phone-tools')).toBeHidden()
@@ -372,7 +407,9 @@ test('the shop confirms a purchase, swaps dwarves and blocks purchases behind th
   const score = page.locator('#shop-score')
   await expect(score).toHaveText('Score 50000')
   await item.tap()
+  await expect.poll(() => animationsPaused(page)).toBe(true)
   await page.locator('#cancel-buy').tap()
+  await expect.poll(() => animationsPaused(page)).toBe(false)
   await expect(score).toHaveText('Score 50000')
   await item.tap()
   await page.keyboard.press('Escape')
@@ -578,14 +615,11 @@ test('walking arrows reverse and cancel while the other thumb jumps', async ({ p
 })
 
 test('Enter uses a portal and respects its return cooldown', async ({ page }) => {
-  await page.route('**/game/episode0.json', async (route) => {
-    const response = await route.fetch()
-    const level: Episode = await response.json()
+  await editMoonWalk(page, (level) => {
     level.portals = [
       { id: 1, room: 965, x: 363, y: 337, kind: 0, dest: 2, disabled: false },
       { id: 2, room: 966, x: 363, y: 337, kind: 0, dest: 1, disabled: false },
     ]
-    await route.fulfill({ response, json: level })
   })
   await play(page)
   const enter = page.locator('[data-icon=enter]')
@@ -596,23 +630,7 @@ test('Enter uses a portal and respects its return cooldown', async ({ page }) =>
 })
 
 test('stair controls appear above and below the fixed walking arrows', async ({ page }) => {
-  await page.route('**/game/episode0.json', async (route) => {
-    const response = await route.fetch()
-    const level: Episode = await response.json()
-    const room = level.rooms[level.start]
-    room.enemies = []
-    room.items = []
-    room.messages = []
-    level.portals = []
-    level.player = [168, 399]
-    room.grid = Array.from({ length: 35 }, (_, y) => {
-      if (y >= 25) return '#'.repeat(50)
-      if (y < 18) return '.'.repeat(50)
-      const x = 10 + 24 - y
-      return '.'.repeat(x) + 'H' + '.'.repeat(49 - x)
-    })
-    await route.fulfill({ response, json: level })
-  })
+  await startOnStairs(page)
   await play(page)
   const jump = page.locator('[data-icon=jump]')
   const client = await page.context().newCDPSession(page)

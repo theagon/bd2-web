@@ -164,9 +164,12 @@ export class Machine {
     this.touchMenu = enabled
     this.menu.setVisible(!enabled && this.betting)
   }
+  private betTotal(row: number) {
+    return this.bet + Number.parseInt(this.label(row), 10)
+  }
   canChoose(row: number) {
     if (!this.betting || row < 0 || row >= MENU_ROWS) return false
-    if (row < 5) return this.bet + Number.parseInt(this.label(row), 10) <= this.inv.score
+    if (row < 5) return this.betTotal(row) <= this.inv.score
     return row === 7 || this.bet > 0
   }
   choose(row: number) {
@@ -188,7 +191,7 @@ export class Machine {
     this.elapsed = 0
     this.arrow.setFrame(0).setPosition(LABEL_RIGHT, 25)
     this.layer.setVisible(true)
-    this.menu.setVisible(true)
+    this.menu.setVisible(!this.touchMenu)
     this.drawChain()
     this.drawReels()
     this.drawDigits()
@@ -244,9 +247,7 @@ export class Machine {
       this.exit()
       return
     }
-    const label = this.label(this.selection)
-    const amount = Number.parseInt(label, 10) || 0
-    const total = this.bet + amount
+    const total = this.betTotal(this.selection)
     if (total <= this.inv.score) {
       this.bet = total
       this.audio.play('shop.cash', this.audio.musicVolume(), 50)

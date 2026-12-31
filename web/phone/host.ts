@@ -2,11 +2,12 @@ import type Phaser from 'phaser'
 import type { Item } from '../world'
 import type { MapRoom } from '../maps'
 import type { Hero } from '../movement'
-import type { SettingsData } from '../settings'
+import type { Action, SettingsData } from '../settings'
 import type { ResourcePlan } from '../plan'
 import type { Inventory, Shop, Slot } from '../shop'
 import type { Machine } from '../machine'
 
+export type HeldAction = Action | 'descend' | 'enter'
 export type StartView = 'title' | 'menu' | 'saves' | 'heroes' | 'episodes'
 export type PhoneView =
   | StartView
@@ -15,6 +16,10 @@ export type PhoneView =
   | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover'
 export const PAUSE_ACTIONS = ['resume', 'options', 'save', 'load', 'exit'] as const
 export type PauseAction = (typeof PAUSE_ACTIONS)[number]
+
+export function canChooseLayout(view: PhoneView) {
+  return view === 'title' || view === 'menu' || view === 'saves' || view === 'pause'
+}
 
 export interface PhoneHost {
   hero: Hero
@@ -37,7 +42,7 @@ export interface PhoneHost {
   message(): string | null
   mapRooms(): MapRoom[]
   pauseSelection(): PauseAction
-  canChooseLayout(): boolean
+  episodeTitle(): string
   loading(): boolean
   canEnter(): boolean
   keys(): [number, number]
@@ -47,7 +52,7 @@ export interface PhoneHost {
   choosePause(action: PauseAction): void
   clearInput(): void
   showPanel(visible: boolean): void
-  setBossBarY(y: number): void
+  setBossBarY(y?: number): void
   delta(): number
 }
 

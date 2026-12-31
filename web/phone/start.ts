@@ -111,8 +111,6 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
     if (!button || host.view() !== current || host.loading()) return
     host.chooseStart(Array.from(list.children).indexOf(button))
   }, { signal })
-  byId('start-title').addEventListener('click', () => host.action('Enter'), { signal })
   byId('start-layout').addEventListener('click', openLayout, { signal })
-  back.addEventListener('click', () => host.action('Escape'), { signal })
   return { show, updateSelection }
 }

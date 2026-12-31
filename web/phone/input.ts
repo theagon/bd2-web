@@ -1,12 +1,14 @@
-import { byId, roles, setHidden, type Buttons, type PhoneHost, type Role } from './host'
+import { byId, roles, setHidden, type Buttons, type HeldAction, type PhoneHost, type Role } from './host'
 import { Touches } from './touches'
 
-const keys: Record<string, Role> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  Space: 'jump',
-  ControlLeft: 'attack',
-  ArrowUp: 'climb',
+const controls: Partial<Record<HeldAction, Role>> = {
+  left: 'left',
+  right: 'right',
+  jump: 'jump',
+  fire: 'attack',
+  up: 'climb',
+  descend: 'descend',
+  enter: 'enter',
 }
 
 // A finger may drift this many CSS pixels and still count as a tap.
@@ -171,8 +173,8 @@ export function bindInput(
       }
     }
   }
-  function held(code: string) {
-    const role = keys[code]
+  function held(action: HeldAction) {
+    const role = controls[action]
     if (!role) return false
     // On diagonal stairs the engine normally prioritizes the horizontal axis.
     // Only the Full Screen arrows yield to an explicit climb or descent.
@@ -184,8 +186,6 @@ export function bindInput(
     clear,
     held,
     updateContextButtons,
-    descending: () => touches.held('descend'),
-    enterPressed: () => touches.held('enter'),
     finishTick(striking: boolean) {
       if (!striking) queuedJump = undefined
       touches.finishTick()

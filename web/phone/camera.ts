@@ -97,7 +97,7 @@ export function createCamera(host: PhoneHost, buttons: Buttons) {
     for (const sprite of host.arrows.values()) sprite.setAlpha(1)
     targets = []
     previousRoom = undefined
-    host.setBossBarY(50)
+    host.setBossBarY()
   }
   return { follow, reset }
 }

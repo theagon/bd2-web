@@ -33,7 +33,6 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
     return button
   })
   list.replaceChildren(...rows)
-  byId('storage-back').addEventListener('click', () => host.action('Escape'), { signal })
   byId('confirm-overwrite').addEventListener('click', () => {
     dialog.close()
     replace?.()

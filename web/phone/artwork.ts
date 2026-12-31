@@ -123,7 +123,7 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
   arrow('enter', 'ArrowRight')
   function weaponGlyph(slot: Slot) {
     const glyph = document.createElement('span')
-    glyph.className = 'weapon-glyph inventory-tile'
+    glyph.className = 'weapon-glyph'
     glyph.dataset.weapon = slot.name
     glyph.setAttribute('aria-hidden', 'true')
     const tile = background(slot.name + 'Icon')

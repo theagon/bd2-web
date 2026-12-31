@@ -10,6 +10,8 @@ import { ScorePopups } from './popups'
 import { playSound } from './sound'
 import { positionalPan } from './pans'
 
+const BOSS_BAR_Y = 50
+
 type RoomState = { units: Monster[] }
 
 export type CombatLayers = {
@@ -58,7 +60,7 @@ export class Combat {
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
 
-  setBossBarY(y: number) {
+  setBossBarY(y = BOSS_BAR_Y) {
     this.bossFrame.y = this.bossBar.y = y
   }
 
@@ -103,8 +105,8 @@ export class Combat {
       (p, limit) => this.drainGold(p, limit),
     )
     this.shots.lights = lights
-    this.bossFrame = scene.add.image(200, 50, 'boss_hpmax').setOrigin(0).setDepth(-3)
-    this.bossBar = scene.add.image(220, 50, 'boss_hp').setOrigin(0).setDepth(-3)
+    this.bossFrame = scene.add.image(200, BOSS_BAR_Y, 'boss_hpmax').setOrigin(0).setDepth(-3)
+    this.bossBar = scene.add.image(220, BOSS_BAR_Y, 'boss_hp').setOrigin(0).setDepth(-3)
   }
 
   private drainGold(p: Point, limit: number) {

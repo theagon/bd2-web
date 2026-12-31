@@ -73,9 +73,18 @@ function showControl() {
   if (fullscreenElement() || window.innerWidth < 918)
     timeout = window.setTimeout(() => button.classList.add('quiet'), 2200)
 }
-export async function toggleFullscreen() {
+let helpTrigger: HTMLElement = button
+export function dismissFullscreenHelp() {
+  if (!help || help.hidden) return false
+  help.hidden = true
+  helpTrigger.focus({ preventScroll: true })
+  return true
+}
+
+export async function toggleFullscreen(trigger: HTMLElement = button) {
   if (!canFullscreen) {
     if (!help) return
+    helpTrigger = trigger
     help.hidden = false
     closeHelp?.focus()
     return
@@ -109,19 +118,14 @@ function syncControl() {
 export const showFullscreenHelp = touchEnabled && !canFullscreen && !standalone
 if (canFullscreen || showFullscreenHelp) {
   button.hidden = false
-  button.onclick = toggleFullscreen
+  button.onclick = () => void toggleFullscreen()
   if (showFullscreenHelp) {
     button.setAttribute('aria-label', 'Play full screen')
     button.title = 'Play full screen'
     if (help && closeHelp) {
-      closeHelp.onclick = () => {
-        help.hidden = true
-        const layout = document.getElementById('phone-menu')
-        const trigger = layout && !layout.hidden ? document.getElementById('expand') : button
-        trigger?.focus()
-      }
+      closeHelp.onclick = dismissFullscreenHelp
       help.addEventListener('click', (event) => {
-        if (event.target === help) closeHelp.click()
+        if (event.target === help) dismissFullscreenHelp()
       })
     }
   } else {

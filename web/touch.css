@@ -121,9 +121,10 @@ html.touch canvas {
   filter: brightness(1.6);
   translate: 0 2px;
 }
+.touch #layout-button,
 .touch #pause,
 .touch #fullscreen {
-  top: calc(10% - 22px);
+  top: max(4px, calc(10% - 22px));
   width: 46px;
   height: 44px;
   border-radius: 12px;
@@ -315,7 +316,6 @@ html:not(:fullscreen) #pad.selecting .revision {
     --w: min(800px, calc(100vw - 24px), calc((var(--vh) - var(--pad) - 118px) * 4 / 3));
     --rail: calc(var(--pad) / 2 + 5vw);
   }
-  .touch #loading,
   html.touch canvas {
     bottom: calc(var(--pad) + 36px);
   }
@@ -325,6 +325,7 @@ html:not(:fullscreen) #pad.selecting .revision {
     bottom: max(7%, env(safe-area-inset-bottom));
   }
   #switcher,
+  .touch #layout-button,
   .touch #pause,
   html.touch #fullscreen {
     top: max(10px, env(safe-area-inset-top));

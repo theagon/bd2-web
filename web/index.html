@@ -200,13 +200,13 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
   </div>
 </section>
 <section id="phone-start" aria-label="Brave Dwarves 2" hidden>
-  <button id="start-title"><span>Tap to start</span></button>
+  <button id="start-title" data-command="Enter"><span>Tap to start</span></button>
   <div id="start-footer">
     <button id="start-layout">Layout</button>
     <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer">Tavern</a>
     <a id="attribution" href="https://bravedwarves.com/" target="_blank" rel="noopener noreferrer">© GameOver-Games, Ltd.</a>
   </div>
-  <button id="start-back">Back</button>
+  <button id="start-back" data-command="Escape">Back</button>
   <div id="start-content">
     <h2 id="start-heading"></h2>
     <nav id="start-list" aria-labelledby="start-heading"></nav>
@@ -254,7 +254,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
       </div>
       <div class="choices">
         <button data-pause="resume">Resume</button>
-        <button id="phone-map">Map</button>
+        <button id="phone-map" data-command="MapToggle">Map</button>
         <button data-pause="save">Save game</button>
         <button data-pause="load">Load game</button>
         <button data-pause="options">Options</button>
@@ -264,7 +264,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     </div>
     <div id="phone-note" hidden>
       <p id="note-text"></p>
-      <button id="close-note">Continue</button>
+      <button id="close-note" data-command="Enter">Continue</button>
     </div>
   </div>
 </section>
@@ -273,7 +273,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     <div class="map-info">
       <h2 id="storage-title"></h2>
       <p id="storage-hint" role="status"></p>
-      <button id="storage-back">Back</button>
+      <button id="storage-back" data-command="Escape">Back</button>
     </div>
     <div id="save-slots"></div>
   </div>
@@ -290,7 +290,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
       <h2 id="map-title"></h2>
       <p id="map-room"></p>
       <p id="map-progress"></p>
-      <button id="close-map">Back to game</button>
+      <button id="close-map" data-command="MapToggle">Back to game</button>
     </div>
     <div class="map-drawing">
       <svg id="map-rooms" role="img" aria-label="Room map"></svg>

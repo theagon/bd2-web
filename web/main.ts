@@ -1,6 +1,6 @@
 import { bindControls } from './controls'
 import { mountPhone } from './phone'
-import { PAUSE_ACTIONS, type PauseAction } from './phone/host'
+import { PAUSE_ACTIONS, type HeldAction, type PauseAction } from './phone/host'
 import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, finishInputTick } from './touch'
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
@@ -277,6 +277,7 @@ class Game extends Phaser.Scene {
   private lifts: Lift[] = []
   private atTitle = !episodeValid
   private dialog!: Phaser.GameObjects.Container
+  private dialogError?: string
   private dialogMode: 'save' | 'load' | null = null
   private dialogSlot = 0
   private dialogTicks = 0
@@ -392,12 +393,7 @@ class Game extends Phaser.Scene {
       ignore: ({ target, code }) => {
         if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
         if (!(target instanceof HTMLButtonElement)) return false
-        if (target.closest('#phone-start, #phone-storage') && (code === 'Escape' || code.startsWith('Arrow'))) return false
-        if (target.closest('#phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls')) return code !== 'Escape'
-        // Enter activates the focused button. Space and the other gameplay keys
-        // still belong to the game when focus returns from the weapon picker.
-        if (target.closest('#controls-overlay')) return code === 'Enter'
-        return true
+        return this.phone?.ignoresKey(target, code) ?? true
       },
       onKeyDown: (event, fresh) => {
         if (!this.started) return
@@ -622,7 +618,7 @@ class Game extends Phaser.Scene {
       },
       storageMode: () => this.dialogMode,
       storageSelection: () => this.dialogSlot,
-      storageError: () => this.game.canvas.dataset.storageError,
+      storageError: () => this.dialogMode ? this.dialogError : this.menuError,
       chooseSlot: (index) => {
         if (!this.dialogMode || this.assets.waiting) return
         this.dialogSlot = index
@@ -645,10 +641,9 @@ class Game extends Phaser.Scene {
       },
       episodeStatus: (index) => this.episodeStatus(index),
       message: () => this.openMessage,
+      episodeTitle: () => episodeTitle(this.episode),
       mapRooms: () => this.visibleMapRooms(),
       pauseSelection: () => PAUSE_ACTIONS[this.exitSelection],
-      canChooseLayout: () =>
-        !this.dialogMode && (this.screen === 'title' || this.screen === 'menu' || this.screen === 'exit'),
       loading: () => this.assets.waiting,
       canEnter: () => {
         const portal = this.availablePortal()
@@ -1035,6 +1030,7 @@ class Game extends Phaser.Scene {
   }
 
   private drawDialog(error?: string) {
+    this.dialogError = error
     const mode = this.dialogMode
     if (!mode) return
     const world: World = this.cache.json.get('world')
@@ -2278,14 +2274,16 @@ class Game extends Phaser.Scene {
     }
   }
 
-  private down(action: Action) {
+  private down(input: HeldAction): boolean {
+    // Full Screen distinguishes the two actions bound to Down on other devices.
+    if (this.phone?.held(input)) return true
+    const action = input === 'descend' || input === 'enter' ? 'down' : input
     const code = this.settings.data.keys[action]
     const numpad = NUMPAD_CODES[action]
     return (
       (!!code && this.controls.isPressed(code)) ||
       (!!numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) ||
       touchHeld(TOUCH_CODES[action]) ||
-      !!this.phone?.held(TOUCH_CODES[action]) ||
       this.gamepad.isDown(action)
     )
   }
@@ -3452,8 +3450,8 @@ class Game extends Phaser.Scene {
     )
   }
 
-  private syncAnimations() {
-    const paused = this.animationsHeld()
+  private syncAnimations(phoneFrozen = this.phone?.frozen() ?? false) {
+    const paused = phoneFrozen || this.animationsHeld()
     if (paused === this.animationsPaused) return
     this.animationsPaused = paused
     if (paused) this.anims.pauseAll()
@@ -3508,7 +3506,7 @@ class Game extends Phaser.Scene {
 
   private teleport() {
     const p = this.availablePortal()
-    if (!p || (p.kind !== 1 && !this.down('down') && !this.phone?.enterPressed())) return false
+    if (!p || (p.kind !== 1 && !this.down('enter'))) return false
     const h = this.hero
     const portals = this.episode.portals
     if (p.kind === 2) {
@@ -3629,11 +3627,11 @@ class Game extends Phaser.Scene {
     h.inWater = inWater
     // Honor a tap on the visible doorway before a held direction can move
     // the dwarf past its edge. The portal still checks its gate and cooldown.
-    if (!this.phone?.enterPressed()) {
+    if (!this.phone?.held('enter')) {
       h.tick(
         +this.down('right') - +this.down('left'),
         this.down('jump'),
-        Number(this.down('down') || this.phone?.descending()) - Number(this.down('up')),
+        +this.down('descend') - +this.down('up'),
         this.combat.strike,
       )
     }
@@ -3777,8 +3775,10 @@ class Game extends Phaser.Scene {
       this.musicElapsed -= 16
       this.music.tick()
     }
-    if (this.assets.waiting || this.phone?.frozen()) return
-    this.syncAnimations()
+    if (this.assets.waiting) return
+    const frozen = this.phone?.frozen() ?? false
+    this.syncAnimations(frozen)
+    if (frozen) return
     this.pollGamepad()
     if (this.openMessage !== null) {
       if (this.down('fire')) this.closeMessageOverlay()
@@ -3822,11 +3822,10 @@ class Game extends Phaser.Scene {
         this.down('left') ||
         this.down('right') ||
         this.down('up') ||
-        this.down('down') ||
+        this.down('descend') ||
+        this.down('enter') ||
         this.down('jump') ||
-        this.down('fire') ||
-        !!this.phone?.descending() ||
-        !!this.phone?.enterPressed()
+        this.down('fire')
       this.stats.clock.tick(Math.min(delta, 250), input)
       this.lifetime.tick(Math.min(Math.max(delta, 0), 250), this.inv.dwarf === 2 ? 2 : 1)
     }

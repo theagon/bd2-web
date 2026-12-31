@@ -10,7 +10,7 @@ html.touch[data-phone-view]:not(.phone-wide) body {
   --w: min(calc(var(--vh) * 4 / 3), calc(var(--vw) - 2 * var(--gutter)));
   --h: calc(var(--w) * 0.75);
 }
-html.touch[data-phone-view] #main canvas {
+html.touch[data-phone-view]:not(.phone-wide) #main canvas {
   bottom: 0;
   box-shadow: none;
 }
