@@ -2,6 +2,7 @@ import { expect, test, waitForInput } from './fixtures'
 import {
   HIDDEN_ITEM_LIFETIME,
   ItemMotion,
+  hiddenGemScore,
   revealHiddenItems,
   updateRoomItems,
   type ItemState,
@@ -38,6 +39,15 @@ function makeRoom() {
   return { room, put }
 }
 
+test('hidden gems award the Deluxe score of their matching gem color', () => {
+  expect(hiddenGemScore('GemWhite')).toBe(25)
+  expect(hiddenGemScore('GemRed')).toBe(10)
+  expect(hiddenGemScore('GemGreen')).toBe(5)
+  expect(hiddenGemScore('GemBlue')).toBe(15)
+  expect(hiddenGemScore('GemPurple')).toBe(20)
+  expect(hiddenGemScore('GoldCoin')).toBe(0)
+})
+
 test('revealing hidden gems checks radius, pops them out, lands and expires', () => {
   const { room, put } = makeRoom()
   // Rock cell at column 10, rows 10-11, with an empty gap and a floor below.
@@ -57,6 +67,7 @@ test('revealing hidden gems checks radius, pops them out, lands and expires', ()
   expect(room.hiddenItems).toEqual([])
   expect(room.items).toEqual([gem])
   expect(gem.secret).toBe(true)
+  expect(gem.score).toBe(10)
   expect(states.get(gem)).toMatchObject({
     motion: ItemMotion.Popping,
     insideSolid: true,
@@ -154,7 +165,7 @@ test('gem-bearing episode data carries hidden gems and their clips', async ({ re
     for (const item of room.hiddenItems ?? []) {
       names.add(item.name)
       count++
-      expect(item.score).toBe(0)
+      expect(item.score === 0 || item.score === hiddenGemScore(item.name)).toBe(true)
       expect(world.clips[item.name]).toBeDefined()
     }
   }
@@ -225,7 +236,7 @@ test('a crescent reveals a buried gem that is collected as a secret item', async
     episode: 2,
     episodePath: 'Mines2',
     hero: 1,
-    score: 0,
+    score: 10,
     items: 0,
     secretItems: 1,
   })
