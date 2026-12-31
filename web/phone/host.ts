@@ -2,8 +2,10 @@ import type Phaser from 'phaser'
 import type { Item } from '../world'
 import type { MapRoom } from '../maps'
 import type { Hero } from '../movement'
+import type { SettingsData } from '../settings'
 import type { ResourcePlan } from '../plan'
-import type { Inventory, Slot } from '../shop'
+import type { Inventory, Shop, Slot } from '../shop'
+import type { Machine } from '../machine'
 
 export type StartView = 'title' | 'menu' | 'saves' | 'heroes' | 'episodes'
 export type PhoneView =
@@ -16,7 +18,12 @@ export type PauseAction = 'resume' | 'options' | 'save' | 'load' | 'exit'
 export interface PhoneHost {
   hero: Hero
   inventory: Inventory
+  shop(): Shop | undefined
+  machine(): Machine | undefined
   plan: ResourcePlan
+  settings: Readonly<SettingsData>
+  changeSettings(changes: Partial<Omit<SettingsData, 'keys'>>): void
+  closeOptions(): void
   arrows: ReadonlyMap<Item, Phaser.GameObjects.Sprite>
   view(): PhoneView
   startSelection(): number

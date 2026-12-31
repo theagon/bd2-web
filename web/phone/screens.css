@@ -30,14 +30,7 @@ html.touch[data-phone-view] #main canvas {
   width: var(--side);
 }
 #phone-tools .directions {
-  --width: var(--side);
-  width: var(--width);
-  left: calc((var(--space) + env(safe-area-inset-left) - var(--width)) / 2);
-}
-[data-phone-view='shop'] #phone-tools .directions {
-  --width: min(124px, calc(var(--space) - env(safe-area-inset-left) - 10px));
-  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-  justify-items: center;
+  left: calc((var(--space) + env(safe-area-inset-left) - var(--side)) / 2);
 }
 #phone-tools .commands {
   right: calc((var(--space) + env(safe-area-inset-right) - var(--side)) / 2);
@@ -57,12 +50,6 @@ html.touch[data-phone-view] #main canvas {
 }
 #phone-tools button:active {
   filter: brightness(1.5);
-}
-[data-phone-view='shop'] #phone-tools [data-command='ArrowUp'],
-[data-phone-view='shop'] #phone-tools [data-command='ArrowDown'],
-html:not([data-phone-view='shop'], [data-phone-view='options']) #phone-tools [data-command='ArrowLeft'],
-html:not([data-phone-view='shop'], [data-phone-view='options']) #phone-tools [data-command='ArrowRight'] {
-  display: none;
 }
 #room-map,
 #phone-paper {
@@ -154,11 +141,24 @@ html:not([data-phone-view='shop'], [data-phone-view='options']) #phone-tools [da
   display: flex;
   flex-direction: column;
 }
+#phone-paper #close-note {
+  align-self: center;
+  flex: none;
+  min-width: 58%;
+  padding: 0 1em;
+  border: 1px solid #88410b96;
+  border-radius: 1.5em;
+  background: #ab5a121c;
+  box-shadow: inset 0 1px 2px #662d0952, 0 1px #fff1bd;
+}
+#phone-paper #close-note:active {
+  background: #ab5a1240;
+}
 #note-text {
   margin: auto 0;
   padding: 6% 2%;
   line-height: 1.38;
-  white-space: normal;
+  white-space: pre-line;
   overflow-y: auto;
   text-align: center;
   touch-action: pan-y;
@@ -286,7 +286,7 @@ html:not([data-phone-view='shop'], [data-phone-view='options']) #phone-tools [da
 
 /* Keep the original 4:3 compositions intact. Paint the surrounding area
    with the same forest, cropped away from the logo and credits. */
-html.touch:is([data-phone-view='options'], [data-phone-view='scores'], [data-phone-view='credits'],
+html.touch:is([data-phone-view='scores'], [data-phone-view='credits'],
               [data-phone-view='completed'], [data-phone-view='ending'], [data-phone-view='help']) body {
   background:
     linear-gradient(#01111dad, #001222c9),

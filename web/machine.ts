@@ -85,6 +85,7 @@ export class Machine {
   private remaining = [0, 0, 0]
   private elapsed = 0
   private showing = false
+  private touchMenu = false
 
   constructor(
     private scene: Phaser.Scene,
@@ -116,7 +117,7 @@ export class Machine {
     const ctx = menuTexture.context
     for (let row = 0; row < MENU_ROWS; row++) {
       const y = FIRST_LABEL_Y + row * LABEL_STEP
-      const label = this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
+      const label = this.label(row)
       const color = y > 174 ? '#ffee97' : '#fbd197'
       shadowText(ctx, label, LABEL_RIGHT, y, 20, color, UI_FONT, 2, 'right')
     }
@@ -136,6 +137,34 @@ export class Machine {
 
   get active() {
     return this.showing
+  }
+
+  label(row: number) {
+    return this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
+  }
+  get betting() {
+    return this.showing && this.state === 'betting'
+  }
+  get wager() {
+    return this.bet
+  }
+  get selectedRow() {
+    return this.selection
+  }
+  setTouchMenu(enabled: boolean) {
+    this.touchMenu = enabled
+    this.menu.setVisible(!enabled && this.betting)
+  }
+  canChoose(row: number) {
+    if (!this.betting || row < 0 || row >= MENU_ROWS) return false
+    if (row < 5) return this.bet + Number.parseInt(this.label(row), 10) <= this.inv.score
+    return row === 7 || this.bet > 0
+  }
+  choose(row: number) {
+    if (!this.canChoose(row)) return
+    this.selection = row
+    this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, row * LABEL_STEP + 25)
+    this.key('Enter')
   }
 
   open() {
@@ -196,7 +225,7 @@ export class Machine {
       this.exit()
       return
     }
-    const label = this.strings[`Slot_Bet${this.selection + 1}`] ?? FALLBACK_LABELS[this.selection]
+    const label = this.label(this.selection)
     const amount = Number.parseInt(label, 10) || 0
     const total = this.bet + amount
     if (total <= this.inv.score) {
@@ -230,7 +259,7 @@ export class Machine {
     }
     this.drawChain()
     this.drawReels()
-    if (this.state === 'betting') this.menu.setVisible(true)
+    if (this.state === 'betting') this.menu.setVisible(!this.touchMenu)
   }
 
   private updateArrow() {

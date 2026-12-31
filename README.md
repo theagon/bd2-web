@@ -84,11 +84,17 @@ Tap **Pause** to resume, open the map, save, load, change options or exit. The m
 | --- | --- |
 | ![Pause actions on the original parchment](docs/screenshots/mobile-pause.jpg) | ![Explored rooms and portal markers](docs/screenshots/mobile-map.jpg) |
 
-In the shop, tap an item to buy it or use the arrows and **OK**. Tap the dwarf to switch heroes. **Back** leaves the slot machine or shop.
+Open **Options** from the main menu or Pause. Drag the volume sliders, choose a detail level or toggle child mode and gamepad support. **Touch controls** explains the gestures. Tap **Done** to save and return.
+
+In the shop, tap an item to see its price, then **Buy** or **Cancel**. Tap the dwarf or **Switch dwarf** to change heroes. On the slot machine, tap an amount to add it to the bet, then **Spin** or **Clear bet**. **Back to shop** returns to the merchant.
 
 | Note | Shop |
 | --- | --- |
-| ![A note with a Continue button](docs/screenshots/mobile-note.jpg) | ![The merchant’s shelves with browse, Back and OK controls](docs/screenshots/mobile-shop.jpg) |
+| ![A note with a Continue button](docs/screenshots/mobile-note.jpg) | ![Merchant’s shelves with prices and direct touch controls](docs/screenshots/mobile-shop.jpg) |
+
+| Options | Slot machine |
+| --- | --- |
+| ![Volume sliders, graphics detail and game settings](docs/screenshots/mobile-options.jpg) | ![Bet amounts and Spin under the reels](docs/screenshots/mobile-slots.jpg) |
 
 Choose **Pause → Layout → Classic** to keep the whole room visible with controls outside it. To switch back, tap **Layout → Full Screen** on the main menu or while paused. In portrait you can turn the phone or play Classic upright.
 

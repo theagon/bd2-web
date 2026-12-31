@@ -72,7 +72,7 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
     return new URL(path, document.baseURI).href
   }
   const background = (id: string) => 'url("' + url(id) + '")'
-  byId('phone-paper').style.setProperty('--parchment', background('message'))
+  document.body.style.setProperty('--parchment', background('message'))
   byId('main').style.setProperty('--shop', background('Shop1'))
   byId('phone-paper').style.setProperty('--cursor', background('ArrowRight'))
   byId('phone-start').style.setProperty('--cursor', background('ArrowRight'))

@@ -396,10 +396,11 @@ class Game extends Phaser.Scene {
         if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
         if (!(target instanceof HTMLButtonElement)) return false
         if (target.closest('#phone-start') && (code === 'Escape' || code.startsWith('Arrow'))) return false
-        if (target.closest('#phone-tools, #phone-paper')) return code !== 'Escape'
-        if (!target.closest('#controls-overlay')) return true
-        // Dismissing the picker restores focus to its button. Keep gameplay shortcuts live.
-        return code !== 'Escape' && !this.isNextWeaponKey(code)
+        if (target.closest('#phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls')) return code !== 'Escape'
+        // Enter activates the focused button. Space and the other gameplay keys
+        // still belong to the game when focus returns from the weapon picker.
+        if (target.closest('#controls-overlay')) return code === 'Enter'
+        return true
       },
       onKeyDown: (event, fresh) => {
         if (!this.started) return
@@ -570,8 +571,16 @@ class Game extends Phaser.Scene {
     const phone = mountPhone({
       hero: this.hero,
       inventory: this.inv,
+      shop: () => this.shop,
+      machine: () => this.machine,
       plan: this.assets.plan,
       arrows: this.arrows,
+      settings: this.settings.data,
+      changeSettings: (changes) => {
+        Object.assign(this.settings.data, changes)
+        this.applySettings()
+      },
+      closeOptions: () => this.leaveOptions(),
       view: () => {
         if (this.dialogMode) return 'storage'
         if (this.machine?.active) return 'slots'
@@ -1520,7 +1529,7 @@ class Game extends Phaser.Scene {
         this.scoresKey(code, key)
         return
       case 'options':
-        this.optionsKey(code, key)
+        if (!this.phone?.optionsKey(this.screenCode(code))) this.optionsKey(code, key)
         return
       case 'help':
         this.helpKey(code)
@@ -1983,7 +1992,8 @@ class Game extends Phaser.Scene {
   }
 
   private pointerDown(x: number, y: number) {
-    if (this.dialogMode) return
+    // Phaser can also see a pointer aimed at the touch menu over the canvas.
+    if (this.dialogMode || this.phone?.coversCanvas()) return
     if (this.screen === 'menu') {
       if (this.menuLoadMode) {
         if (y >= 292 && y < 472) {

@@ -188,6 +188,7 @@ export class Shop {
   private ticks = 0
   private counter = 0
   private cursor = 0
+  private touchMenu = false
   private strings: Record<string, string>
   constructor(
     private scene: Phaser.Scene,
@@ -207,13 +208,35 @@ export class Shop {
     this.hero = scene.add.sprite(DWARF_START_X, 497, this.inv.name + 'Shop').setOrigin(0, 1)
     this.hero
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.swap())
+      .on('pointerdown', () => {
+        if (!this.touchMenu) this.swap()
+      })
     this.arrow = scene.add.sprite(SPOT_X[0], SPOT_Y[0] + 20, 'ArrowUp', 0).setOrigin(0).setVisible(false)
     this.cast.add(this.trader)
     this.front.add([this.hero, this.arrow])
   }
   get active() {
     return this.layer.visible
+  }
+  get ready() {
+    return this.active && this.phase === 'buy'
+  }
+  get selection() {
+    return this.cursor
+  }
+  setTouchMenu(enabled: boolean) {
+    if (enabled === this.touchMenu) return
+    this.touchMenu = enabled
+    if (this.active) {
+      this.draw()
+      this.updateArrow()
+    }
+  }
+  choose(index: number) {
+    if (!this.ready) return
+    this.cursor = index
+    this.arrow.stop().setFrame(0)
+    this.select()
   }
   open() {
     this.inv.enterShop()
@@ -353,7 +376,7 @@ export class Shop {
     }
   }
   private updateArrow() {
-    if (this.phase !== 'buy') {
+    if (this.touchMenu || this.phase !== 'buy') {
       this.arrow.setVisible(false)
       return
     }
@@ -377,6 +400,8 @@ export class Shop {
       const x = 70 + 110 * i
       image(x, 100, p ? p.name : 'Shelf')
     })
+    // The phone places real buttons over the same painted shelves.
+    if (this.touchMenu) return
     const key = 'shop-text'
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key)
     const texture = this.scene.textures.createCanvas(key, 800, 600)!
@@ -409,12 +434,7 @@ export class Shop {
         .rectangle(x, y, w, h, 0xffffff, 0.001)
         .setOrigin(0)
         .setInteractive({ useHandCursor: true })
-      rect.on('pointerdown', () => {
-        this.cursor = i
-        this.counter = 0
-        this.arrow.stop().setFrame(0)
-        this.select()
-      })
+      rect.on('pointerdown', () => this.choose(i))
       layer.add(rect)
     }
     this.inv.stock.forEach((_, i) => hit(i + 1, 70 + 110 * i, 100, 100, 100))

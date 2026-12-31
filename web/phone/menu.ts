@@ -86,7 +86,7 @@ export function bindMenu(
     const reading = view === 'note'
     paper.hidden = !reading && view !== 'pause'
     const next = ['completed', 'ending', 'gameover', 'scores', 'credits'].includes(view)
-    tools.hidden = !next && !['shop', 'slots', 'storage', 'options', 'help'].includes(view)
+    tools.hidden = !next && !['storage', 'help'].includes(view)
     tools.classList.toggle('next-only', next)
     tools.querySelector('[data-command="Enter"]')!.textContent = next ? 'Next' : 'OK'
     byId('room-map').hidden = view !== 'map'
@@ -96,7 +96,10 @@ export function bindMenu(
     byId('phone-note').hidden = !reading
     byId('pause-actions').hidden = reading
     if (reading) {
-      byId('note-text').textContent = host.message()
+      // Original shop and portal scrolls can wrap “DOWN button” over two lines.
+      byId('note-text').textContent = (host.message() ?? '').trim()
+        .replace(/\bUse DOWN\s+button\b/g, 'Tap Enter')
+        .replace(/\buse DOWN\s+button\b/g, 'tap Enter')
       byId('note-text').scrollTop = 0
       return
     }
