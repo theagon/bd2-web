@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
-import { addFireLights, CORONA_HALF_SIZE, planLightEffects, staticRoomLights } from '../web/lightfx'
+import { addFireLights, coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -178,10 +178,14 @@ test('light metadata drives static coronas, fires and extra white fire lights', 
   })
 })
 
-test('coronas use fixed half-sizes 16, 48 and 64 for types 1, 3 and 5', () => {
-  expect(CORONA_HALF_SIZE[1]).toBe(16)
-  expect(CORONA_HALF_SIZE[3]).toBe(48)
-  expect(CORONA_HALF_SIZE[5]).toBe(64)
+test('type 5 coronas pulse from zero to 64 px on staggered phases', () => {
+  expect([0, 1, 2, 31, 32, 33, 62, 63, 64].map((frame) => coronaHalfSize(5, 0, frame))).toEqual([
+    32, 31, 30, 1, 0, 1, 30, 31, 32,
+  ])
+  expect(coronaHalfSize(5, 1, 1)).toBe(1)
+  expect(coronaHalfSize(5, 1, 32)).toBe(32)
+  expect(coronaHalfSize(1, 0, 10)).toBe(16)
+  expect(coronaHalfSize(3, 0, 10)).toBe(48)
 })
 
 test('fire lights accumulate permanently in the room lights up to 31', () => {
@@ -465,7 +469,7 @@ test('browser renders static coronas, fire effects and white fire lights', async
   await context.close()
 })
 
-test('browser draws fixed 128 px type 5 coronas every frame and wanders at wave zero', async ({
+test('browser pulses type 5 minesShine coronas from zero to 64 px', async ({
   browser,
 }) => {
   const { context, page } = await openLitRoom(browser, {
@@ -496,31 +500,29 @@ test('browser draws fixed 128 px type 5 coronas every frame and wanders at wave 
     const random = Math.random
     try {
       Math.random = () => 20 / 32768
-      lighting.drawCounter = 30
       corona.x = 300
       corona.y = 272
+      lighting.drawCounter = 63
       lighting.drawEffects()
-      const before = { x: corona.x, y: corona.y, corner: read(240, 212), center: read(300, 272) }
+      const full = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 15
       lighting.drawEffects()
-      const after = {
-        x: corona.x,
-        y: corona.y,
-        center: read(304, 276),
-        outside: read(304 - 66, 276),
-      }
-      return { before, after }
+      const half = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 31
+      lighting.drawEffects()
+      const zero = { center: read(300, 272), corner: read(330, 302) }
+      return { full, half, zero, x: corona.x, y: corona.y }
     } finally {
       Math.random = random
     }
   })
-  expect(result.before.x).toBe(300)
-  expect(result.before.y).toBe(272)
-  expect(result.before.corner.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.before.center.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.after.x).toBe(304)
-  expect(result.after.y).toBe(276)
-  expect(result.after.center.slice(0, 3)).toEqual([0, 0, 255])
-  expect(result.after.outside).toEqual([0, 0, 0, 0])
+  expect(result.full.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.full.corner.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.corner).toEqual([0, 0, 0, 0])
+  expect(result.zero.center).toEqual([0, 0, 0, 0])
+  expect(result.zero.corner).toEqual([0, 0, 0, 0])
+  expect([result.x, result.y]).toEqual([304, 276])
   await context.close()
 })
 
