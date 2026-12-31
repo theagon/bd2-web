@@ -138,15 +138,16 @@ function fakeShopScene(world: World) {
       remove() {},
       createCanvas: texture,
     },
-    sound: {
-      play(name: string) {
-        sounds.push(name)
-      },
-    },
     time: { now: 120000 },
     game: { canvas: { dataset: {} as Record<string, string> } },
   }
-  return { scene, sounds, images }
+  // Record wave requests before the sound manager filters random zero-volume waves.
+  const audio = {
+    soundVolume: () => 50,
+    musicVolume: () => 25,
+    play(name: string) { sounds.push(name) },
+  }
+  return { scene, audio, sounds, images }
 }
 
 function fakeWorld(): World {
@@ -193,7 +194,7 @@ test('shop background follows active episode playtime in five minute halves', ()
 test('shop selects its background from playtime and resets the wave timer on entry', () => {
   const run = (playTime: number) => {
     const world = fakeWorld()
-    const { scene, sounds, images } = fakeShopScene(world)
+    const { scene, audio, sounds, images } = fakeShopScene(world)
     const inv = new Inventory(1, world.goods)
     const shop = new Shop(
       scene as never,
@@ -203,6 +204,7 @@ test('shop selects its background from playtime and resets the wave timer on ent
       () => {},
       () => {},
       () => playTime,
+      audio,
     )
     const reset = shop as unknown as { nextWave: number }
     reset.nextWave = 999999
