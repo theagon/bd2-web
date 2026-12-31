@@ -2,7 +2,7 @@ import type Phaser from 'phaser'
 import { Hero, solid } from './movement'
 import { collisionSize, type Enemy, type World, type Episode } from './world'
 import type { DynamicLights } from './lighting'
-import type { Inventory, Slot } from './shop'
+import type { Inventory } from './shop'
 import { Monster, type MonsterBody } from './monsters'
 import { Effects } from './effects'
 import { Projectiles, random, type Aim, type Body, type Point } from './weapons'
@@ -57,7 +57,6 @@ export class Combat {
   private monsterGroup?: Phaser.GameObjects.Container
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
-  private queuedWeapon?: Slot
 
   setBossBarY(y: number) {
     this.bossFrame.y = this.bossBar.y = y
@@ -427,19 +426,7 @@ export class Combat {
     return true
   }
 
-  selectWeapon(slot: Slot) {
-    this.queuedWeapon = undefined
-    if (slot === this.inv.weapon) return
-    if (this.strike) this.queuedWeapon = slot
-    else this.inv.equip(slot)
-  }
-
   private attack(fire: boolean, body: Body) {
-    // Complete the current strike before firing the newly selected weapon.
-    if (!this.strike && this.queuedWeapon) {
-      this.inv.equip(this.queuedWeapon)
-      this.queuedWeapon = undefined
-    }
     const inv = this.inv,
       slot = inv.weapon
     const owner = { body, dir: this.hero.direction === 'left' ? -1 : 1, type: inv.name, hostile: false }

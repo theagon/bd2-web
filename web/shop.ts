@@ -98,7 +98,7 @@ export class Inventory {
     return this.belt.slots.some((s) => s?.name === name)
   }
   equip(slot: Slot) {
-    // Identity prevents a queued choice from surviving a load or dwarf change.
+    // Ignore a stale button after a load or dwarf change.
     const index = this.belt.slots.indexOf(slot)
     if (index >= 0 && !slot.item && slot.remaining > 0) this.belt.current = index
   }
@@ -282,7 +282,7 @@ export class Shop {
   key(code: string, timed = true) {
     if (this.phase === 'machine') return
     if (code === 'Escape') {
-      if (this.ticks > LEAVE_TICKS) this.finishLeave()
+      if (!timed || this.ticks > LEAVE_TICKS) this.finishLeave()
       return
     }
     if (this.phase !== 'buy') return

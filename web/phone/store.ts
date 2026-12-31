@@ -43,8 +43,8 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
   byId('shop-stock').replaceChildren(...shelves)
   play.addEventListener('click', () => host.shop()?.choose(0), { signal })
   for (const button of [swap, dwarf])
-    button.addEventListener('click', () => host.shop()?.key('KeyC'), { signal })
-  leave.addEventListener('click', () => host.shop()?.key('Escape'), { signal })
+    button.addEventListener('click', () => host.shop()?.key('KeyC', false), { signal })
+  leave.addEventListener('click', () => host.shop()?.key('Escape', false), { signal })
 
   const amounts = Array.from({ length: 5 }, () => document.createElement('button'))
   byId('bet-amounts').replaceChildren(...amounts)

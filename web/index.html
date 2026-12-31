@@ -268,6 +268,22 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     </div>
   </div>
 </section>
+<section id="phone-storage" role="dialog" aria-labelledby="storage-title" hidden>
+  <div class="map-scroll">
+    <div class="map-info">
+      <h2 id="storage-title"></h2>
+      <p id="storage-hint" role="status"></p>
+      <button id="storage-back">Back</button>
+    </div>
+    <div id="save-slots"></div>
+  </div>
+</section>
+<dialog id="overwrite-dialog" class="confirm-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-slot">
+  <h2 id="overwrite-title">Replace save?</h2>
+  <p id="overwrite-slot"></p>
+  <button id="cancel-overwrite" autofocus>Cancel</button>
+  <button id="confirm-overwrite">Replace</button>
+</dialog>
 <section id="room-map" role="dialog" aria-labelledby="map-title" hidden>
   <div class="map-scroll">
     <div class="map-info">
@@ -296,7 +312,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
   </div>
   <button id="shop-dwarf" aria-label="Tap dwarf to switch heroes"></button>
 </section>
-<dialog id="buy-dialog" aria-labelledby="buy-title">
+<dialog id="buy-dialog" class="confirm-dialog" aria-labelledby="buy-title">
   <h2 id="buy-title"></h2>
   <p id="buy-cost"></p>
   <button id="cancel-buy" autofocus>Cancel</button>

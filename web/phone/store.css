@@ -13,7 +13,7 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   color: #ffdf98;
   text-shadow: 1px 2px 2px #000, 0 0 4px #000;
 }
-.store button, #buy-dialog button {
+.store button, .confirm-dialog button {
   padding: 0 4px;
   min-height: 44px;
   touch-action: manipulation;
@@ -25,13 +25,13 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   box-shadow: inset 0 0 0 2px #241205, inset 0 0 0 3px #9a713d88, 0 2px 3px #08040196;
   text-shadow: 1px 1px 2px #160700;
 }
-.store button:disabled, #buy-dialog button:disabled { color: #b7a78d; }
+.store button:disabled, .confirm-dialog button:disabled { color: #b7a78d; }
 .store .selected:enabled, .store button:active:enabled, #confirm-buy:enabled {
   background: linear-gradient(#783516, #351001);
   border-color: #ffda81;
   color: #ffe993;
 }
-.store button:focus-visible, #buy-dialog button:focus-visible { outline: 2px solid #ffe7b2; }
+.store button:focus-visible, .confirm-dialog button:focus-visible { outline: 2px solid #ffe7b2; }
 #shop-controls header {
   position: absolute;
   inset: 0 4% auto;
@@ -105,7 +105,7 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   background: none;
   box-shadow: none;
 }
-#buy-dialog {
+.confirm-dialog {
   width: min(80%, 375px);
   min-height: min(86%, 285px);
   padding: 0 8px;
@@ -115,20 +115,20 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   text-align: center;
   font: clamp(19px, calc(var(--vh) * 0.06), 24px) / 1.14 Zepplin, Georgia, serif;
 }
-#buy-dialog[open] {
+.confirm-dialog[open] {
   display: grid;
   align-content: center;
   justify-content: center;
   grid-template-columns: 33% 33%;
   gap: 10px;
 }
-#buy-dialog::backdrop { background: #0a0501a6; }
-#buy-dialog h2, #buy-dialog p {
+.confirm-dialog::backdrop { background: #0a0501a6; }
+.confirm-dialog h2, .confirm-dialog p {
   grid-column: 1 / -1;
   font: inherit;
   margin: 0;
 }
-#buy-dialog h2 { font-size: 1.2em; color: #7c2910; }
+.confirm-dialog h2 { font-size: 1.2em; color: #7c2910; }
 .slot-total {
   position: absolute;
   inset: 4% 49% 62% 22%;

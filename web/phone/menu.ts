@@ -86,7 +86,7 @@ export function bindMenu(
     const reading = view === 'note'
     paper.hidden = !reading && view !== 'pause'
     const next = ['completed', 'ending', 'gameover', 'scores', 'credits'].includes(view)
-    tools.hidden = !next && !['storage', 'help'].includes(view)
+    tools.hidden = !next && view !== 'help'
     tools.classList.toggle('next-only', next)
     tools.querySelector('[data-command="Enter"]')!.textContent = next ? 'Next' : 'OK'
     byId('room-map').hidden = view !== 'map'

@@ -393,7 +393,7 @@ class Game extends Phaser.Scene {
       ignore: ({ target, code }) => {
         if (target instanceof HTMLAnchorElement || target instanceof HTMLInputElement) return true
         if (!(target instanceof HTMLButtonElement)) return false
-        if (target.closest('#phone-start') && (code === 'Escape' || code.startsWith('Arrow'))) return false
+        if (target.closest('#phone-start, #phone-storage') && (code === 'Escape' || code.startsWith('Arrow'))) return false
         if (target.closest('#phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls')) return code !== 'Escape'
         // Enter activates the focused button. Space and the other gameplay keys
         // still belong to the game when focus returns from the weapon picker.
@@ -621,6 +621,14 @@ class Game extends Phaser.Scene {
         if (this.screen === 'episodes' && this.episodeHeroStep) return 'heroes'
         return this.screen === 'none' ? 'play' : this.screen
       },
+      storageMode: () => this.dialogMode,
+      storageSelection: () => this.dialogSlot,
+      storageError: () => this.game.canvas.dataset.storageError,
+      chooseSlot: (index) => {
+        if (!this.dialogMode || this.assets.waiting) return
+        this.dialogSlot = index
+        this.confirmDialog()
+      },
       startSelection: () => {
         if (this.screen !== 'episodes') return this.menuSelection
         return this.episodeHeroStep ? this.episodeHero : this.episodeSelection
@@ -653,7 +661,7 @@ class Game extends Phaser.Scene {
       keys: () => [this.found, this.episode.keys],
       ammo: (slot) => (this.unlimited(slot) ? '' : String(slot.remaining)),
       selectWeapon: (slot) => {
-        this.combat.selectWeapon(slot)
+        this.inv.equip(slot)
         this.showHud()
       },
       action: (code) => this.action(code, undefined, 'touch'),
@@ -665,6 +673,7 @@ class Game extends Phaser.Scene {
         this.controls.clear()
       },
       showPanel: (visible) => {
+        this.dialog.setVisible(visible && !!this.dialogMode)
         panel.setVisible(visible)
         this.hud.setVisible(visible)
         // Full Screen renders these sheets over the current camera position.
@@ -806,19 +815,24 @@ class Game extends Phaser.Scene {
     if (!this.dialogMode) return
     const slot = this.dialogSlot + 1
     if (this.dialogMode === 'save') {
-      if ((!this.over || this.completed) && !writeSave(slot, this.createSave())) {
-        this.drawDialog('Save failed. Check browser storage.')
-        return
-      }
-      this.closeDialog()
-      // Saving from the pause menu returns straight to the game.
-      if (this.screen === 'exit') this.resumeGame()
+      if (this.phone?.askOverwrite(slot, () => this.saveSlot(slot))) return
+      this.saveSlot(slot)
       return
     }
     if (!this.loadSlot(slot)) {
       // A failed load keeps the slot dialog open.
       this.drawDialog()
     }
+  }
+
+  private saveSlot(slot: number) {
+    if (this.dialogMode !== 'save') return
+    if ((!this.over || this.completed) && !writeSave(slot, this.createSave())) {
+      this.drawDialog('Save failed. Check browser storage.')
+      return
+    }
+    this.closeDialog()
+    if (this.screen === 'exit') this.resumeGame()
   }
 
   private loadSlot(slot: number) {
@@ -1073,6 +1087,7 @@ class Game extends Phaser.Scene {
         .setOrigin(0)
         .setInteractive({ useHandCursor: true })
       row.on('pointerup', () => {
+        if (this.phone?.coversCanvas()) return
         if (this.dialogSlot === i) this.confirmDialog()
         else {
           this.dialogSlot = i
@@ -1081,7 +1096,7 @@ class Game extends Phaser.Scene {
       })
       this.dialog.add(row)
     }
-    this.dialog.setVisible(true)
+    this.dialog.setVisible(!this.phone?.coversCanvas())
     this.dialogArrow.setFrame(this.dialogCursorDisplay())
   }
 
@@ -1712,10 +1727,10 @@ class Game extends Phaser.Scene {
         if (!this.phone?.optionsKey(this.screenCode(code))) this.optionsKey(code, key, source)
         return
       case 'help':
-        this.helpKey(code)
+        this.helpKey(code, source)
         return
       case 'credits':
-        this.creditsKey(code)
+        this.creditsKey(code, source)
         return
       case 'completed':
         this.completedKey(code)
@@ -1769,7 +1784,7 @@ class Game extends Phaser.Scene {
       return
     }
     if (code === 'WeaponNext' || this.isNextWeaponKey(code)) {
-      if (!this.combat.strike) this.inv.change(1)
+      this.inv.change(1)
       this.showHud()
     }
   }
@@ -2075,8 +2090,8 @@ class Game extends Phaser.Scene {
     }
   }
 
-  private helpKey(code: string) {
-    if (this.screenTicks > 9) {
+  private helpKey(code: string, source: InputSource) {
+    if (this.inputReady(source, 10)) {
       const next =
         code === 'Enter' ||
         code === 'PageDown' ||
@@ -2091,15 +2106,15 @@ class Game extends Phaser.Scene {
         this.redrawOverlay()
       }
     }
-    if (this.screenTicks > 10 && code === 'Escape') {
+    if (this.inputReady(source, 11) && code === 'Escape') {
       this.menuSelection = 4
       this.showScreen('menu')
     }
   }
 
-  private creditsKey(code: string) {
+  private creditsKey(code: string, source: InputSource) {
     if (
-      this.screenTicks > 10 &&
+      this.inputReady(source, 11) &&
       (this.confirmCode(code) || code === 'Escape')
     ) {
       this.menuSelection = 5
@@ -2117,7 +2132,8 @@ class Game extends Phaser.Scene {
       this.openDialog('load')
       return
     }
-    if (!this.inputReady(source)) return
+    // A phone player can pause by touch and immediately dismiss with Escape.
+    if (!this.inputReady(source) && !(this.phone && code === 'Escape')) return
     if (code === 'Escape') {
       this.resumeGame()
       return

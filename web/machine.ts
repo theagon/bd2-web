@@ -173,7 +173,7 @@ export class Machine {
     if (!this.canChoose(row)) return
     this.selection = row
     this.arrow.stop().setFrame(0).setPosition(LABEL_RIGHT, row * LABEL_STEP + 25)
-    this.key('Enter')
+    this.confirm()
   }
 
   open() {

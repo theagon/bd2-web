@@ -26,6 +26,10 @@ export interface PhoneHost {
   closeOptions(): void
   arrows: ReadonlyMap<Item, Phaser.GameObjects.Sprite>
   view(): PhoneView
+  storageMode(): 'save' | 'load' | null
+  storageSelection(): number
+  storageError(): string | undefined
+  chooseSlot(index: number): void
   startSelection(): number
   chooseStart(index: number): void
   episodeStatus(index: number): 'locked' | 'completed' | 'open'

@@ -1,4 +1,5 @@
-import { SAVE_SLOTS, slotLabel } from '../saves'
+import { SAVE_SLOTS } from '../saves'
+import { renderSlot } from './storage'
 import { episodeTitle } from '../titles'
 import { previewUrl, UI } from '../ui'
 import { byId, type PhoneHost, type PhoneView, type StartView } from './host'
@@ -49,6 +50,7 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
     list.replaceChildren()
     list.scrollTop = 0
     hint.hidden = true
+    hint.textContent = ''
     byId('start-title').hidden = view !== 'title'
     byId('start-content').hidden = view === 'title'
     byId('start-heading').textContent = headings[current]
@@ -61,9 +63,10 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
       choice('Wizard', UI.portrait1)
       choice('Warrior', UI.portrait2)
     } else if (view === 'saves') {
-      for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
-        const label = slotLabel(slot, episodes)
-        choice(slot + '.  ' + (label || 'Empty')).disabled = !label
+      for (let slot = 1; slot <= SAVE_SLOTS; slot++) renderSlot(choice(''), slot, host)
+      if (!list.querySelector('button:enabled')) {
+        hint.hidden = false
+        hint.textContent = 'No saved games'
       }
     } else if (view === 'episodes') {
       episodes.forEach((episode, index) => {
@@ -81,14 +84,23 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
 
   function updateSelection() {
     if (!current || current === 'title') return
+    if (current === 'saves') {
+      const error = host.storageError()
+      if (error && hint.textContent !== error) {
+        hint.hidden = false
+        hint.textContent = error
+      }
+    }
     const index = host.startSelection()
     if (selected === index) return
     selected = index
     const active = list.querySelectorAll('button')[index] ?? back
     start.querySelector('[aria-current]')?.removeAttribute('aria-current')
     active.setAttribute('aria-current', 'true')
-    hint.hidden = current !== 'episodes' || active === back || host.episodeStatus(index) !== 'locked'
-    if (!hint.hidden) hint.textContent = 'Complete ' + episodeTitle(episodes[index - 1]) + ' first.'
+    if (current === 'episodes') {
+      hint.hidden = active === back || host.episodeStatus(index) !== 'locked'
+      if (!hint.hidden) hint.textContent = 'Complete ' + episodeTitle(episodes[index - 1]) + ' first.'
+    }
     if (active !== back) active.scrollIntoView({ block: 'nearest' })
     if (list.contains(document.activeElement) || document.activeElement === back)
       active.focus({ preventScroll: true })

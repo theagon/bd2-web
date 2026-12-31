@@ -202,6 +202,14 @@
   margin-left: auto;
   font: bold clamp(12px, calc(var(--vw) * 0.0155), 16px) Georgia, serif;
 }
+[data-phone-view='saves'] #start-list small {
+  display: block;
+  margin-top: 2px;
+  font-size: clamp(11px, calc(var(--vw) * 0.016), 16px);
+}
+[data-phone-view='saves'] #start-list button:disabled::before {
+  background: none;
+}
 #start-list [data-status='completed'] small {
   color: #ffde89;
 }

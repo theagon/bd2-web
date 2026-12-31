@@ -66,11 +66,10 @@ if (touchEnabled) {
     },
     { passive: false },
   )
+  // Prevent double-tap zoom on the playfield without swallowing the second
+  // click when a player opens a dialog and immediately chooses a button.
   const keepsClick = (target: EventTarget | null) =>
-    target instanceof Element &&
-    !!target.closest(
-      'a, #fullscreen, #loading, #fullscreen-help, #phone-menu, #phone-start, #phone-options, #shop-controls, #slot-controls, #buy-dialog, #phone-paper, #phone-tools, #room-map, #rotatePhone, #layout-button, #score-entry',
-    )
+    target instanceof Element && !!target.closest('a, button, input, select, textarea, dialog, #loading, #fullscreen-help')
   let multiTouch = false
   let lastTouchEnd = -1
   document.addEventListener(

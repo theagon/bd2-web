@@ -333,7 +333,7 @@ async function startAtShop(page: Page, offset: number) {
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '805')
 }
 
-const back = '#phone-tools [data-command=Escape]'
+const back = '#storage-back'
 
 for (const [offset, direction] of [[0, 'left'], [63, 'right']] as const) {
   test('Enter beats movement at the ' + direction + ' edge of the shop', async ({ page }) => {
@@ -385,6 +385,7 @@ test('the shop confirms a purchase, swaps dwarves and blocks purchases behind th
   await page.locator('#shop-dwarf').tap()
   await expect(page.locator('canvas')).toHaveAttribute('data-hero', 'Dwarf2')
   await page.locator('#swap-dwarf').tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-hero', 'Dwarf1')
   await expect(item).toBeDisabled()
   await page.locator('#play-slots').tap()
   await expect(page.locator('#shop-controls')).toBeHidden()
@@ -453,6 +454,93 @@ test('storage and options return to the same pause menu with a single tap', asyn
     await page.locator(action === 'options' ? '#options-done' : back).tap()
     await expect(page.locator('[data-pause=resume]')).toBeVisible()
   }
+})
+
+test('full-screen slots survive rotation, confirm replacement and restore the saved room', async ({ page }) => {
+  await play(page)
+  const pause = page.locator('[data-icon=pause]')
+  const slots = page.locator('#save-slots button')
+  const saved = () => page.evaluate(() => localStorage.getItem('bd2.save.3'))
+  await pause.tap()
+  await page.locator('[data-pause=load]').tap()
+  await expect(page.locator('#storage-hint')).toHaveText('No saved games')
+  await expect(page.locator('#save-slots button:disabled')).toHaveCount(5)
+  await page.locator(back).tap()
+  await page.locator('[data-pause=save]').tap()
+  await expect(page.locator('#phone-tools')).toBeHidden()
+  for (const [width, height] of [[568, 320], [740, 296], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await expect(slots.last()).toBeInViewport({ ratio: 1 })
+    const heights = await slots.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height))
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
+  }
+  await slots.nth(2).tap()
+  await expect(pause).toBeVisible()
+  const original = await saved()
+  expect(JSON.parse(original!)).toMatchObject({ levelX: 5, levelY: 12 })
+  await page.keyboard.down('ArrowRight')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '966', { timeout: 6000 })
+  await page.keyboard.up('ArrowRight')
+  await pause.tap()
+  await page.locator('[data-pause=save]').tap()
+  await slots.nth(2).tap()
+  await expect(page.locator('#overwrite-dialog')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('#rotatePhone')).toBeVisible()
+  await page.setViewportSize(landscape)
+  await expect(page.locator('#overwrite-dialog')).toBeHidden()
+  await slots.nth(2).tap()
+  await page.locator('#cancel-overwrite').tap()
+  expect(await saved()).toBe(original)
+  await page.locator(back).tap()
+  await page.locator('[data-pause=load]').tap()
+  await expect(slots.nth(2)).toContainText('Room 965')
+  await slots.nth(2).tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  await expect(pause).toBeVisible()
+  await pause.tap()
+  await page.locator('[data-pause=save]').tap()
+  await slots.nth(2).tap()
+  await page.locator('#confirm-overwrite').tap()
+  await expect(pause).toBeVisible()
+})
+
+test('main menu shows the saved dwarf and room, reports a blocked load and can retry', async ({ page }) => {
+  await page.goto(url)
+  await page.locator('#start-title').tap()
+  await page.evaluate((save) => {
+    localStorage.setItem('bd2.save.2', JSON.stringify(save))
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'bd2.pending-load') {
+        Storage.prototype.setItem = set
+        throw new Error('Storage blocked')
+      }
+      set.call(this, key, value)
+    }
+  }, baseSave({ hero: 2, score: 2300, belt: [{ name: 'bt_axe', level: 1, ammo: 500, item: false }] }))
+  await page.getByRole('button', { name: 'Load game' }).tap()
+  const slot = page.locator('#start-list button').nth(1)
+  await slot.tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-storage-error', /Load failed/)
+  await expect(page.locator('#start-hint')).toContainText('Load failed')
+  await expect(slot).toContainText('Warrior · Room 965 · Score 2300')
+  await slot.tap()
+  await expect(page.locator('canvas')).toHaveAttribute('data-hero', 'Dwarf2')
+  await expect(page.locator('[data-icon=pause]')).toBeVisible()
+})
+
+test('storage failures on a phone leave the slots and back button usable', async ({ page }) => {
+  await play(page)
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+  await page.locator('[data-icon=pause]').tap()
+  await page.locator('[data-pause=save]').tap()
+  await page.locator('#save-slots button').first().tap()
+  await expect(page.locator('#storage-hint')).toContainText('Save failed')
+  await page.locator(back).tap()
+  await expect(page.locator('[data-pause=resume]')).toBeVisible()
 })
 
 test('the map follows exploration and preserves item visibility', async ({ page }) => {

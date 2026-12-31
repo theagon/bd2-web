@@ -347,7 +347,8 @@ async function captureGame(page: import('@playwright/test').Page) {
   })
 }
 
-test('holding a touch direction repeats in the main menu', async ({ page }) => {
+test('holding a Classic touch direction repeats in the main menu', async ({ page }) => {
+  await useClassicLayout(page)
   await captureGame(page)
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
@@ -362,8 +363,9 @@ test('holding a touch direction repeats in the main menu', async ({ page }) => {
   expect(selection).toBeGreaterThan(1)
 })
 
-test('holding a touch direction repeats in the shop', async ({ page }) => {
+test('holding a Classic touch direction repeats in the shop', async ({ page }) => {
   test.setTimeout(45000)
+  await useClassicLayout(page)
   await captureGame(page)
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()
