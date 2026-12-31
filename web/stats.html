@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your stats · Brave Dwarves 2</title>
+<meta name="description" content="Your lifetime Brave Dwarves 2 statistics: time played with each dwarf, enemies defeated, episodes completed, rooms explored, secrets found and treasure spent.">
+<link rel="canonical" href="https://bravedwarves.com/stats.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Brave Dwarves 2 Deluxe">
+<meta property="og:title" content="Your Brave Dwarves 2 stats">
+<meta property="og:description" content="Lifetime play time, defeated enemies, completed episodes, explored rooms and treasure spent, saved in this browser.">
+<meta property="og:url" content="https://bravedwarves.com/stats.html">
+<meta property="og:image" content="https://bravedwarves.com/game/title1.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#050403">
+<link rel="icon" href="./game/Dwarf1Icon.png">
+<style>
+:root { color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #e8dbc4;
+  background: radial-gradient(ellipse at center, #21190e 0%, #0e0b08 58%, #050403 92%) fixed;
+  font: 17px/1.65 Georgia, 'Times New Roman', serif;
+}
+a { color: #edc583 }
+a:hover, a:focus-visible { color: #fff0c1 }
+.wrap { width: min(960px, 100% - 40px); margin: auto; padding: 28px 0 56px }
+.top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 28px }
+.top a { color: #d3b994; text-decoration: none }
+.top a:hover, .top a:focus-visible { color: #ffe8b7; text-decoration: underline }
+header { text-align: center; margin-bottom: 26px }
+.eyebrow { margin: 0 0 8px; color: #bfa17a; font-size: 13px; letter-spacing: .12em; text-transform: uppercase }
+h1, h2 { color: #e7bc70; text-shadow: 0 2px 3px #000; font-weight: bold }
+h1 { margin: 0; font-size: clamp(32px, 6vw, 46px); line-height: 1.1 }
+h2 { margin: 0 0 16px; font-size: 23px }
+.lede { max-width: 680px; margin: 16px auto 0; color: #d8c6a9; font-size: 19px }
+section {
+  margin: 18px 0;
+  padding: 22px 24px;
+  border: 1px solid #4f3924;
+  border-radius: 8px;
+  background: #130e09cc;
+  box-shadow: inset 0 0 0 1px #0006;
+}
+.empty {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border: 1px solid #4f3924;
+  border-radius: 8px;
+  background: #1b140dcc;
+  color: #d8c6a9;
+  font-size: 15px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.card {
+  padding: 14px 16px;
+  border: 1px solid #3f2e1d;
+  border-radius: 6px;
+  background: #0f0b07;
+}
+.card .label {
+  display: block;
+  margin-bottom: 4px;
+  color: #bfa17a;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.card strong {
+  display: block;
+  color: #ffe3a6;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 22px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.dwarves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.dwarf {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid #3f2e1d;
+  border-radius: 6px;
+  background: #0f0b07;
+}
+.dwarf img { width: 64px; height: 64px; flex: none; image-rendering: pixelated }
+.dwarf h3 { margin: 0 0 4px; color: #ffdf97; font-size: 19px }
+.dwarf dl { margin: 0; display: grid; gap: 4px; font-size: 14px }
+.dwarf dl div { display: flex; justify-content: space-between; gap: 16px }
+.dwarf dt { color: #bfa17a }
+.dwarf dd { margin: 0; color: #ffe3a6; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace }
+.table-wrap { overflow-x: auto; border: 1px solid #3f2e1d; border-radius: 6px; background: #0f0b07 }
+table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45 }
+th {
+  padding: 9px 12px;
+  background: #24190f;
+  color: #ffdf97;
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+th:last-child, td:last-child { text-align: right; white-space: nowrap }
+td { padding: 8px 12px; border-top: 1px solid #2b1f14; vertical-align: top }
+tbody tr:nth-child(even) { background: #140f0a }
+td.count { color: #ffe3a6; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace }
+td.name { color: #a89173; font-size: 13px }
+.note { margin: 18px 0 0; color: #ba9b70; font-size: 14px }
+footer { margin-top: 28px; text-align: center; color: #ba9b70; font-size: 14px }
+footer p { margin: 10px 0 0 }
+@media (max-width: 640px) {
+  .wrap { width: min(100% - 24px, 960px) }
+  section { padding: 18px 14px }
+  td, th { padding: 7px 8px }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top" aria-label="Site">
+    <a href="./">← Play Brave Dwarves 2</a>
+    <a href="https://bravedwarves.com/support/">Tavern</a>
+  </nav>
+  <header>
+    <p class="eyebrow">Saved in this browser</p>
+    <h1>Your stats</h1>
+    <p class="lede">Lifetime tallies for your adventures in Brave Dwarves 2, kept on this device.</p>
+  </header>
+  <main>
+    <p class="empty" id="empty" hidden>No adventures recorded yet. Start a game and your progress will show up here.</p>
+    <section aria-labelledby="totals-title">
+      <h2 id="totals-title">Lifetime totals</h2>
+      <div class="cards">
+        <div class="card"><span class="label">Time played</span><strong id="stat-play">0s</strong></div>
+        <div class="card"><span class="label">Enemies defeated</span><strong id="stat-kills">0</strong></div>
+        <div class="card"><span class="label">Bosses defeated</span><strong id="stat-boss-kills">0</strong></div>
+        <div class="card"><span class="label">Episodes completed</span><strong id="stat-episodes">0</strong></div>
+        <div class="card"><span class="label">Deaths</span><strong id="stat-deaths">0</strong></div>
+        <div class="card"><span class="label">Game overs</span><strong id="stat-game-overs">0</strong></div>
+        <div class="card"><span class="label">Rooms visited</span><strong id="stat-rooms">0</strong></div>
+        <div class="card"><span class="label">Items collected</span><strong id="stat-items">0</strong></div>
+        <div class="card"><span class="label">Secret gems</span><strong id="stat-secret-gems">0</strong></div>
+        <div class="card"><span class="label">Shop purchases</span><strong id="stat-purchases">0</strong></div>
+        <div class="card"><span class="label">Gold spent</span><strong id="stat-gold-spent">0</strong></div>
+        <div class="card"><span class="label">Best score</span><strong id="stat-best-score">0</strong></div>
+      </div>
+    </section>
+    <section aria-labelledby="dwarves-title">
+      <h2 id="dwarves-title">By dwarf</h2>
+      <div class="dwarves" id="dwarves"></div>
+    </section>
+    <section aria-labelledby="episodes-title">
+      <h2 id="episodes-title">Episodes completed</h2>
+      <p class="empty" id="episodes-empty">No episodes completed yet.</p>
+      <div class="table-wrap" id="episodes-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Episode</th><th scope="col">Completions</th></tr></thead>
+          <tbody id="episodes-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="note">Stats are stored only in this browser and are not uploaded anywhere.</p>
+  </main>
+  <footer>
+    <a href="./">Play Brave Dwarves 2</a> · <a href="https://bravedwarves.com/support/">Tavern</a> · <a href="https://github.com/theagon/bd2-web">Source</a>
+    <p>© 2002–2004 GameOver-Games, Ltd. · bravedwarves.com</p>
+  </footer>
+</div>
+<script type="module" src="./stats.ts"></script>
+</body>
+</html>

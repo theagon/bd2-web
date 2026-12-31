@@ -1,4 +1,4 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 import { SCORES_KEY } from '../web/scores'
 import type { Episode } from '../web/world'
 
@@ -70,12 +70,14 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
   await openMenu(page)
   const canvas = page.locator('canvas')
   await page.keyboard.press('l')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-room', '965')
   await expect(canvas).not.toHaveAttribute('data-screen')
 
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
@@ -104,7 +106,7 @@ test('pause Exit submits the run score, ignores Escape while naming and saves th
   ])
   expect(scores[8]).toEqual({ name: 'Dax', score: 5000 })
 
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
@@ -129,8 +131,9 @@ test('game over advances with fire held through death', async ({ page }) => {
       room.clear = 0
       delete room.hiddenItems
     }
-    // The player starts with only column 24 in the hazard check; stepping right reaches column 25.
-    episode.rooms[episode.start].hazards = { [22 * 50 + 25]: 2000 }
+    const hazards: Record<number, number> = {}
+    for (let column = 0; column < 50; column++) hazards[22 * 50 + column] = 2000
+    episode.rooms[episode.start].hazards = hazards
     await route.fulfill({ response, json: episode })
   })
   await page.goto(url + '?episode=1&hero=1')

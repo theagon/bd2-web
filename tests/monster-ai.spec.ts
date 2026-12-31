@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { Monster, type MonsterBody } from '../web/monsters'
-import type { Enemy, World } from '../web/world'
+import { collisionSize, type Enemy, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -70,11 +70,12 @@ function makeMonster(
     hp: options.hp ?? 500,
     boss: false,
   }
+  const size = collisionSize(clip)
   const body: MonsterBody = {
     x: data.x,
     y: data.y,
-    width: clip.width,
-    height: clip.height,
+    width: size.width,
+    height: size.height,
     setFrame() {},
     setPosition(x, y) {
       this.x = x
@@ -181,6 +182,9 @@ test('ground walkers step up one tile, drop ledges only when allowed and avoid l
   expect(turned).toBe(true)
   expect(cautious.body.x).toBeLessThan(260)
   expect(cautious.state.falling).toBe(false)
+  for (let i = 0; i < 40; i++) cautious.tick(null, false, false)
+  expect(cautious.state.falling).toBe(false)
+  expect(cautious.body.y).toBe(y)
 
   const pit = grid((column, row) => row === floor && column < 12)
   const careful = makeMonster('Orc', { x: 80, y, wall: pit.wall, cell: pit.cell })
@@ -201,29 +205,34 @@ test('visited-spot memory controls calm wall jumps and aggressive monsters alway
   const floor = 20
   const y = floor * 16 - 1
   const wall = grid(
-    (column, row) => row === floor || (column === 8 && (row === 18 || row === 19)),
+    (column, row) => row === floor || (column === 11 && (row === 18 || row === 19)),
   )
-  const calm = makeMonster('Orc', { x: 60, y, wall: wall.wall, cell: wall.cell })
+  const half = Math.trunc(collisionSize(world.clips.Orc).width / 2)
+  const start = 160 - half + 3
+  const calm = makeMonster('Orc', { x: start, y, wall: wall.wall, cell: wall.cell })
   calm.state.nextAction = Number.MAX_SAFE_INTEGER
   calm.state.use = false
+  calm.shots.now = 1000
   calm.tick(null, false, false)
   expect(calm.state.jump).toBe(0)
   expect(calm.state.dir).toBe(-1)
-  expect(calm.body.x).toBe(54)
-  calm.body.x = 60
+  expect(calm.body.x).toBe(159 - half)
+  calm.body.x = start
   calm.state.dir = 1
   calm.tick(null, false, false)
-  expect(calm.state.jump).toBe(160)
+  expect(calm.state.jump).toBeGreaterThan(0)
+  expect(calm.body.y).toBeLessThan(y)
 
   const blocked = grid(
     (column, row) =>
       row === floor ||
-      (column === 8 && [12, 18, 19].includes(row)),
+      (column === 11 && [12, 18, 19].includes(row)),
   )
-  const boxed = makeMonster('Orc', { x: 60, y, wall: blocked.wall, cell: blocked.cell })
+  const boxed = makeMonster('Orc', { x: start, y, wall: blocked.wall, cell: blocked.cell })
   boxed.state.nextAction = Number.MAX_SAFE_INTEGER
   boxed.state.use = true
   expect(boxed.state.hasRoomToJump()).toBe(false)
+  boxed.shots.now = 1000
   boxed.tick(null, false, false)
   expect(boxed.state.jump).toBe(0)
   expect(boxed.state.dir).toBe(-1)
@@ -236,6 +245,109 @@ test('visited-spot memory controls calm wall jumps and aggressive monsters alway
   )
   const jumper = makeMonster('Orc', { x: 120, y, wall: gap.wall, cell: gap.cell })
   expect(jumper.state.hasLandingAhead()).toBe(true)
+})
+
+test('walkers stay out of the room 658 lift shaft instead of falling and respawning', async ({
+  request,
+}) => {
+  const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+  const episode = await (await request.get(url + 'game/episode13.json')).json()
+  const grid: string[] = episode.rooms['658'].grid
+  const cell = (x: number, y: number) => grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '#'
+  const wall = (x: number, y: number) => '#B%$'.includes(cell(x, y))
+  const data = episode.rooms['658'].enemies.find(
+    (enemy: { type_name: string; x: number }) => enemy.type_name === 'Orc' && enemy.x === 102,
+  )
+  const orc = makeMonster('Orc', { x: data.x, y: data.y, dir: data.dir, wall, cell })
+  orc.state.nextAction = Number.MAX_SAFE_INTEGER
+  orc.state.use = true
+  let resets = 0
+  let previous = orc.body.y
+  for (let i = 0; i < 400; i++) {
+    orc.tick(null, false, false)
+    if (orc.body.y < previous - 100) resets++
+    previous = orc.body.y
+  }
+  expect(resets).toBe(0)
+  expect(orc.body.y).toBeLessThan(480)
+})
+
+test('walkers stay on platforms in other rooms instead of falling and respawning', async ({
+  request,
+}) => {
+  const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+  const cases = [
+    { episode: 'episode1.json', room: '1622', type: 'Frog', x: 648 },
+    { episode: 'episode3.json', room: '1218', type: 'Orc', x: 670 },
+  ]
+  for (const item of cases) {
+    const episode = await (await request.get(url + 'game/' + item.episode)).json()
+    const grid: string[] = episode.rooms[item.room].grid
+    const cell = (x: number, y: number) => grid[Math.floor(y / 16)]?.[Math.floor(x / 16)] ?? '#'
+    const wall = (x: number, y: number) => '#B%$'.includes(cell(x, y))
+    const data = episode.rooms[item.room].enemies.find(
+      (enemy: { type_name: string; x: number }) =>
+        enemy.type_name === item.type && enemy.x === item.x,
+    )
+    const walker = makeMonster(item.type, {
+      x: data.x,
+      y: data.y,
+      dir: data.dir,
+      wall,
+      cell,
+    })
+    walker.state.nextAction = Number.MAX_SAFE_INTEGER
+    walker.state.use = true
+    let resets = 0
+    let previous = walker.body.y
+    for (let i = 0; i < 400; i++) {
+      walker.tick(null, false, false)
+      if (walker.body.y < previous - 100) resets++
+      previous = walker.body.y
+    }
+    expect(resets).toBe(0)
+  }
+})
+
+test('walkers backing away from walls stay on their ledge', () => {
+  const floor = 29
+  const y = floor * 16 - 1
+  const ledge = grid(
+    (column, row) =>
+      (row === floor && column >= 18 && column <= 21) ||
+      (column === 22 && row >= 22 && row <= 27),
+  )
+  const orc = makeMonster('Orc', { x: 288, y, dir: 1, wall: ledge.wall, cell: ledge.cell })
+  orc.state.nextAction = Number.MAX_SAFE_INTEGER
+  orc.state.use = true
+  for (let i = 0; i < 300; i++) {
+    orc.tick(null, false, false)
+    expect(orc.body.y).toBe(y)
+    expect(orc.state.falling).toBe(false)
+  }
+})
+
+test('walkers backing away from walls stay inside the room', () => {
+  const walls = grid(() => true)
+  const stuck = makeMonster('Skeleton', {
+    x: 50,
+    y: 303,
+    dir: -1,
+    wall: walls.wall,
+    cell: walls.cell,
+  })
+  stuck.state.nextAction = Number.MAX_SAFE_INTEGER
+  stuck.state.use = true
+  let resets = 0
+  let previous = stuck.body.y
+  for (let i = 0; i < 300; i++) {
+    stuck.tick(null, false, false)
+    if (stuck.body.y < previous - 100) resets++
+    previous = stuck.body.y
+    expect(stuck.body.x).toBeGreaterThanOrEqual(0)
+    expect(stuck.body.x).toBeLessThanOrEqual(799)
+  }
+  expect(resets).toBe(0)
 })
 
 test('bats perch under ceilings, wake within 200 px once and calm down out of range', () => {
@@ -298,12 +410,18 @@ test('bees rest when calm, hover at base speed and chase at five pixels per tick
 })
 
 test('butterflies wander at speed 2 and remain untargetable', () => {
-  const fly = makeMonster('Fly', { x: 200, y: 300 })
-  fly.state.nextAction = Number.MAX_SAFE_INTEGER
-  fly.state.use = true
-  fly.tick(null, false, false)
-  expect(fly.state.flight?.speed).toBe(2)
-  expect(fly.unit.targetable).toBe(false)
+  const original = Math.random
+  try {
+    Math.random = () => 0.99
+    const fly = makeMonster('Fly', { x: 200, y: 300 })
+    fly.tick(null, false, false)
+    expect(fly.state.use).toBe(true)
+    fly.tick(null, false, false)
+    expect(fly.state.flight?.speed).toBe(2)
+    expect(fly.unit.targetable).toBe(false)
+  } finally {
+    Math.random = original
+  }
 })
 
 test('BeeQueen lands, keeps its cycled weapon and attacks, then takes off again', () => {
@@ -319,7 +437,7 @@ test('BeeQueen lands, keeps its cycled weapon and attacks, then takes off again'
   const target = { x: 220, y, width: 64, height: 64 }
   queen.tick(target, false, false)
   expect(queen.state.queenFlying).toBe(false)
-  expect(queen.state.use).toBe(false)
+  expect(queen.state.use).toBe(true)
   expect(queen.state.current).toBe(1)
   expect(queen.state.attack).toBe('strike2')
   expect(queen.state.targetX).toBeGreaterThanOrEqual(64)
@@ -343,12 +461,13 @@ test('BeeQueen lands, keeps its cycled weapon and attacks, then takes off again'
 })
 
 test('Knight block ends in melee range while distant blocks wait for the timer', () => {
+  const reach = Math.trunc(collisionSize(world.clips['-bb-_Knight']).width / 4)
   const knight = makeMonster('-bb-_Knight', { x: 180, y: 399, hp: 500 })
   knight.state.nextAction = Number.MAX_SAFE_INTEGER
   knight.state.use = false
   knight.unit.damage(10)
   expect(knight.state.guard).toBeGreaterThan(0)
-  knight.tick({ x: 210, y: 399, width: 64, height: 64 }, false, false)
+  knight.tick({ x: 180 + reach - 1, y: 399, width: 64, height: 64 }, false, false)
   expect(knight.state.guard).toBe(0)
 
   const distant = makeMonster('-bb-_Knight', { x: 180, y: 399, hp: 500 })

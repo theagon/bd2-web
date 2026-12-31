@@ -2,6 +2,10 @@ import { expect, test as base, type Page } from '@playwright/test'
 
 export { expect, type Page } from '@playwright/test'
 
+export async function waitForInput(page: Page, ms = 400) {
+  await page.waitForTimeout(ms)
+}
+
 export async function openMenu(page: Page) {
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', /^(title|menu)$/)
@@ -10,6 +14,7 @@ export async function openMenu(page: Page) {
     await expect(canvas).toHaveAttribute('data-screen', 'menu')
   }
   await expect(canvas).toHaveAttribute('data-menu', 'new')
+  await waitForInput(page)
 }
 
 export const test = base.extend({

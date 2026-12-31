@@ -183,6 +183,7 @@ function makeProjectiles(world: World) {
   const { scene, group } = fakeScene(world)
   const spawned: string[] = []
   let bursts = 0
+  const exploded: { x: number; y: number; size?: number }[] = []
   const shots = new Projectiles(
     scene as never,
     world,
@@ -195,9 +196,12 @@ function makeProjectiles(world: World) {
     burst: () => {
       bursts++
     },
+    explode: (x, y, size) => {
+      exploded.push({ x, y, size })
+    },
     trail() {},
   }
-  return { shots, spawned, bursts: () => bursts }
+  return { shots, spawned, bursts: () => bursts, exploded }
 }
 
 function withRandom(value: number, run: () => void) {
@@ -262,7 +266,7 @@ test('ghost drainGold steals 1 to 4 within 50 px of the player centre and shows 
   expect(far.popups.count).toBe(0)
 })
 
-test('storm casts replace only the previous group of the same kind', () => {
+test('storm casts share numeric groups and clear earlier cross-kind groups', () => {
   const { shots } = makeProjectiles(world)
   const owner = {
     body: { x: 100, y: 100, width: 96, height: 80 },
@@ -281,27 +285,22 @@ test('storm casts replace only the previous group of the same kind', () => {
 
   cast('bt_storm', 0)
   expect(live()).toHaveLength(31)
-  expect(count('bt_storm99')).toBe(0)
+  expect(live().every((shot) => shot.group === 1)).toBe(true)
 
-  // A first storm99 cast clears ungrouped projectiles, not the separate storm group.
   cast('bt_storm99', 1000)
   expect(live()).toHaveLength(62)
   expect(count('bt_storm99')).toBe(31)
-  expect(live().filter((shot) => shot.name !== 'bt_storm99')).toHaveLength(31)
+  expect(live().every((shot) => shot.group === 1)).toBe(true)
 
   cast('bt_storm', 2000)
-  expect(live()).toHaveLength(62)
-  expect(count('bt_storm99')).toBe(31)
-  expect(live().filter((shot) => shot.name !== 'bt_storm99')).toHaveLength(31)
-  const stormGroup = live().find((shot) => shot.name === 'bt_storm')!.group
-  const storm99Group = live().find((shot) => shot.name === 'bt_storm99')!.group
-  expect(stormGroup).not.toBe(storm99Group)
+  expect(live()).toHaveLength(31)
+  expect(count('bt_storm99')).toBe(0)
+  expect(live().every((shot) => shot.group === 2)).toBe(true)
 
   cast('bt_storm99', 3000)
   expect(live()).toHaveLength(62)
   expect(count('bt_storm99')).toBe(31)
-  expect(live().find((shot) => shot.name === 'bt_storm99')!.group).not.toBe(storm99Group)
-  expect(live().filter((shot) => shot.name !== 'bt_storm99')[0].group).toBe(stormGroup)
+  expect(live().every((shot) => shot.group === 2)).toBe(true)
 })
 
 test('Gribarus seed transformations match the original modes', () => {
@@ -335,10 +334,13 @@ test('Gribarus seed transformations match the original modes', () => {
     [0.8, 'Bat'],
   ] as const) {
     const transformed = spawnSeed()
+    const x = transformed.seed.x
+    const y = transformed.seed.y
     withRandom(value, () => expect(transformed.shots.releaseSpores(1)).toBe(true))
     expect(transformed.seed.gone).toBe(true)
     expect(transformed.spawned).toEqual([kind])
-    expect(transformed.bursts()).toBe(1)
+    expect(transformed.bursts()).toBe(0)
+    expect(transformed.exploded).toEqual([{ x: Math.trunc(x), y: Math.trunc(y), size: 16 }])
   }
 })
 

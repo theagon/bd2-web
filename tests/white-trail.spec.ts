@@ -57,6 +57,8 @@ test('white projectile trails spread by the leaked move-start name like the orig
     expect(images[0].x, name).toBe(84)
     expect(images[0].y, name).toBeLessThan(-1_000_000)
     effects.tick()
+    expect(images[0].destroyed, name).toBe(false)
+    for (let tick = 1; tick < 35; tick++) effects.tick()
     expect(images[0].destroyed, name).toBe(true)
   }
 })

@@ -23,7 +23,9 @@ async function routeRoom(page: Page, message: Message, background?: boolean) {
     const res = await route.fetch()
     const episode = (await res.json()) as Episode
     const room = episode.rooms[episode.start]
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.layers = []
     room.enemies = []
     room.hazards = {}
@@ -201,7 +203,9 @@ test('message trigger bounds include lower edges and exclude upper edges', async
       const res = await route.fetch()
       const episode = (await res.json()) as Episode
       const room = episode.rooms[episode.start]
-      room.mode = 0
+      room.mode = 1
+      room.ambient = [255, 255, 255]
+      room.lights = []
       room.layers = []
       room.enemies = []
       room.hazards = {}
@@ -209,7 +213,7 @@ test('message trigger bounds include lower edges and exclude upper edges', async
       delete room.hiddenItems
       room.clear = 0
       room.messages = [entry.message]
-      episode.player = [entry.x, 397]
+      episode.player = [entry.x, 399]
       await route.fulfill({ response: res, json: episode })
     })
     await page.goto(url + '?episode=1')

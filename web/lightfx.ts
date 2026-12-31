@@ -91,6 +91,18 @@ export function staticRoomLights(lights: Room['lights'], extra: StaticLight[] = 
   return [...source, ...extra]
 }
 
+export function addFireLights(lights: Room['lights']) {
+  let added = 0
+  for (const [x, y, , , rawType] of lights.slice(0, MAX_STATIC_LIGHTS)) {
+    const type = Number(rawType)
+    if (type !== 2 && type !== 4 && type !== 6) continue
+    if (lights.length >= MAX_STATIC_LIGHTS) break
+    lights.push([x, y, 64, [255, 255, 255], 0, [0, 0, 0]])
+    added++
+  }
+  return added
+}
+
 export function coolFire(source: Uint8Array) {
   const target = new Uint8Array(FIRE_BUFFER_SIZE)
   const width = FIRE_SIZE

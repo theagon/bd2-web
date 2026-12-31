@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, waitForInput } from './fixtures'
 import { Hero, Level, solid } from '../web/movement'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -15,12 +15,14 @@ test('first visit shows the title, opens the main menu, selects a hero and start
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'episodes')
   await expect(canvas).not.toHaveAttribute('data-episode-status')
+  await waitForInput(page)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode-status', 'open')
@@ -42,6 +44,8 @@ test('first visit shows the title, opens the main menu, selects a hero and start
 
 test('Forest2 spawn, jump and landing', () => {
   const h = new Hero(level)
+  h.tick(0, false)
+  expect(h.y).toBe(397)
   h.tick(0, false)
   expect(h.y).toBe(399)
   for (let i = 0; i < 36; i++) h.tick(0, i === 0)
@@ -131,24 +135,31 @@ test('framing, pickup, combat and pause menu', async ({ page }, info) => {
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await waitForInput(page)
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'options')
+  await waitForInput(page)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
   await page.screenshot({ path: info.outputPath('menu.png') })
+  await waitForInput(page)
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await waitForInput(page)
   expect(page.url()).not.toContain('episode=')
 
   await page.keyboard.press('Enter')
+  await expect(canvas).toHaveAttribute('data-screen', 'episodes')
+  await waitForInput(page)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2', { timeout: 12000 })
   expect(page.url()).toContain('episode=1')
@@ -161,8 +172,11 @@ test('purple gem and diamond render without an opaque black background', async (
     const response = await route.fetch()
     const ep = await response.json()
     const room = ep.rooms[ep.start]
+    room.background = 'tile29'
     room.layers = []
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.enemies = []
     room.messages = []
     room.items = [

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
-import { coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
+import { addFireLights, coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -188,6 +188,37 @@ test('type 5 coronas pulse from zero to 64 px on staggered phases', () => {
   expect(coronaHalfSize(3, 0, 10)).toBe(48)
 })
 
+test('fire lights accumulate permanently in the room lights up to 31', () => {
+  const lights: Room['lights'] = [
+    [10, 20, 30, [0, 0, 0], 2, [0, 0, 0]],
+    [40, 50, 60, [0, 0, 0], 4, [0, 0, 0]],
+    [70, 80, 90, [0, 0, 0], 6, [0, 0, 0]],
+    [100, 110, 120, [255, 255, 0], 1, [0, 0, 0]],
+  ]
+  expect(addFireLights(lights)).toBe(3)
+  expect(lights.slice(4)).toEqual([
+    [10, 20, 64, [255, 255, 255], 0, [0, 0, 0]],
+    [40, 50, 64, [255, 255, 255], 0, [0, 0, 0]],
+    [70, 80, 64, [255, 255, 255], 0, [0, 0, 0]],
+  ])
+  expect(lights).toHaveLength(7)
+  expect(staticRoomLights(lights)).toHaveLength(7)
+  expect(staticRoomLights(lights).slice(4)).toEqual([
+    [10, 20, 64, [255, 255, 255]],
+    [40, 50, 64, [255, 255, 255]],
+    [70, 80, 64, [255, 255, 255]],
+  ])
+
+  const full = Array.from(
+    { length: 30 },
+    (_, i) => [i * 10, i * 10, 100, [0, 0, 0], 2, [0, 0, 0]] as Room['lights'][number],
+  )
+  expect(addFireLights(full)).toBe(1)
+  expect(full).toHaveLength(31)
+  expect(addFireLights(full)).toBe(0)
+  expect(full).toHaveLength(31)
+})
+
 test('projectiles emit weapon lights while moving and a double-radius flash on removal', () => {
   const moving = makeLights()
   const shots = makeShots()
@@ -230,7 +261,15 @@ test('projectiles emit weapon lights while moving and a double-radius flash on r
 
 async function openLitRoom(
   browser: import('@playwright/test').Browser,
-  options: { message?: boolean; water?: boolean; lights?: Room['lights'] } = {},
+  options: {
+    message?: boolean
+    messageX?: number
+    messageY?: number
+    water?: boolean
+    lights?: Room['lights']
+    mode?: number
+    ambient?: [number, number, number]
+  } = {},
 ) {
   const context = await browser.newContext({ viewport: { width: 800, height: 600 } })
   const page = await context.newPage()
@@ -272,18 +311,25 @@ async function openLitRoom(
     const response = await route.fetch()
     const episode: Episode = await response.json()
     const room = episode.rooms[965]
-    room.mode = 1
+    room.mode = options.mode ?? 1
     room.layers = []
     room.enemies = []
     room.items = []
     room.hazards = {}
     room.lights = options.lights ?? []
-    room.ambient = [0, 0, 0]
+    room.ambient = options.ambient ?? [0, 0, 0]
     room.background = 'tile29'
     room.clear = 0
     delete room.hiddenItems
     room.messages = options.message
-      ? [{ x: 400, y: 200, text: 'Light', active: true }]
+      ? [
+          {
+            x: options.messageX ?? 400,
+            y: options.messageY ?? 200,
+            text: 'Light',
+            active: true,
+          },
+        ]
       : []
     if (options.water) room.grid[34] = room.grid[34].slice(0, 49) + '~'
     episode.start = 965
@@ -423,36 +469,392 @@ test('browser renders static coronas, fire effects and white fire lights', async
   await context.close()
 })
 
-test('browser keeps type 5 minesShine coronas inside their 64 px pulse box', async ({
+test('browser pulses type 5 minesShine coronas from zero to 64 px', async ({
   browser,
 }) => {
   const { context, page } = await openLitRoom(browser, {
     lights: [[300, 272, 0, [0, 0, 255], 5, [0, 0, 0]]],
   })
-  const sample = () =>
+  const result = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                drawCounter: number
+                drawEffects(): void
+                effectPlan: { coronas: { x: number; y: number; baseX: number; baseY: number }[] }
+              }
+              textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    const lighting = scene.lighting
+    const canvas = scene.textures.get('light-effects').getSourceImage()
+    const ctx = canvas.getContext('2d')!
+    const read = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data)
+    const corona = lighting.effectPlan.coronas[0]
+    const random = Math.random
+    try {
+      Math.random = () => 20 / 32768
+      corona.x = 300
+      corona.y = 272
+      lighting.drawCounter = 63
+      lighting.drawEffects()
+      const full = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 15
+      lighting.drawEffects()
+      const half = { center: read(300, 272), corner: read(330, 302) }
+      lighting.drawCounter = 31
+      lighting.drawEffects()
+      const zero = { center: read(300, 272), corner: read(330, 302) }
+      return { full, half, zero, x: corona.x, y: corona.y }
+    } finally {
+      Math.random = random
+    }
+  })
+  expect(result.full.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.full.corner.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.center.slice(0, 3)).toEqual([0, 0, 255])
+  expect(result.half.corner).toEqual([0, 0, 0, 0])
+  expect(result.zero.center).toEqual([0, 0, 0, 0])
+  expect(result.zero.corner).toEqual([0, 0, 0, 0])
+  expect([result.x, result.y]).toEqual([304, 276])
+  await context.close()
+})
+
+test('browser applies the multiply light grid for mode 0 rooms', async ({ browser }) => {
+  const { context, page } = await openLitRoom(browser, {
+    mode: 0,
+    ambient: [64, 64, 64],
+  })
+  const visible = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: { scene: { scenes: { lighting: { image: { visible: boolean } } }[] } }
+      }
+    ).__bd2game.scene.scenes[0]
+    return scene.lighting.image.visible
+  })
+  expect(visible).toBe(true)
+  const far = await pixel(page, 50, 300)
+  expect(far[0]).toBeGreaterThan(40)
+  expect(far[0]).toBeLessThan(120)
+  expect(far[0]).toBe(far[1])
+  expect(far[1]).toBe(far[2])
+  expect(far[3]).toBe(255)
+  await context.close()
+})
+
+test('browser accumulates permanent white lights for fires on repeated room entry', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    lights: [[300, 272, 40, [0, 0, 0], 2, [0, 0, 0]]],
+  })
+  const state = () =>
     page.evaluate(() => {
       const scene = (
         window as unknown as {
           __bd2game: {
             scene: {
               scenes: {
-                textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+                episode: { rooms: Record<number, { lights: unknown[] }> }
+                lighting: { effectCounts: { extraLights: number } }
+                showRoom(): void
               }[]
             }
           }
         }
       ).__bd2game.scene.scenes[0]
-      const canvas = scene.textures.get('light-effects').getSourceImage()
-      const data = canvas.getContext('2d')!.getImageData(0, 0, 800, 544).data
-      const read = (x: number, y: number) =>
-        Array.from(data.slice((y * 800 + x) * 4, (y * 800 + x) * 4 + 4))
-      return { center: read(300, 272), outer: read(330, 302) }
+      const room = scene.episode.rooms[965]
+      return {
+        length: room.lights.length,
+        extra: scene.lighting.effectCounts.extraLights,
+        last: room.lights.at(-1),
+      }
     })
-  await expect.poll(async () => (await sample()).center[2]).toBeGreaterThan(0)
-  for (let i = 0; i < 40; i++) {
-    const value = await sample()
-    expect(value.outer.slice(0, 3)).toEqual([0, 0, 0])
-    await page.waitForTimeout(20)
-  }
+  expect(await state()).toEqual({
+    length: 2,
+    extra: 1,
+    last: [300, 272, 64, [255, 255, 255], 0, [0, 0, 0]],
+  })
+  const repeated = await page.evaluate(() => {
+    const state = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              episode: { rooms: Record<number, { lights: unknown[] }> }
+              lighting: { effectCounts: { extraLights: number } }
+              showRoom(): void
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    state.showRoom()
+    state.showRoom()
+    const room = state.episode.rooms[965]
+    return {
+      length: room.lights.length,
+      extra: state.lighting.effectCounts.extraLights,
+      last: room.lights.at(-1),
+    }
+  })
+  expect(repeated).toEqual({
+    length: 4,
+    extra: 3,
+    last: [300, 272, 64, [255, 255, 255], 0, [0, 0, 0]],
+  })
+  await context.close()
+})
+
+async function overlayState(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              hudPanel: { depth: number }
+              hud: { depth: number }
+              dialog: { depth: number; visible: boolean }
+              uiImage: { depth: number; visible: boolean }
+              lighting: { overlayImage: { visible: boolean } }
+              screen: string
+              openMessage: string | null
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    return {
+      panelDepth: scene.hudPanel.depth,
+      hudDepth: scene.hud.depth,
+      dialogDepth: scene.dialog.depth,
+      dialogVisible: scene.dialog.visible,
+      uiDepth: scene.uiImage.depth,
+      uiVisible: scene.uiImage.visible,
+      pauseLights: scene.lighting.overlayImage.visible,
+      screen: scene.screen,
+      message: scene.openMessage !== null,
+    }
+  })
+}
+
+test('browser redraws the light grid under exit, dialog and message overlays but not the map', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, { ambient: [128, 128, 128] })
+  const lit = await pixel(page, 50, 300)
+  expect(lit[0]).toBeGreaterThan(100)
+  expect(lit[0]).toBeLessThan(160)
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'exit')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    uiDepth: 90,
+    uiVisible: true,
+    pauseLights: true,
+    panelDepth: 99,
+    hudDepth: 100,
+    dialogDepth: 95,
+  })
+  const exitPixel = await pixel(page, 50, 300)
+  expect(exitPixel[0]).toBeGreaterThan(40)
+  expect(exitPixel[0]).toBeLessThan(90)
+  expect(await pixel(page, 50, 300)).toEqual(exitPixel)
+
+  await page.waitForTimeout(200)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('canvas')).not.toHaveAttribute('data-screen')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    uiVisible: false,
+    pauseLights: false,
+  })
+
+  const mapPanel = await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas') as HTMLCanvasElement
+    const img = new Image()
+    img.src = '/game/panel.png'
+    await img.decode()
+    const expected = document.createElement('canvas')
+    expected.width = 800
+    expected.height = 114
+    const ref = expected.getContext('2d')!
+    ref.drawImage(img, 0, 0)
+    const wanted = Array.from(ref.getImageData(750, 0, 1, 1).data)
+    return { wanted }
+  })
+  await page.keyboard.press('Tab')
+  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'map')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    uiDepth: 90,
+    pauseLights: false,
+    panelDepth: 99,
+  })
+  const mapPixel = await pixel(page, 750, 486)
+  expect(mapPixel.slice(0, 3)).toEqual(mapPanel.wanted.slice(0, 3))
+  await page.keyboard.press('Tab')
+  await expect(page.locator('canvas')).not.toHaveAttribute('data-screen')
+
+  await page.keyboard.press('s')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    dialogVisible: true,
+    dialogDepth: 95,
+    pauseLights: true,
+    panelDepth: 99,
+    hudDepth: 100,
+  })
+  const dialogPixel = await pixel(page, 50, 300)
+  expect(dialogPixel[0]).toBeGreaterThan(40)
+  expect(dialogPixel[0]).toBeLessThan(90)
+  await page.waitForTimeout(200)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    dialogVisible: false,
+    pauseLights: false,
+  })
+  await context.close()
+})
+
+test('browser redraws the light grid under an open message and keeps HUD above it', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    ambient: [128, 128, 128],
+    message: true,
+    messageX: 400,
+    messageY: 397,
+  })
+  await expect(page.locator('canvas')).toHaveAttribute('data-message', 'open')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    uiDepth: 90,
+    uiVisible: true,
+    pauseLights: true,
+    panelDepth: 99,
+    hudDepth: 100,
+    message: true,
+  })
+  const shaded = await pixel(page, 50, 300)
+  expect(shaded[0]).toBeGreaterThan(40)
+  expect(shaded[0]).toBeLessThan(90)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('canvas')).not.toHaveAttribute('data-message')
+  await expect.poll(() => overlayState(page)).toMatchObject({
+    uiVisible: false,
+    pauseLights: false,
+  })
+  const restored = await pixel(page, 50, 300)
+  expect(restored[0]).toBeGreaterThan(100)
+  expect(restored[0]).toBeLessThan(160)
+  await context.close()
+})
+
+test('browser redraws corona effects every rendered frame while paused and freezes fire', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    ambient: [32, 32, 32],
+    lights: [
+      [300, 272, 0, [0, 0, 255], 1, [255, 0, 0]],
+      [400, 320, 40, [0, 0, 0], 2, [255, 255, 0]],
+    ],
+  })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'exit')
+  await page.waitForTimeout(120)
+  const samples = await page.evaluate(async () => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                drawCounter: number
+                fireBuffer: Uint8Array
+              }
+              textures: { get(key: string): { getSourceImage(): HTMLCanvasElement } }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    const lighting = scene.lighting
+    const canvas = scene.textures.get('light-effects').getSourceImage()
+    const context = canvas.getContext('2d')!
+    const hash = (data: Uint8ClampedArray | Uint8Array) => {
+      let value = 2166136261
+      for (let i = 0; i < data.length; i++) {
+        value = Math.imul(value ^ data[i], 16777619)
+      }
+      return value >>> 0
+    }
+    const random = Math.random
+    let calls = 0
+    Math.random = () => (calls++ % 2 === 0 ? 0.1 : 0.9)
+    const read = () => ({
+      counter: lighting.drawCounter,
+      effect: hash(context.getImageData(0, 0, 800, 544).data),
+      fire: hash(lighting.fireBuffer),
+    })
+    const result: ReturnType<typeof read>[] = []
+    try {
+      for (let i = 0; i < 6; i++) {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+        result.push(read())
+      }
+    } finally {
+      Math.random = random
+    }
+    return result
+  })
+  expect(samples.at(-1)!.counter).toBeGreaterThanOrEqual(samples[0].counter + 4)
+  expect(new Set(samples.map((sample) => sample.effect)).size).toBeGreaterThan(1)
+  expect(new Set(samples.map((sample) => sample.fire)).size).toBe(1)
+  await context.close()
+})
+
+test('browser message-open grid excludes fresh player and message lights', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    ambient: [128, 128, 128],
+    message: true,
+    messageX: 400,
+    messageY: 397,
+  })
+  await expect(page.locator('canvas')).toHaveAttribute('data-message', 'open')
+  const state = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                dynamicCount: number
+                overlayImage: { visible: boolean }
+                gridView: { colorAt(column: number, row: number): number[] }
+              }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    return {
+      count: scene.lighting.dynamicCount,
+      overlay: scene.lighting.overlayImage.visible,
+      near: scene.lighting.gridView.colorAt(49, 45),
+    }
+  })
+  expect(state).toEqual({
+    count: 0,
+    overlay: true,
+    near: [128, 128, 128],
+  })
   await context.close()
 })

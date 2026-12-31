@@ -20,6 +20,7 @@ export default defineConfig({
         main: page('index.html'),
         highScores: page('high-scores.html'),
         about: page('about.html'),
+        stats: page('stats.html'),
         wallpaper: page('wallpaper.html'),
         players: page('players.html'),
         screenshots: page('screenshots.html'),

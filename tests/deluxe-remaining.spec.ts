@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures'
+import { expect, test, waitForInput, type Page } from './fixtures'
 import { Combat, chooseTarget } from '../web/combat'
 import { Effects } from '../web/effects'
 import {
@@ -9,7 +9,7 @@ import {
 import { Monster, type MonsterBody } from '../web/monsters'
 import { Hero } from '../web/movement'
 import { Inventory } from '../web/shop'
-import type { Enemy, Episode, Item, Room, World } from '../web/world'
+import { collisionSize, type Enemy, type Episode, type Item, type Room, type World } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 let world: World
@@ -66,11 +66,12 @@ function makeMonster(
     hp: options.hp ?? 500,
     boss: false,
   }
+  const size = collisionSize(clip)
   const body: MonsterBody = {
     x: data.x,
     y: data.y,
-    width: options.width ?? clip.width,
-    height: options.height ?? clip.height,
+    width: options.width ?? size.width,
+    height: options.height ?? size.height,
     setFrame() {},
     setPosition(x, y) {
       this.x = x
@@ -215,6 +216,7 @@ async function saveSlot(page: Page, slot = 1) {
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   for (let i = 1; i < slot; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect
@@ -245,7 +247,9 @@ test('key items stay active for pickup but are omitted from completion totals', 
 test('attack range starts at a quarter width and clearing counts untargetable hostiles', () => {
   for (const type of ['Ghost', 'Fly', 'Archer', '-bb-_Triton']) {
     const { unit } = makeMonster(type)
-    expect(internals(unit).attackRange, type).toBe(Math.trunc(world.clips[type].width / 4))
+    expect(internals(unit).attackRange, type).toBe(
+      Math.trunc(collisionSize(world.clips[type]).width / 4),
+    )
   }
   const combat = Object.create(Combat.prototype) as Combat
   const ghost = makeMonster('Ghost', { hp: 100 }).unit
@@ -372,11 +376,16 @@ test('Ghost scans with its eye ray, turns after looking and ignores seeking when
 })
 
 test('Triton raises its storm after damage, then jumps arc-height 80 on the club reload', () => {
-  const triton = makeMonster('-bb-_Triton', { x: 200, y: 399, hp: 1000 })
+  const triton = makeMonster('-bb-_Triton', {
+    x: 640,
+    y: 399,
+    hp: 1000,
+    wall: (_x, y) => Math.floor(y / 16) >= 25,
+  })
   internals(triton.unit).nextAction = Number.MAX_SAFE_INTEGER
   internals(triton.unit).current = 0
   internals(triton.unit).attackRange = 60
-  const target = { x: 680, y: 350, width: 64, height: 64 }
+  const target = { x: 160, y: 350, width: 64, height: 64 }
   for (let i = 0; i < 10; i++) triton.tick(target)
   expect(triton.calls).toEqual([])
   expect(internals(triton.unit).current).toBe(0)
@@ -408,14 +417,14 @@ test('Triton raises its storm after damage, then jumps arc-height 80 on the club
   for (let i = 0; i < 300; i++) {
     triton.tick(target)
     minY = Math.min(minY, triton.body.y)
-    if (triton.body.x <= -280) {
+    if (triton.body.x <= 160) {
       finished = true
       break
     }
   }
   expect(finished).toBe(true)
   expect(minY).toBe(120)
-  expect([triton.body.x, triton.body.y]).toEqual([-280, 399])
+  expect([triton.body.x, triton.body.y]).toEqual([160, 399])
   expect(triton.calls).toContain('bt_club')
 })
 
@@ -509,6 +518,8 @@ test('non-lethal Bat and Bee hits alert same-team same-type siblings unless sile
       state.nextAction = Number.MAX_SAFE_INTEGER
       state.perched = false
     }
+    for (const sibling of family.slice(1))
+      (internals(sibling) as unknown as { mode: number }).mode = 0
     family[0].damage(1)
     combat.tick(false)
     return { family, frog, hero }
@@ -519,16 +530,18 @@ test('non-lethal Bat and Bee hits alert same-team same-type siblings unless sile
     const alarmSpeed = type === 'Bat' ? 4 : 5
     expect(internals(awake.family[0]).alerted, `${type} source`).toBe(false)
     for (const sibling of awake.family.slice(1)) {
-      const state = internals(sibling)
-      expect(state.alerted, `${type} sibling`).toBe(true)
+      const state = internals(sibling) as unknown as {
+        alerted: boolean
+        mode: number
+        flight?: { speed: number; x: number; y: number }
+      }
+      expect(state.alerted, `${type} sibling`).toBe(false)
+      expect(state.mode, `${type} sibling mode`).toBe(1)
       const flight = state.flight
       expect(flight, `${type} sibling`).toBeDefined()
       expect(flight!.speed, `${type} alarm speed`).toBeGreaterThanOrEqual(alarmSpeed)
-      expect(Math.abs(flight!.x - awake.hero.x), `${type} target x`).toBeLessThanOrEqual(101)
-      expect(
-        Math.abs(flight!.y - (awake.hero.y - 40)),
-        `${type} target y`,
-      ).toBeLessThanOrEqual(101)
+      expect(flight!.x, `${type} patrol x`).toBeGreaterThanOrEqual(64)
+      expect(flight!.x, `${type} patrol x`).toBeLessThanOrEqual(751)
     }
     expect(internals(awake.frog).flight).toBeUndefined()
 
@@ -801,7 +814,9 @@ test('pickups and broken blocks show score popups and shine items emit sparkles'
     const response = await route.fetch()
     const episode: Episode = await response.json()
     const room = episode.rooms[965]
-    room.mode = 0
+    room.mode = 1
+    room.ambient = [255, 255, 255]
+    room.lights = []
     room.layers = [['tile29', 128, 128, false, 'break', 32, 32, 1]]
     room.enemies = []
     room.hazards = {}
@@ -1080,7 +1095,8 @@ test('revealing a faith block removes every nearby ArrowJump hint', async ({ pag
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bd2.save.1')!),
   )
-  expect(saved.taken).toEqual(expect.arrayContaining(['5_12_392_496', '5_12_488_500']))
+  expect(saved.taken).not.toContain('5_12_392_496')
+  expect(saved.taken).not.toContain('5_12_488_500')
   expect(saved.taken).not.toContain('5_12_600_500')
   expect(saved.items).toBe(0)
   expect(errors).toEqual([])

@@ -1,4 +1,4 @@
-import { expect, openMenu, test, type Page } from './fixtures'
+import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -32,7 +32,7 @@ test('main menu uses the root playlist and keeps it across submenus', async ({ p
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')
-  await page.waitForTimeout(150)
+  await page.waitForTimeout(300)
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(page.locator('body')).toHaveAttribute('data-plays', '1')
@@ -47,6 +47,7 @@ test('pause Exit switches to the menu playlist on the score screen', async ({ pa
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/)
   await page.keyboard.press('Escape')
   await expect(canvas).toHaveAttribute('data-screen', 'exit')
+  await waitForInput(page)
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'scores')

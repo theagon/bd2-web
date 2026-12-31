@@ -1,4 +1,5 @@
 import type { Episode, World } from './world'
+import { water } from './movement'
 
 const common = [
   'panel',
@@ -96,7 +97,8 @@ export class ResourcePlan {
 
   room(id: number) {
     const room = this.episode.rooms[id]
-    const ids = new Set([room.background])
+    const ids = new Set<string>()
+    if (room.background) ids.add(room.background)
     for (const [tile] of room.layers) ids.add(tile)
     for (const item of room.items) {
       ids.add(item.name)
@@ -107,7 +109,8 @@ export class ResourcePlan {
     if (room.messages.length && this.hasScroll()) ids.add('scroll')
     for (const [name] of room.sounds ?? []) this.addSample(ids, name)
     for (const name of this.globalSoundNames()) this.addSample(ids, name)
-    if (room.grid?.some((row) => row.includes('~'))) this.addSample(ids, 'level.watersplash')
+    if (room.grid?.some((row) => [...row].some((cell) => water(cell))))
+      this.addSample(ids, 'level.watersplash')
     return ids
   }
 
@@ -126,7 +129,9 @@ export class ResourcePlan {
   }
 
   results() {
-    return new Set(['Trader'])
+    const ids = new Set(['Trader'])
+    if (this.world.clips.TraderLeft) ids.add('TraderLeft')
+    return ids
   }
 
   help() {

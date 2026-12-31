@@ -2,6 +2,40 @@ import { solid } from './movement'
 import type { Item, Room } from './world'
 
 export type ItemDefinition = { fly: number; shine: number }
+export type ClipFrame = [number, number, string]
+export type ItemAnimatorState = {
+  frames: ClipFrame[]
+  index: number
+  age: number
+  started: boolean
+}
+
+export function createItemAnimator(frames: ClipFrame[]): ItemAnimatorState {
+  return { frames, index: 0, age: 0, started: false }
+}
+
+export function advanceItemAnimator(animator: ItemAnimatorState) {
+  if (!animator.frames.length) return
+  if (!animator.started) {
+    animator.started = true
+    animator.index = 0
+    animator.age = 0
+    return
+  }
+  animator.age += 16
+  const delay = Math.max(0, animator.frames[animator.index]?.[1] ?? 0)
+  if (animator.age < delay) return
+  animator.age = 0
+  animator.index = (animator.index + 1) % animator.frames.length
+}
+
+export function itemAnimatorFrame(animator: ItemAnimatorState) {
+  return animator.frames[animator.index]?.[0] ?? 0
+}
+
+export function itemAnimatorEvent(animator: ItemAnimatorState) {
+  return animator.frames[animator.index]?.[2] ?? ''
+}
 
 // v1 packs predate the exported Items.ini metadata.
 const LEGACY_ITEMS: Record<string, ItemDefinition> = {
@@ -63,6 +97,20 @@ export function triangleWave(counter: number, period: number) {
 
 export function itemBob(frame: number, slot: number, fly: number) {
   return fly === 0 ? 0 : Math.trunc(triangleWave(frame, (slot & 15) + fly * 10) / fly)
+}
+
+export function inPickupBox(
+  item: { x: number; y: number },
+  hero: { x: number; y: number },
+  height: number,
+  halfWidth = 48,
+) {
+  return (
+    item.x > hero.x - halfWidth &&
+    item.x < hero.x + halfWidth &&
+    item.y > hero.y - height &&
+    item.y < hero.y
+  )
 }
 
 const EPISODE_KEY = 'KeyMain'
@@ -188,6 +236,7 @@ export function updateRoomItems(
 ) {
   const breakable = [...room.layers].reverse().find((layer) => layer[4] === 'break')
   const removed: Item[] = []
+  const popups: { x: number; y: number; value: number }[] = []
   let score = 0
 
   for (const item of room.items) {
@@ -237,6 +286,11 @@ export function updateRoomItems(
     if (item.name.toLowerCase() === 'arrowdig' && state.motion === ItemMotion.Resting) {
       if (!breakable) {
         score += item.score
+        popups.push({
+          x: Math.trunc(item.x),
+          y: Math.trunc(item.y),
+          value: item.score,
+        })
         removed.push(item)
         continue
       }
@@ -247,5 +301,5 @@ export function updateRoomItems(
     if (state.expiresAt <= now) removed.push(item)
   }
 
-  return { removed, score }
+  return { removed, score, popups }
 }

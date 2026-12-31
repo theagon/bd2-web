@@ -1,0 +1,195 @@
+import { expect, test, type Page } from './fixtures'
+import type { Episode } from '../web/world'
+
+const local = process.env.GAME_URL || 'http://127.0.0.1:8082/'
+const origin = 'https://bravedwarves.com'
+const STATS_KEY = 'bd2.stats'
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('stats page is linked from the guide and shows an empty state', async ({ page }) => {
+  await page.goto(local)
+  const link = page.locator('.guide .page-link[href="./stats.html"]')
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', './stats.html')
+  await expect(link).toHaveText('Your stats')
+  await link.click()
+  await expect(page).toHaveURL(/\/stats\.html$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your stats')
+  await expect(page.locator('#empty')).toBeVisible()
+  await expect(page.locator('#stat-play')).toHaveText('0s')
+  await expect(page.locator('#stat-kills')).toHaveText('0')
+  await expect(page.locator('.dwarf')).toHaveCount(2)
+  await expect(page.locator('.dwarf[data-dwarf="1"] h3')).toHaveText('Fafnir')
+  await expect(page.locator('.dwarf[data-dwarf="2"] h3')).toHaveText('Thorvald')
+  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('0s')
+  await expect(page.locator('#episodes-empty')).toBeVisible()
+  await expect(page.locator('#episodes-wrap')).toBeHidden()
+  await expect(page.getByRole('link', { name: '← Play Brave Dwarves 2' })).toHaveAttribute(
+    'href',
+    './',
+  )
+})
+
+test('stats page renders saved lifetime totals, dwarves and completed episodes', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [
+      STATS_KEY,
+      JSON.stringify({
+        playMs: 3723000,
+        dwarfMs: [1200000, 2523000],
+        kills: 1234,
+        dwarfKills: [1000, 234],
+        bossKills: 12,
+        episodesCompleted: 3,
+        completedEpisodes: { Forest2: 2, Mines: 1 },
+        deaths: 5,
+        gameOvers: 2,
+        roomsVisited: 321,
+        itemsCollected: 45,
+        secretGems: 6,
+        shopPurchases: 7,
+        goldSpent: 8900,
+        bestScore: 1234567,
+      }),
+    ],
+  )
+  await page.goto(new URL('stats.html', local).href)
+  await expect(page.locator('#empty')).toBeHidden()
+  await expect(page.locator('#stat-play')).toHaveText('1h 2m 3s')
+  await expect(page.locator('#stat-kills')).toHaveText('1,234')
+  await expect(page.locator('#stat-boss-kills')).toHaveText('12')
+  await expect(page.locator('#stat-episodes')).toHaveText('3')
+  await expect(page.locator('#stat-deaths')).toHaveText('5')
+  await expect(page.locator('#stat-game-overs')).toHaveText('2')
+  await expect(page.locator('#stat-rooms')).toHaveText('321')
+  await expect(page.locator('#stat-items')).toHaveText('45')
+  await expect(page.locator('#stat-secret-gems')).toHaveText('6')
+  await expect(page.locator('#stat-purchases')).toHaveText('7')
+  await expect(page.locator('#stat-gold-spent')).toHaveText('8,900')
+  await expect(page.locator('#stat-best-score')).toHaveText('1,234,567')
+  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('20m 0s')
+  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="kills"]')).toHaveText('1,000')
+  await expect(page.locator('.dwarf[data-dwarf="2"] dd[data-field="time"]')).toHaveText('42m 3s')
+  await expect(page.locator('.dwarf[data-dwarf="2"] dd[data-field="kills"]')).toHaveText('234')
+  await expect(page.locator('#episodes-empty')).toBeHidden()
+  await expect(page.locator('#episodes-wrap')).toBeVisible()
+  const rows = page.locator('#episodes-body tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Moon walk')
+  await expect(rows.nth(0)).toContainText('2')
+  await expect(rows.nth(1)).toContainText('Old mine')
+  await expect(rows.nth(1)).toContainText('1')
+  await expect(page.locator('.dwarf img')).toHaveCount(2)
+})
+
+test('stats page ignores corrupt storage and escapes episode names', async ({ page }) => {
+  await page.goto(new URL('stats.html', local).href)
+  await page.evaluate((key) => localStorage.setItem(key, '{not json'), STATS_KEY)
+  await page.reload()
+  await expect(page.locator('#empty')).toBeVisible()
+  await expect(page.locator('#stat-play')).toHaveText('0s')
+
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, value),
+    [
+      STATS_KEY,
+      JSON.stringify({
+        playMs: 5000,
+        completedEpisodes: { '<img src=x onerror=window.hacked=1>': 1 },
+      }),
+    ],
+  )
+  await page.reload()
+  await expect(page.locator('#empty')).toBeHidden()
+  const rows = page.locator('#episodes-body tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('<img src=x onerror=window.hacked=1>')
+  await expect(page.locator('#episodes-body img')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as { hacked?: number }).hacked)).toBeUndefined()
+})
+
+async function serveFinish(page: Page) {
+  await page.route('**/*', async (route) => {
+    try {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return await route.abort()
+      const response = await page.request.get(local + url.pathname.slice(1))
+      if (url.pathname !== '/game/episode0.json') return await route.fulfill({ response })
+      const ep: Episode = await response.json()
+      const room = ep.rooms[ep.start]
+      room.enemies = []
+      room.clear = 1
+      return await route.fulfill({ response, json: ep })
+    } catch (error) {
+      if (page.isClosed() || String(error).includes('Target page, context or browser has been closed')) return
+      throw error
+    }
+  })
+}
+
+test('finishing an episode saves lifetime stats for the active dwarf', async ({ page }) => {
+  await serveFinish(page)
+  await page.goto(origin + '/?episode=1&hero=2')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  await page.keyboard.down('Space')
+  await expect
+    .poll(
+      () =>
+        page.evaluate((key) => {
+          const raw = localStorage.getItem(key)
+          return raw ? JSON.parse(raw).episodesCompleted : 0
+        }, STATS_KEY),
+      { timeout: 25000 },
+    )
+    .toBe(1)
+  await page.keyboard.up('Space')
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STATS_KEY)
+  expect(saved.completedEpisodes).toEqual({ Forest2: 1 })
+  expect(saved.dwarfMs[1]).toBeGreaterThan(0)
+  expect(saved.dwarfMs[0]).toBe(0)
+  expect(saved.playMs).toBeGreaterThan(0)
+  expect(saved.roomsVisited).toBeGreaterThan(0)
+})
+
+test('deaths from a hazard are saved and a final life counts as a game over', async ({ page }) => {
+  await page.route('**/*', async (route) => {
+    try {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return await route.abort()
+      const response = await page.request.get(local + url.pathname.slice(1))
+      if (url.pathname !== '/game/episode0.json') return await route.fulfill({ response })
+      const ep: Episode = await response.json()
+      const room = ep.rooms[ep.start]
+      room.enemies = []
+      room.clear = 0
+      room.hazards = { [22 * 50 + 24]: 2000 }
+      return await route.fulfill({ response, json: ep })
+    } catch (error) {
+      if (page.isClosed() || String(error).includes('Target page, context or browser has been closed')) return
+      throw error
+    }
+  })
+  await page.goto(origin + '/?episode=1')
+  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+  await expect
+    .poll(
+      () =>
+        page.evaluate((key) => {
+          const raw = localStorage.getItem(key)
+          const data = raw ? JSON.parse(raw) : null
+          return data ? [data.deaths, data.gameOvers] : [0, 0]
+        }, STATS_KEY),
+      { timeout: 25000 },
+    )
+    .toEqual([2, 1])
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '{}'), STATS_KEY)
+  expect(saved.dwarfMs[0]).toBeGreaterThan(0)
+  expect(saved.dwarfMs[1]).toBe(0)
+  expect(saved.bestScore).toBeGreaterThanOrEqual(0)
+})

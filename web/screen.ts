@@ -128,8 +128,18 @@ if (canFullscreen || showFullscreenHelp) {
     document.addEventListener('fullscreenchange', syncControl)
     document.addEventListener('webkitfullscreenchange', syncControl)
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
-        void toggleFullscreen()
+      if (document.documentElement.dataset.textEntry === 'true') return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      )
+        return
+      const toggleKey =
+        event.code === 'F11' ||
+        (event.code === 'Enter' && event.altKey) ||
+        (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
+      if (toggleKey) void toggleFullscreen()
     })
     for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
     showControl()

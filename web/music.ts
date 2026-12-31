@@ -1,120 +1,174 @@
 export type Track = [string, number]
+export type MusicLoop = { loopStart: number; loopEnd?: number }
 
-type SavedTrack = { channel?: HTMLAudioElement; remaining: number }
+export const FALLBACK_MUSIC_LOOPS: Record<string, number> = {
+  bonus2: 20.48,
+  bonus3: 14,
+  dark1: 28.16,
+  winter1: 5.12,
+}
 
-// Each file contains a single tracker traversal. The INI timer, not the
-// length of the module, determines when to begin the 100-tick fade.
+export function musicFadeGain(level: number, fade: number) {
+  return Math.trunc(level * (Math.max(0, fade) / 100)) / 100
+}
+
+export function musicLoopStart(name: string, loops?: Record<string, MusicLoop>) {
+  const id = name.toLowerCase()
+  return loops?.[id]?.loopStart ?? FALLBACK_MUSIC_LOOPS[id] ?? 0
+}
+
 export class Music {
+  playlistKey: string | null
+  currentTrack = ''
+  private tracks: Track[]
   private cursor = 0
   private channel?: HTMLAudioElement
-  private stack: SavedTrack[] = []
+  private now = 0
   private deadline = 0
-  private remaining = 0
   private fade = 100
+  private fading = false
+  private playing = false
+  private loading = false
   private unlocked = false
   private focused = true
-  private special = false
-  private volume = 0.2
+  private volume = 20
 
-  constructor(private tracks: Track[]) {
-    const start = () => {
+  constructor(
+    tracks: Track[],
+    key: string | null = null,
+    private loops?: Record<string, MusicLoop>,
+  ) {
+    this.tracks = tracks
+    this.playlistKey = key
+    const unlock = () => {
       if (this.unlocked) return
       this.unlocked = true
-      if (!this.channel) this.next()
-      else this.play()
+      if (!this.playing) {
+        if (this.tracks.length) this.startTrack()
+        else if (this.currentTrack) this.start(this.currentTrack)
+      } else this.playChannel()
     }
-    window.addEventListener('keydown', start)
-    window.addEventListener('pointerdown', start)
+    window.addEventListener('keydown', unlock)
+    window.addEventListener('pointerdown', unlock)
     window.addEventListener('blur', () => {
       this.focused = false
       this.channel?.pause()
     })
     window.addEventListener('focus', () => {
       this.focused = true
-      this.play()
+      this.playChannel()
     })
   }
 
-  private play() {
-    if (this.unlocked && this.focused)
+  get playlistTracks() {
+    return this.tracks
+  }
+
+  private playChannel() {
+    if (this.unlocked && this.focused && this.playing)
       this.channel?.play().catch((error) => {
         if (error.name === 'NotAllowedError') this.unlocked = false
         else if (error.name !== 'AbortError') console.error(error)
       })
   }
 
-  setVolume(percent: number) {
-    this.volume = Math.max(0, Math.min(1, percent / 100))
-    if (this.channel) this.channel.volume = this.volume * (this.fade / 100)
+  private applyVolume() {
+    if (this.channel) this.channel.volume = musicFadeGain(this.volume, this.fade)
   }
 
-  // The menu uses the root music_list.ini rather than the selected episode.
-  // Keeping the same array avoids restarting the menu theme on sub-menu returns.
-  setTracks(tracks: Track[]) {
-    if (this.tracks === tracks) return
-    this.stack = []
-    this.special = false
+  setVolume(percent: number) {
+    this.volume = Math.max(0, Math.min(100, Math.trunc(percent)))
+    this.applyVolume()
+  }
+
+  loadPlaylist(tracks: Track[], key: string | null = null) {
     this.tracks = tracks
+    this.playlistKey = key
     this.cursor = 0
-    this.fade = 100
+    if (this.playing) this.fadeOut()
+  }
+
+  play(name: string) {
+    this.tracks = []
+    this.playlistKey = null
+    this.cursor = 0
+    this.start(name)
+  }
+
+  stop() {
     this.channel?.pause()
     this.channel = undefined
-    this.next()
+    this.playing = false
+    this.fading = false
   }
 
-  private load(name: string) {
-    this.channel?.pause()
-    this.channel = new Audio('game/music/' + name + '.ogg')
-    this.channel.loop = true
-    this.fade = 100
-    this.channel.volume = this.volume
-    this.play()
+  pauseLoading() {
+    this.loading = true
+    this.stop()
   }
 
-  private next() {
-    if (!this.tracks.length) return
-    const [name, seconds] = this.tracks[this.cursor]
-    this.deadline = performance.now() + seconds * 1000
-    this.fade = 100
-    this.load(name)
+  resumeLoading() {
+    this.loading = false
   }
 
-  tick() {
-    if (!this.channel || this.special || !this.focused || performance.now() <= this.deadline) return
-    this.channel.volume = this.volume * (--this.fade / 100)
-    if (!this.fade) {
-      this.cursor = (this.cursor + 1) % this.tracks.length
-      this.next()
+  private fadeOut() {
+    if (!this.fading && this.playing) {
+      this.fading = true
+      this.fade = 100
     }
   }
 
-  interrupt(name: string) {
-    this.stack.push({ channel: this.channel, remaining: this.deadline - performance.now() })
-    this.special = true
-    this.load(name)
+  private start(name: string) {
+    this.currentTrack = name
+    this.channel?.pause()
+    this.channel = undefined
+    this.fading = false
+    this.fade = 100
+    this.playing = false
+    if (!name || !this.unlocked) return
+    const channel = new Audio('game/music/' + name + '.ogg')
+    this.channel = channel
+    const loopStart = musicLoopStart(name, this.loops)
+    if (loopStart > 0) {
+      channel.loop = false
+      channel.addEventListener('ended', () => {
+        if (this.channel !== channel || !this.playing) return
+        channel.currentTime = loopStart
+        this.playChannel()
+      })
+    } else {
+      channel.loop = true
+    }
+    channel.volume = musicFadeGain(this.volume, 100)
+    this.playing = true
+    this.playChannel()
   }
 
-  resume() {
-    const saved = this.stack.pop()
-    this.channel?.pause()
-    this.channel = saved?.channel
-    this.remaining = saved?.remaining ?? 0
-    this.special = this.stack.length > 0
-    if (saved) this.deadline = performance.now() + saved.remaining
-    if (this.channel) this.play()
-    else if (this.unlocked) this.next()
+  private startTrack() {
+    if (!this.tracks.length) return
+    const [name, seconds] = this.tracks[this.cursor]
+    this.deadline = this.now + seconds * 1000
+    this.start(name)
   }
 
-  restore() {
-    if (!this.stack.length) return
-    const saved = this.stack[0]
-    this.stack = []
-    this.channel?.pause()
-    this.channel = saved.channel
-    this.remaining = saved.remaining
-    this.special = false
-    if (saved) this.deadline = performance.now() + saved.remaining
-    if (this.channel) this.play()
-    else if (this.unlocked) this.next()
+  tick() {
+    if (!this.focused || !this.unlocked || this.loading) return
+    this.now += 16
+    if (this.fading) {
+      if (this.fade <= 0) this.stop()
+      else {
+        this.fade = Math.max(0, this.fade - 1)
+        this.applyVolume()
+      }
+    }
+    if (!this.tracks.length) return
+    if (!this.playing) {
+      this.startTrack()
+      return
+    }
+    if (!this.fading && this.now > this.deadline) {
+      this.fadeOut()
+      this.cursor = (this.cursor + 1) % this.tracks.length
+    }
   }
 }

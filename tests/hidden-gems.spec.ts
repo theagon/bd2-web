@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test, waitForInput } from './fixtures'
 import {
   HIDDEN_ITEM_LIFETIME,
   ItemMotion,
@@ -76,7 +76,7 @@ test('revealing hidden gems checks radius, pops them out, lands and expires', ()
   expect(gem.y).toBe(14 * 16 - 16)
 
   const expired = updateRoomItems(room, states, new Set(), 1000 + HIDDEN_ITEM_LIFETIME)
-  expect(expired).toEqual({ removed: [gem], score: 0 })
+  expect(expired).toEqual({ removed: [gem], score: 0, popups: [] })
 })
 
 test('hidden gems without a gap and floor below are lost', () => {
@@ -215,6 +215,7 @@ test('a crescent reveals a buried gem that is collected as a secret item', async
   await page.keyboard.press('Escape')
   await expect(page.locator('#pad')).toHaveClass(/selecting/)
   await page.keyboard.press('s')
+  await waitForInput(page)
   await page.keyboard.press('Enter')
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('bd2.save.1')))

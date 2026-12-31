@@ -7,6 +7,7 @@ import {
   type DynamicLights,
 } from './lightgrid'
 import {
+  addFireLights,
   coronaHalfSize,
   CORONA_FRAMES,
   CORONA_HALF_SIZE,
@@ -27,6 +28,7 @@ import type { Room } from './world'
 export { LightGrid, lineBlocked, playerLightColor, rgbColor } from './lightgrid'
 export type { DetailLevel, DynamicLights } from './lightgrid'
 export {
+  addFireLights,
   coolFire,
   FIRE_HALF_SIZE,
   FIRE_PALETTE,
@@ -44,6 +46,7 @@ export class Lighting implements DynamicLights {
   private grid: LightGrid
   private texture: Phaser.Textures.CanvasTexture
   private image: Phaser.GameObjects.Image
+  private overlayImage: Phaser.GameObjects.Image
   private pixels!: ImageData
   private effectTexture: Phaser.Textures.CanvasTexture
   private effectImage: Phaser.GameObjects.Image
@@ -60,6 +63,8 @@ export class Lighting implements DynamicLights {
   private lastFireUpdate = 0
   private drawCounter = 0
   private now = 0
+  private extraLights = 0
+  private fireCounts = new WeakMap<Room['lights'], number>()
 
   constructor(
     scene: Phaser.Scene,
@@ -76,6 +81,12 @@ export class Lighting implements DynamicLights {
       .image(0, 0, 'light-grid')
       .setOrigin(0)
       .setDepth(-5.5)
+    this.overlayImage = scene.add
+      .image(0, 0, 'light-grid')
+      .setOrigin(0)
+      .setDepth(80)
+      .setVisible(false)
+      .setBlendMode(Phaser.BlendModes.MULTIPLY)
     this.resize()
     this.effectTexture = scene.textures.createCanvas(
       'light-effects',
@@ -103,9 +114,20 @@ export class Lighting implements DynamicLights {
     this.fireCanvas.height = FIRE_SIZE
     this.fireContext = this.fireCanvas.getContext('2d')!
     this.fireImage = this.fireContext.createImageData(FIRE_SIZE, FIRE_SIZE)
+    scene.events.on(Phaser.Scenes.Events.PRE_RENDER, this.preRender, this)
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.events.off(Phaser.Scenes.Events.PRE_RENDER, this.preRender, this)
+    })
+  }
+
+  private preRender() {
+    this.drawEffects()
   }
 
   setRoom(room: Room) {
+    const added = addFireLights(room.lights)
+    this.extraLights = (this.fireCounts.get(room.lights) ?? 0) + added
+    this.fireCounts.set(room.lights, this.extraLights)
     this.effectPlan = planLightEffects(room.lights)
   }
 
@@ -117,15 +139,18 @@ export class Lighting implements DynamicLights {
     const ambient = room.ambient.map((value) =>
       Math.min(255, value + (parentMode ? 50 : 0)),
     ) as [number, number, number]
-    const plan = planLightEffects(room.lights)
     this.grid.computeStatic(
       ambient,
-      staticRoomLights(room.lights, plan.extraLights),
+      staticRoomLights(room.lights),
       (x0, y0, x1, y1) => lineBlocked(room.grid, x0, y0, x1, y1),
     )
-    this.image.setVisible(room.mode !== 0)
+    this.image.setVisible(true)
     this.image.setBlendMode(Phaser.BlendModes.MULTIPLY)
     this.render()
+  }
+
+  setOverlayVisible(visible: boolean) {
+    this.overlayImage.setVisible(visible)
   }
 
   addDynamicLight(
@@ -150,7 +175,7 @@ export class Lighting implements DynamicLights {
     return {
       coronas: this.effectPlan.coronas.length,
       fires: this.effectPlan.fires.length,
-      extraLights: this.effectPlan.extraLights.length,
+      extraLights: this.extraLights,
     }
   }
 
@@ -163,7 +188,6 @@ export class Lighting implements DynamicLights {
     this.grid.fill(this.pixels.data)
     this.texture.context.putImageData(this.pixels, 0, 0)
     this.texture.refresh()
-    this.drawEffects()
   }
 
   private drawEffects() {
@@ -283,5 +307,6 @@ export class Lighting implements DynamicLights {
       this.grid.rows,
     )
     this.image.setDisplaySize(PLAY_WIDTH, PLAY_HEIGHT)
+    this.overlayImage.setDisplaySize(PLAY_WIDTH, PLAY_HEIGHT)
   }
 }
