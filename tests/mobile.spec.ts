@@ -20,6 +20,27 @@ async function withWeapons(page: Page) {
   await play(page)
 }
 
+test('the original game credit stays on the loading screen and main menu, outside gameplay', async ({ page }) => {
+  await page.goto(url)
+  const credit = page.locator('#attribution')
+  await expect(page.locator('#copyright')).toHaveAttribute('href', 'https://bravedwarves.com/')
+  await page.locator('#start-title').tap()
+  await expect(credit).toHaveAccessibleName(/GameOver-Games, Ltd/)
+  await expect(credit).toHaveAttribute('href', 'https://bravedwarves.com/')
+  for (const [width, height] of [[390, 844], [568, 320], [740, 296], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await expect(page.getByRole('button', { name: 'Quit game' })).toBeInViewport({ ratio: 1 })
+    await expect(credit).toBeInViewport({ ratio: 1 })
+    await credit.tap({ trial: true })
+  }
+  await page.getByRole('button', { name: 'New game' }).tap()
+  await expect(credit).toBeHidden()
+  await page.getByRole('button', { name: 'Wizard' }).tap()
+  await page.getByRole('button', { name: 'Moon walk' }).tap()
+  await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect(credit).toBeHidden()
+})
+
 test('the title, menu and episode list fill the screen without the Classic controls', async ({ page }) => {
   await page.goto(url)
   const front = page.locator('#phone-start')

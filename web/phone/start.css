@@ -65,11 +65,24 @@
   bottom: var(--bottom);
 }
 #start-footer {
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 10px;
+}
+#phone-start #attribution {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  color: #ffedc4;
+  font: bold clamp(12px, calc(var(--vh) * 0.033), 14px) Georgia, serif;
+  white-space: nowrap;
+  text-underline-offset: 3px;
+  text-decoration-color: #ffe3a580;
 }
 #phone-start #start-back,
-#phone-start #start-footer > :is(button, a) {
+#phone-start #start-layout,
+#phone-start #start-footer .support {
   box-sizing: border-box;
   border: 1px solid #bd9050;
   border-radius: 7px;
@@ -136,6 +149,11 @@
 [data-phone-view='menu'] #start-list {
   padding-left: 10%;
 }
+/* Allow seven menu entries to fit above the browser bars on short phones. */
+[data-phone-view='menu'] #phone-start:not(.upright) #start-list button {
+  flex: 0 1 clamp(44px, calc(var(--vh) * 0.125), 72px);
+  min-height: 40px;
+}
 [data-phone-view='heroes'] #start-list {
   flex-direction: row;
   justify-content: space-evenly;
@@ -196,6 +214,9 @@
 #phone-start.upright #start-content {
   inset: min(32%, calc(var(--vw) * 0.44)) 6% calc(var(--bottom) + 52px);
   font-size: clamp(21px, calc(var(--vw) * 0.06), 32px);
+}
+[data-phone-view='menu'] #phone-start.upright #start-content {
+  bottom: calc(var(--bottom) + 88px);
 }
 .upright #start-list button {
   min-height: clamp(46px, calc(var(--vh) * 0.07), 72px);

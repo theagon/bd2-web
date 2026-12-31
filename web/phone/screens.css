@@ -163,9 +163,6 @@ html:not([data-phone-view='shop'], [data-phone-view='options']) #phone-tools [da
   text-align: center;
   touch-action: pan-y;
 }
-html[data-phone-view]:not([data-phone-view='play']) #attribution {
-  display: none;
-}
 
 /* Use the original map scroll, with the room diagram scaled independently. */
 .map-scroll {
