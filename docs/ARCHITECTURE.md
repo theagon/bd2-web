@@ -37,6 +37,7 @@ The browser runs the entire simulation. Nginx serves static files in a normal in
 | Archived desktop wallpaper page | [wallpaper.html](../web/wallpaper.html), [media/](../web/media/) |
 | Archived players' comments and tips page | [players.html](../web/players.html) |
 | Archived screenshots gallery | [screenshots.html](../web/screenshots.html), [media/screenshots/](../web/media/screenshots/) |
+| Browser-local lifetime stats page | [playerStats.ts](../web/playerStats.ts), [stats.html](../web/stats.html), [stats.ts](../web/stats.ts) |
 | Official site analytics and active time | [analytics.ts](../web/analytics.ts), [playtime.ts](../web/playtime.ts) |
 
 ## Deluxe screens and input
