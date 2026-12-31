@@ -155,3 +155,58 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
     },
   }
 }
+
+export function formatGlobalStats(live) {
+  const visibleLive = live.filter((entry) => !entry.hidden)
+  const players = new Set()
+  const byEpisode = new Map()
+  let totalScore = 0
+  let bestScore = 0
+  let firstSubmission = null
+  let lastSubmission = null
+  let firstTime = Infinity
+  let lastTime = -Infinity
+  for (const entry of visibleLive) {
+    players.add(entry.name.trim().toLowerCase())
+    totalScore += entry.score
+    bestScore = Math.max(bestScore, entry.score)
+    const time = Date.parse(entry.date)
+    if (time < firstTime) {
+      firstTime = time
+      firstSubmission = entry.date
+    }
+    if (time > lastTime) {
+      lastTime = time
+      lastSubmission = entry.date
+    }
+    const episode = entry.episode
+    if (!Number.isInteger(episode) || episode < 0) continue
+    const current = byEpisode.get(episode) ?? {
+      episode,
+      submissions: 0,
+      totalScore: 0,
+      bestScore: 0,
+    }
+    current.submissions++
+    current.totalScore += entry.score
+    current.bestScore = Math.max(current.bestScore, entry.score)
+    byEpisode.set(episode, current)
+  }
+  const submissions = visibleLive.length
+  const episodes = [...byEpisode.values()]
+    .sort((a, b) => a.episode - b.episode)
+    .map((entry) => ({
+      ...entry,
+      averageScore: Math.round(entry.totalScore / entry.submissions),
+    }))
+  return {
+    players: players.size,
+    submissions,
+    totalScore,
+    averageScore: submissions ? Math.round(totalScore / submissions) : 0,
+    bestScore,
+    firstSubmission,
+    lastSubmission,
+    episodes,
+  }
+}

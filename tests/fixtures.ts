@@ -29,6 +29,23 @@ export const test = base.extend({
         })
         return
       }
+      if (pathname.endsWith('/api/stats')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            players: 0,
+            submissions: 0,
+            totalScore: 0,
+            averageScore: 0,
+            bestScore: 0,
+            firstSubmission: null,
+            lastSubmission: null,
+            episodes: [],
+          }),
+        })
+        return
+      }
       if (pathname.endsWith('/api/scores')) {
         await route.fulfill({
           status: 200,

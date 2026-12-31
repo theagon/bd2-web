@@ -88,6 +88,55 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
   await expect(page.locator('.dwarf img')).toHaveCount(2)
 })
 
+test('stats page shows global community totals and episode breakdown', async ({ page }) => {
+  await page.route('**/api/stats', (route) =>
+    route.fulfill({
+      json: {
+        players: 12,
+        submissions: 20,
+        totalScore: 3456789,
+        averageScore: 172839,
+        bestScore: 500000,
+        firstSubmission: '2026-12-01T10:00:00.000Z',
+        lastSubmission: '2026-12-29T10:00:00.000Z',
+        episodes: [
+          { episode: 0, submissions: 12, totalScore: 1200000, averageScore: 100000, bestScore: 200000 },
+          { episode: 25, submissions: 8, totalScore: 2256789, averageScore: 282099, bestScore: 500000 },
+        ],
+      },
+    }),
+  )
+  await page.goto(new URL('stats.html', local).href)
+  await expect(page.locator('#global-loading')).toBeHidden()
+  await expect(page.locator('#global-unavailable')).toBeHidden()
+  await expect(page.locator('#global-content')).toBeVisible()
+  await expect(page.locator('#global-players')).toHaveText('12')
+  await expect(page.locator('#global-submissions')).toHaveText('20')
+  await expect(page.locator('#global-total-score')).toHaveText('3,456,789')
+  await expect(page.locator('#global-average-score')).toHaveText('172,839')
+  await expect(page.locator('#global-best-score')).toHaveText('500,000')
+  await expect(page.locator('#global-updated')).toContainText('first posted 2026-12-01')
+  await expect(page.locator('#global-updated')).toContainText('latest 2026-12-29')
+  const rows = page.locator('#global-episodes-body tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('Moon walk')
+  await expect(rows.nth(0)).toContainText('12')
+  await expect(rows.nth(0)).toContainText('100,000')
+  await expect(rows.nth(0)).toContainText('200,000')
+  await expect(rows.nth(1)).toContainText('Two Trees')
+  await expect(rows.nth(1)).toContainText('282,099')
+})
+
+test('stats page keeps local stats when global stats are unavailable', async ({ page }) => {
+  await page.route('**/api/stats', (route) => route.fulfill({ status: 503, body: 'down' }))
+  await page.goto(new URL('stats.html', local).href)
+  await expect(page.locator('#global-loading')).toBeHidden()
+  await expect(page.locator('#global-unavailable')).toBeVisible()
+  await expect(page.locator('#global-content')).toBeHidden()
+  await expect(page.locator('#empty')).toBeVisible()
+  await expect(page.locator('#stat-play')).toHaveText('0s')
+})
+
 test('stats page ignores corrupt storage and escapes episode names', async ({ page }) => {
   await page.goto(new URL('stats.html', local).href)
   await page.evaluate((key) => localStorage.setItem(key, '{not json'), STATS_KEY)

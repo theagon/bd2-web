@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your stats · Brave Dwarves 2</title>
-<meta name="description" content="Your lifetime Brave Dwarves 2 statistics: time played with each dwarf, enemies defeated, episodes completed, rooms explored, secrets found and treasure spent.">
+<meta name="description" content="Your lifetime Brave Dwarves 2 statistics and global community totals: time played with each dwarf, enemies defeated, episodes completed, posted scores and best runs.">
 <link rel="canonical" href="https://bravedwarves.com/stats.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Brave Dwarves 2 Deluxe">
@@ -117,8 +117,11 @@ th:last-child, td:last-child { text-align: right; white-space: nowrap }
 td { padding: 8px 12px; border-top: 1px solid #2b1f14; vertical-align: top }
 tbody tr:nth-child(even) { background: #140f0a }
 td.count { color: #ffe3a6; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace }
+.global th:not(:first-child), .global td:not(:first-child) { text-align: right; white-space: nowrap }
 td.name { color: #a89173; font-size: 13px }
 .note { margin: 18px 0 0; color: #ba9b70; font-size: 14px }
+.intro { margin: 0 0 16px; color: #d8c6a9; font-size: 15px }
+.global h3 { margin: 22px 0 12px; color: #ffdf97; font-size: 18px }
 footer { margin-top: 28px; text-align: center; color: #ba9b70; font-size: 14px }
 footer p { margin: 10px 0 0 }
 @media (max-width: 640px) {
@@ -135,9 +138,9 @@ footer p { margin: 10px 0 0 }
     <a href="https://bravedwarves.com/support/">Tavern</a>
   </nav>
   <header>
-    <p class="eyebrow">Saved in this browser</p>
+    <p class="eyebrow">Local records and global totals</p>
     <h1>Your stats</h1>
-    <p class="lede">Lifetime tallies for your adventures in Brave Dwarves 2, kept on this device.</p>
+    <p class="lede">Lifetime tallies for your adventures in Brave Dwarves 2, kept on this device, alongside global totals compiled from scores posted by players.</p>
   </header>
   <main>
     <p class="empty" id="empty" hidden>No adventures recorded yet. Start a game and your progress will show up here.</p>
@@ -172,7 +175,31 @@ footer p { margin: 10px 0 0 }
         </table>
       </div>
     </section>
-    <p class="note">Stats are stored only in this browser and are not uploaded anywhere.</p>
+    <section class="global" aria-labelledby="global-title">
+      <h2 id="global-title">Global stats</h2>
+      <p class="intro">Totals compiled from scores posted in the browser game. Your personal stats above stay on this device.</p>
+      <p class="empty" id="global-loading">Loading global stats...</p>
+      <p class="empty" id="global-unavailable" hidden>Global stats are unavailable right now.</p>
+      <div id="global-content" hidden>
+        <div class="cards">
+          <div class="card"><span class="label">Adventurers</span><strong id="global-players">0</strong></div>
+          <div class="card"><span class="label">Scores posted</span><strong id="global-submissions">0</strong></div>
+          <div class="card"><span class="label">Total points scored</span><strong id="global-total-score">0</strong></div>
+          <div class="card"><span class="label">Average score</span><strong id="global-average-score">0</strong></div>
+          <div class="card"><span class="label">Best live score</span><strong id="global-best-score">0</strong></div>
+        </div>
+        <h3>By episode</h3>
+        <p class="empty" id="global-episodes-empty">No scores posted yet.</p>
+        <div class="table-wrap" id="global-episodes-wrap" hidden>
+          <table>
+            <thead><tr><th scope="col">Episode</th><th scope="col">Scores</th><th scope="col">Average score</th><th scope="col">Best score</th></tr></thead>
+            <tbody id="global-episodes-body"></tbody>
+          </table>
+        </div>
+        <p class="note" id="global-updated"></p>
+      </div>
+    </section>
+    <p class="note">Your lifetime stats are stored only in this browser and are not uploaded anywhere. Global stats are compiled from scores posted to the Hall of Fame.</p>
   </main>
   <footer>
     <a href="./">Play Brave Dwarves 2</a> · <a href="https://bravedwarves.com/support/">Tavern</a> · <a href="https://github.com/theagon/bd2-web">Source</a>
