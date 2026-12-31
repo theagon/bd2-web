@@ -6,6 +6,7 @@ export interface ControlOptions {
   ignore?: (event: KeyboardEvent) => boolean
   // Called for every non-ignored keydown; fresh is false for repeats or unfocused input.
   onKeyDown?: (event: KeyboardEvent, fresh: boolean) => void
+  staleMs?: number
 }
 
 export function bindControls(
@@ -14,9 +15,32 @@ export function bindControls(
   options: ControlOptions = {},
 ) {
   const pressed = new Set<string>()
+  const timers = new Map<string, number>()
+  const staleMs = options.staleMs ?? 1500
   const held = (code: string) => pressed.has(code) || touchHeld(code)
 
+  function disarm(code: string) {
+    const timer = timers.get(code)
+    if (timer === undefined) return
+    window.clearTimeout(timer)
+    timers.delete(code)
+  }
+
+  function arm(code: string) {
+    disarm(code)
+    timers.set(
+      code,
+      window.setTimeout(() => {
+        timers.delete(code)
+        if (!pressed.delete(code)) return
+        highlight?.(pressed)
+      }, staleMs),
+    )
+  }
+
   function clear() {
+    for (const timer of timers.values()) window.clearTimeout(timer)
+    timers.clear()
     pressed.clear()
     highlight?.(pressed)
   }
@@ -26,14 +50,17 @@ export function bindControls(
     if (event.ctrlKey || !event.isTrusted) return
     if (event instanceof PointerEvent && event.pointerType !== 'mouse') return
     if (!pressed.has('ControlLeft') && !pressed.has('ControlRight')) return
-    pressed.delete('ControlLeft')
-    pressed.delete('ControlRight')
+    for (const code of ['ControlLeft', 'ControlRight']) {
+      disarm(code)
+      pressed.delete(code)
+    }
     highlight?.(pressed)
   }
 
   function onKey(event: KeyboardEvent) {
     releaseStaleCtrl(event)
     if (event.type === 'keyup') {
+      disarm(event.code)
       if (!pressed.delete(event.code)) return
       highlight?.(pressed)
       return
@@ -45,8 +72,11 @@ export function bindControls(
       const keypad = event.code.startsWith('Numpad') && !event.key.startsWith('Arrow')
       if (!keypad || options.isBound?.(event.code)) {
         pressed.add(event.code)
+        arm(event.code)
         highlight?.(pressed)
       }
+    } else if (event.repeat && pressed.has(event.code)) {
+      arm(event.code)
     }
     options.onKeyDown?.(event, fresh)
   }

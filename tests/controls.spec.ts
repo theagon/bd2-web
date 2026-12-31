@@ -81,3 +81,34 @@ test('keypad arrows respect Num Lock and release independently of the arrow keys
   })
   expect(await input.evaluate((controls) => controls.right)).toBe(false)
 })
+
+test('a key whose keyup is lost recovers while OS key repeat keeps a held key active', async ({
+  page,
+}) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  const dispatch = (type: 'keydown' | 'keyup', repeat = false) =>
+    input.evaluate(
+      (controls, args) => {
+        window.dispatchEvent(
+          new KeyboardEvent(args.type, { code: 'ArrowRight', repeat: args.repeat }),
+        )
+        return controls.right
+      },
+      { type, repeat },
+    )
+  expect(await dispatch('keydown')).toBe(true)
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await dispatch('keydown', true)).toBe(true)
+  }
+  await page.waitForTimeout(250)
+  expect(await input.evaluate((controls) => controls.right)).toBe(true)
+  await page.waitForTimeout(250)
+  expect(await input.evaluate((controls) => controls.right)).toBe(false)
+})
