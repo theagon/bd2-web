@@ -72,6 +72,41 @@ test('hero boards lifts through width overlap and snaps inside the lift top', ()
   expect(inside.ascent).toBeGreaterThan(0)
 })
 
+test('hero follows a moving diagonal lift without detaching or drifting', () => {
+  const grid = Array.from({ length: 35 }, () => '.'.repeat(50))
+  const lift = new Lift(
+    [
+      [200, 100],
+      [0, 300],
+    ],
+    sprite(32),
+  )
+  lift.project(0)
+  const hero = new Hero({ rooms: { 0: { grid } }, start: 0, player: [200, 92], head: false })
+  const advance = () => {
+    const { x, y } = lift.platform
+    lift.move(hero.room)
+    if (hero.riding === lift.platform) {
+      hero.x += lift.platform.x - x
+      hero.y += lift.platform.y - y
+    }
+    hero.platforms = [lift.platform]
+    hero.tick(0, false)
+  }
+  for (let i = 0; i < 20 && !hero.riding; i++) advance()
+  expect(hero.riding).toBe(lift.platform)
+  expect(hero.y).toBe(lift.platform.y)
+  const offsetX = hero.x - lift.platform.x
+  for (let i = 0; i < 80; i++) {
+    advance()
+    expect(hero.riding).toBe(lift.platform)
+    expect(hero.y).toBe(lift.platform.y)
+    expect(hero.x - lift.platform.x).toBe(offsetX)
+    expect(hero.falling).toBe(false)
+    expect(['stay1', 'bonus1', 'bonus2']).toContain(hero.action)
+  }
+})
+
 test('exported water map restores water under special overlay cells', () => {
   const grid = Array.from({ length: 35 }, () => '.'.repeat(50))
   grid[18] = '~~~LL~~' + '.'.repeat(43)
