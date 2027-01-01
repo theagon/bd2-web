@@ -145,7 +145,7 @@ footer p { margin: 10px 0 0 }
   <main>
     <div class="intro">
       <p>The <strong>Global top scores</strong> above are a live Top 100: the final GameOver-Games online ranking from 19 September 2008, updated with new scores submitted from the browser game. A new score takes a place when it ranks higher than an existing entry, pushing older entries down; entries with equal scores keep the earlier player first.</p>
-      <p>Scores enter the board when a player finishes a run and types a name on the game's Top scores screen. Every new submission also appears under <strong>New scores</strong>, including those below the Top 100 cut-off. The game's local Top scores table stays separate in each browser.</p>
+      <p>Scores enter the board when a player finishes a run and types a name on the game's Top scores screen. Every new submission also appears under <strong>New scores</strong> with its rank among all scores, including those below the Top 100 cut-off. The game's local Top scores table stays separate in each browser.</p>
       <p>Below are the original September 2008 ranking archived unchanged, plus eight standalone snapshots captured between February 2003 and January 2008. Each archived board keeps its original order and scoring; visible email addresses and the original <code>mailto:</code> links were removed before publication.</p>
     </div>
 <section class="board current" id="global-top" data-board="global-top">
@@ -173,10 +173,10 @@ footer p { margin: 10px 0 0 }
     </div>
   </div>
   <div id="panel-new" role="tabpanel" aria-labelledby="tab-new" hidden>
-    <p class="meta">Latest 50 new scores from the browser game, newest first. Scores outside the Top 100 are still listed here.</p>
+    <p class="meta">Latest 50 new scores from the browser game, newest first, with each score's rank among all entries. Scores outside the Top 100 are still listed here.</p>
     <div class="table-wrap" id="live-recent-wrap" hidden>
       <table>
-        <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Date</th><th scope="col">Top 100</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Date</th></tr></thead>
         <tbody id="live-recent-body"></tbody>
       </table>
     </div>

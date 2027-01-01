@@ -8,6 +8,25 @@ export interface GlobalEpisodeStats {
   averageScore: number
 }
 
+export interface GlobalLifetimeStats {
+  players: number
+  playMs: number
+  dwarfMs: [number, number]
+  kills: number
+  dwarfKills: [number, number]
+  bossKills: number
+  episodesCompleted: number
+  completedEpisodes: Record<string, number>
+  deaths: number
+  gameOvers: number
+  roomsVisited: number
+  itemsCollected: number
+  secretGems: number
+  shopPurchases: number
+  goldSpent: number
+  bestScore: number
+}
+
 export interface GlobalStats {
   players: number
   submissions: number
@@ -17,6 +36,7 @@ export interface GlobalStats {
   firstSubmission: string | null
   lastSubmission: string | null
   episodes: GlobalEpisodeStats[]
+  lifetime: GlobalLifetimeStats
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -38,6 +58,39 @@ function isEpisodeStats(value: unknown): value is GlobalEpisodeStats {
   )
 }
 
+function isPair(value: unknown): value is [number, number] {
+  return Array.isArray(value) && value.length === 2 && isCount(value[0]) && isCount(value[1])
+}
+
+function isCompletedEpisodes(value: unknown) {
+  return (
+    isObject(value) &&
+    Object.entries(value).every(([name, count]) => name.length > 0 && isCount(count))
+  )
+}
+
+function isLifetimeStats(value: unknown): value is GlobalLifetimeStats {
+  return (
+    isObject(value) &&
+    isCount(value.players) &&
+    isCount(value.playMs) &&
+    isPair(value.dwarfMs) &&
+    isCount(value.kills) &&
+    isPair(value.dwarfKills) &&
+    isCount(value.bossKills) &&
+    isCount(value.episodesCompleted) &&
+    isCompletedEpisodes(value.completedEpisodes) &&
+    isCount(value.deaths) &&
+    isCount(value.gameOvers) &&
+    isCount(value.roomsVisited) &&
+    isCount(value.itemsCollected) &&
+    isCount(value.secretGems) &&
+    isCount(value.shopPurchases) &&
+    isCount(value.goldSpent) &&
+    isCount(value.bestScore)
+  )
+}
+
 function isGlobalStats(value: unknown): value is GlobalStats {
   return (
     isObject(value) &&
@@ -49,7 +102,8 @@ function isGlobalStats(value: unknown): value is GlobalStats {
     (value.firstSubmission === null || typeof value.firstSubmission === 'string') &&
     (value.lastSubmission === null || typeof value.lastSubmission === 'string') &&
     Array.isArray(value.episodes) &&
-    value.episodes.every(isEpisodeStats)
+    value.episodes.every(isEpisodeStats) &&
+    isLifetimeStats(value.lifetime)
   )
 }
 

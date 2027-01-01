@@ -88,6 +88,28 @@ export function readStats(store: Store | null = defaultStore()): PlayerStatsData
   }
 }
 
+export function hasRecordedStats(data: PlayerStatsData) {
+  return (
+    data.playMs > 0 ||
+    data.dwarfMs[0] > 0 ||
+    data.dwarfMs[1] > 0 ||
+    data.kills > 0 ||
+    data.dwarfKills[0] > 0 ||
+    data.dwarfKills[1] > 0 ||
+    data.bossKills > 0 ||
+    data.episodesCompleted > 0 ||
+    Object.keys(data.completedEpisodes).length > 0 ||
+    data.deaths > 0 ||
+    data.gameOvers > 0 ||
+    data.roomsVisited > 0 ||
+    data.itemsCollected > 0 ||
+    data.secretGems > 0 ||
+    data.shopPurchases > 0 ||
+    data.goldSpent > 0 ||
+    data.bestScore > 0
+  )
+}
+
 export class PlayerStats {
   private data: PlayerStatsData
   private unsavedMs = 0

@@ -11,6 +11,7 @@ import {
   formatGlobalStats,
   isPlausibleScore,
   isPlausibleScoreRate,
+  parseStatsSync,
   parseSubmission,
   suspiciousFlags,
 } from '../server/leaderboard.mjs'
@@ -139,12 +140,7 @@ test('formatBoard merges new submissions into the 100-entry 2008 board', () => {
     'Low',
     'High',
   ])
-  expect(merged.recent.map((entry: { rank: number | null }) => entry.rank)).toEqual([
-    39,
-    null,
-    null,
-    38,
-  ])
+  expect(merged.recent.map((entry: { rank: number }) => entry.rank)).toEqual([39, 103, 104, 38])
   expect(merged.stats).toEqual({
     boardSize: 100,
     seeded: 100,
@@ -211,6 +207,46 @@ test('formatBoard hides hidden live scores and restores them unchanged', () => {
   expect(restored.stats).toMatchObject({ live: 3, recent: 3, updated: hidden.date })
 })
 
+const emptyLifetime = {
+  players: 0,
+  playMs: 0,
+  dwarfMs: [0, 0],
+  kills: 0,
+  dwarfKills: [0, 0],
+  bossKills: 0,
+  episodesCompleted: 0,
+  completedEpisodes: {},
+  deaths: 0,
+  gameOvers: 0,
+  roomsVisited: 0,
+  itemsCollected: 0,
+  secretGems: 0,
+  shopPurchases: 0,
+  goldSpent: 0,
+  bestScore: 0,
+}
+
+function snapshot(overrides: Record<string, unknown> = {}) {
+  return {
+    playMs: 1000,
+    dwarfMs: [600, 400],
+    kills: 3,
+    dwarfKills: [2, 1],
+    bossKills: 1,
+    episodesCompleted: 1,
+    completedEpisodes: { Forest2: 1 },
+    deaths: 1,
+    gameOvers: 0,
+    roomsVisited: 10,
+    itemsCollected: 5,
+    secretGems: 1,
+    shopPurchases: 2,
+    goldSpent: 300,
+    bestScore: 1200,
+    ...overrides,
+  }
+}
+
 test('formatGlobalStats aggregates visible live submissions by player and episode', () => {
   const stats = formatGlobalStats([
     { name: 'Grace', score: 500000, date: '2026-12-28T10:00:00.000Z', episode: 25 },
@@ -231,6 +267,7 @@ test('formatGlobalStats aggregates visible live submissions by player and episod
       { episode: 0, submissions: 2, totalScore: 30001, averageScore: 15001, bestScore: 20000 },
       { episode: 25, submissions: 1, totalScore: 500000, averageScore: 500000, bestScore: 500000 },
     ],
+    lifetime: emptyLifetime,
   })
   expect(formatGlobalStats([])).toEqual({
     players: 0,
@@ -241,7 +278,65 @@ test('formatGlobalStats aggregates visible live submissions by player and episod
     firstSubmission: null,
     lastSubmission: null,
     episodes: [],
+    lifetime: emptyLifetime,
   })
+})
+
+test('formatGlobalStats sums lifetime snapshots and takes the best score', () => {
+  const stats = formatGlobalStats([], [
+    snapshot({
+      completedEpisodes: { Forest2: 2, Mines: 1 },
+      bestScore: 9000,
+    }),
+    snapshot({
+      playMs: 2500,
+      dwarfMs: [200, 2300],
+      dwarfKills: [0, 4],
+      kills: 4,
+      roomsVisited: 25,
+      completedEpisodes: { Forest2: 1, Mines2: 3 },
+      bestScore: 4500,
+    }),
+  ])
+  expect(stats.lifetime).toEqual({
+    players: 2,
+    playMs: 3500,
+    dwarfMs: [800, 2700],
+    kills: 7,
+    dwarfKills: [2, 5],
+    bossKills: 2,
+    episodesCompleted: 2,
+    completedEpisodes: { Forest2: 3, Mines: 1, Mines2: 3 },
+    deaths: 2,
+    gameOvers: 0,
+    roomsVisited: 35,
+    itemsCollected: 10,
+    secretGems: 2,
+    shopPurchases: 4,
+    goldSpent: 600,
+    bestScore: 9000,
+  })
+})
+
+test('parseStatsSync validates clients and lifetime snapshots', () => {
+  const client = 'a'.repeat(32)
+  expect(parseStatsSync({ client, stats: snapshot() })).toEqual({
+    client,
+    stats: snapshot(),
+  })
+  expect(parseStatsSync(null)).toHaveProperty('error')
+  expect(parseStatsSync({ client: 'short', stats: snapshot() })).toHaveProperty('error')
+  expect(parseStatsSync({ client: 'A'.repeat(32), stats: snapshot() })).toHaveProperty('error')
+  expect(parseStatsSync({ client, stats: null })).toHaveProperty('error')
+  expect(parseStatsSync({ client, stats: snapshot({ playMs: -1 }) })).toHaveProperty('error')
+  expect(parseStatsSync({ client, stats: snapshot({ kills: 1.5 }) })).toHaveProperty('error')
+  expect(parseStatsSync({ client, stats: snapshot({ dwarfMs: [1] }) })).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ completedEpisodes: { '<img>': 1 } }) }),
+  ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ completedEpisodes: { Forest2: 0 } }) }),
+  ).toHaveProperty('error')
 })
 
 test('parseSubmission trims names and rejects invalid submissions', () => {
@@ -429,7 +524,7 @@ test('scores API serves the merged board, stores submissions and survives a rest
       token: await startRun(server.base, 25, 5000),
     })
     expect(low.status).toBe(201)
-    expect((await low.json()).entry).toMatchObject({ rank: null })
+    expect((await low.json()).entry).toMatchObject({ rank: 102 })
 
     const after = await (await fetch(`${server.base}/api/scores`)).json()
     expect(after.board).toHaveLength(100)
@@ -440,7 +535,7 @@ test('scores API serves the merged board, stores submissions and survives a rest
     })
     expect(after.board.some((entry: { name: string }) => entry.name === 'Low score')).toBe(false)
     expect(after.recent.map((entry: { name: string }) => entry.name)).toEqual(['Low score', 'Grace'])
-    expect(after.recent.map((entry: { rank: number | null }) => entry.rank)).toEqual([null, 38])
+    expect(after.recent.map((entry: { rank: number }) => entry.rank)).toEqual([102, 38])
     expect(after.stats).toMatchObject({ live: 2, recent: 2 })
 
     const stored = JSON.parse(readFileSync(join(dir, 'scores.json'), 'utf8'))
@@ -468,9 +563,19 @@ test('scores API serves the merged board, stores submissions and survives a rest
   }
 })
 
-test('stats API aggregates visible live scores', async () => {
+test('stats API aggregates visible live scores and synced lifetime stats', async () => {
   const dir = tempDir()
-  const server = await startScores({ SCORES_DATA_DIR: dir, SCORES_RATE_LIMIT: '100' })
+  let server = await startScores({
+    SCORES_DATA_DIR: dir,
+    SCORES_RATE_LIMIT: '100',
+    SCORES_STATS_RATE_LIMIT: '100',
+  })
+  const postStats = (base: string, body: unknown) =>
+    fetch(`${base}/api/stats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
   try {
     const empty = await (await fetch(`${server.base}/api/stats`)).json()
     expect(empty).toEqual({
@@ -482,9 +587,22 @@ test('stats API aggregates visible live scores', async () => {
       firstSubmission: null,
       lastSubmission: null,
       episodes: [],
+      lifetime: emptyLifetime,
     })
-    const wrongMethod = await fetch(`${server.base}/api/stats`, { method: 'POST' })
+    const wrongMethod = await fetch(`${server.base}/api/stats`, { method: 'PUT' })
     expect(wrongMethod.status).toBe(405)
+    expect(wrongMethod.headers.get('allow')).toBe('GET, POST')
+
+    const wrongType = await fetch(`${server.base}/api/stats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ client: 'a'.repeat(32), stats: snapshot() }),
+    })
+    expect(wrongType.status).toBe(415)
+    expect((await postStats(server.base, { client: 'bad', stats: snapshot() })).status).toBe(400)
+    expect(
+      (await postStats(server.base, { client: 'a'.repeat(32), stats: snapshot({ kills: -1 }) })).status,
+    ).toBe(400)
 
     for (const [name, score, episode] of [
       ['Grace', 10000, 0],
@@ -499,6 +617,41 @@ test('stats API aggregates visible live scores', async () => {
       expect(response.status).toBe(201)
     }
 
+    const firstClient = 'a'.repeat(32)
+    const secondClient = 'b'.repeat(32)
+    expect(
+      (
+        await postStats(server.base, {
+          client: firstClient,
+          stats: snapshot({ completedEpisodes: { Forest2: 2, Mines: 1 }, bestScore: 9000 }),
+        })
+      ).status,
+    ).toBe(200)
+    expect(
+      (
+        await postStats(server.base, {
+          client: firstClient,
+          stats: snapshot({ playMs: 1500, kills: 4, completedEpisodes: { Forest2: 1 }, bestScore: 4000 }),
+        })
+      ).status,
+    ).toBe(200)
+    expect(
+      (
+        await postStats(server.base, {
+          client: secondClient,
+          stats: snapshot({
+            playMs: 2500,
+            dwarfMs: [200, 2300],
+            kills: 4,
+            dwarfKills: [0, 4],
+            roomsVisited: 25,
+            completedEpisodes: { Forest2: 1, Mines2: 3 },
+            bestScore: 12000,
+          }),
+        })
+      ).status,
+    ).toBe(200)
+
     const stats = await (await fetch(`${server.base}/api/stats`)).json()
     expect(stats).toMatchObject({
       players: 2,
@@ -510,10 +663,43 @@ test('stats API aggregates visible live scores', async () => {
         { episode: 0, submissions: 1, totalScore: 10000, averageScore: 10000, bestScore: 10000 },
         { episode: 25, submissions: 2, totalScore: 35000, averageScore: 17500, bestScore: 20000 },
       ],
+      lifetime: {
+        players: 2,
+        playMs: 4000,
+        dwarfMs: [800, 2700],
+        kills: 8,
+        dwarfKills: [2, 5],
+        bossKills: 2,
+        episodesCompleted: 2,
+        completedEpisodes: { Forest2: 2, Mines2: 3 },
+        deaths: 2,
+        gameOvers: 0,
+        roomsVisited: 35,
+        itemsCollected: 10,
+        secretGems: 2,
+        shopPurchases: 4,
+        goldSpent: 600,
+        bestScore: 12000,
+      },
     })
     expect(Number.isNaN(Date.parse(stats.firstSubmission))).toBe(false)
     expect(Number.isNaN(Date.parse(stats.lastSubmission))).toBe(false)
     expect(Date.parse(stats.lastSubmission)).toBeGreaterThanOrEqual(Date.parse(stats.firstSubmission))
+
+    const stored = JSON.parse(readFileSync(join(dir, 'stats.json'), 'utf8'))
+    expect(Object.keys(stored.clients).sort()).toEqual([firstClient, secondClient])
+    expect(stored.clients[firstClient].stats.kills).toBe(4)
+
+    await server.stop()
+    server = await startScores({ SCORES_DATA_DIR: dir, SCORES_RATE_LIMIT: '100' })
+    const restarted = await (await fetch(`${server.base}/api/stats`)).json()
+    expect(restarted.lifetime).toMatchObject({
+      players: 2,
+      playMs: 4000,
+      roomsVisited: 35,
+      bestScore: 12000,
+      completedEpisodes: { Forest2: 2, Mines2: 3 },
+    })
   } finally {
     await server.stop()
     rmSync(dir, { recursive: true, force: true })

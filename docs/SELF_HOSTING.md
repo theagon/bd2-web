@@ -32,7 +32,7 @@ Run `docker compose up -d --wait game`. On the same network, open `http://192.16
 
 Put an HTTPS reverse proxy in front of the game at the root of your domain. For a proxy on the same host, forward requests to `127.0.0.1:8082`. Keep query strings in the cache key. [Nginx](../nginx.conf) revalidates the manifest and episode JSON while versioned resources can be cached for a year.
 
-The browser runs the game. Your server needs no user accounts or analytics service; the included tracker runs only on the official domain. The `scores` service keeps global Top 100 submissions in the `scores-data` Docker volume (`scores.json`), so back up that volume if you want to preserve them. Deploy the game and scores services and keep the Vite development server local.
+The browser runs the game. Your server needs no user accounts or analytics service; the included tracker runs only on the official domain. The `scores` service keeps global Top 100 submissions and anonymous lifetime stats snapshots in the `scores-data` Docker volume (`scores.json` and `stats.json`), so back up that volume if you want to preserve them. Deploy the game and scores services and keep the Vite development server local.
 
 ## Moderate live scores
 

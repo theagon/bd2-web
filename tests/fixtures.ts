@@ -119,6 +119,14 @@ export const test = base.extend({
         return
       }
       if (pathname.endsWith('/api/stats')) {
+        if (route.request().method() === 'POST') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ ok: true }),
+          })
+          return
+        }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -131,6 +139,24 @@ export const test = base.extend({
             firstSubmission: null,
             lastSubmission: null,
             episodes: [],
+            lifetime: {
+              players: 0,
+              playMs: 0,
+              dwarfMs: [0, 0],
+              kills: 0,
+              dwarfKills: [0, 0],
+              bossKills: 0,
+              episodesCompleted: 0,
+              completedEpisodes: {},
+              deaths: 0,
+              gameOvers: 0,
+              roomsVisited: 0,
+              itemsCollected: 0,
+              secretGems: 0,
+              shopPurchases: 0,
+              goldSpent: 0,
+              bestScore: 0,
+            },
           }),
         })
         return

@@ -13,7 +13,7 @@ export interface GlobalRecentEntry {
   name: string
   score: number
   date: string
-  rank: number | null
+  rank: number
 }
 
 export interface GlobalScores {
@@ -49,7 +49,7 @@ function isRecentEntry(value: unknown): value is GlobalRecentEntry {
     typeof value.name === 'string' &&
     typeof value.score === 'number' &&
     typeof value.date === 'string' &&
-    (value.rank === null || typeof value.rank === 'number')
+    typeof value.rank === 'number'
   )
 }
 

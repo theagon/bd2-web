@@ -26,6 +26,71 @@ export const SUSPICIOUS_FLAGS = [
 export const SEED_SOURCE = '2008'
 export const LIVE_SOURCE = 'live'
 export const SEED_DATE = '2008-09-19'
+export const STATS_CLIENT_PATTERN = /^[a-f0-9]{32}$/
+const LIFETIME_COUNTERS = [
+  'playMs',
+  'kills',
+  'bossKills',
+  'episodesCompleted',
+  'deaths',
+  'gameOvers',
+  'roomsVisited',
+  'itemsCollected',
+  'secretGems',
+  'shopPurchases',
+  'goldSpent',
+  'bestScore',
+]
+const MAX_COMPLETED_EPISODES = 64
+const EPISODE_NAME_PATTERN = /^[\p{L}\p{N}_\- ]{1,64}$/u
+
+function isCount(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function cappedAdd(left, right) {
+  return Math.min(Number.MAX_SAFE_INTEGER, left + right)
+}
+
+export function normalizeStatsSnapshot(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const snapshot = {}
+  for (const field of LIFETIME_COUNTERS) {
+    if (!isCount(value[field])) return null
+    snapshot[field] = value[field]
+  }
+  for (const field of ['dwarfMs', 'dwarfKills']) {
+    const pair = value[field]
+    if (!Array.isArray(pair) || pair.length !== 2 || !isCount(pair[0]) || !isCount(pair[1])) {
+      return null
+    }
+    snapshot[field] = [pair[0], pair[1]]
+  }
+  const completed = value.completedEpisodes
+  if (!completed || typeof completed !== 'object' || Array.isArray(completed)) return null
+  const names = Object.keys(completed)
+  if (names.length > MAX_COMPLETED_EPISODES) return null
+  const completedEpisodes = {}
+  for (const name of names) {
+    const count = completed[name]
+    if (!EPISODE_NAME_PATTERN.test(name) || !isCount(count) || count < 1) return null
+    completedEpisodes[name] = count
+  }
+  snapshot.completedEpisodes = completedEpisodes
+  return snapshot
+}
+
+export function parseStatsSync(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Request body must be a JSON object.' }
+  }
+  if (typeof body.client !== 'string' || !STATS_CLIENT_PATTERN.test(body.client)) {
+    return { error: 'Client id must be 32 lowercase hex characters.' }
+  }
+  const stats = normalizeStatsSnapshot(body.stats)
+  if (!stats) return { error: 'Stats have an invalid shape.' }
+  return { client: body.client, stats }
+}
 
 export function normalizeName(value) {
   if (typeof value !== 'string') return null
@@ -132,12 +197,12 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
   const board = ranked.slice(0, limit).map(({ order, ...entry }) => entry)
   const recent = visibleLive
     .map((entry, index) => {
-      const rank = rankByOrder.get(seed.length + index) ?? null
+      const rank = rankByOrder.get(seed.length + index)
       return {
         name: entry.name,
         score: entry.score,
         date: entry.date,
-        rank: rank !== null && rank <= limit ? rank : null,
+        rank,
       }
     })
     .reverse()
@@ -156,7 +221,7 @@ export function formatBoard(seed, live, limit = BOARD_SIZE, recentLimit = RECENT
   }
 }
 
-export function formatGlobalStats(live) {
+export function formatGlobalStats(live, snapshots = []) {
   const visibleLive = live.filter((entry) => !entry.hidden)
   const players = new Set()
   const byEpisode = new Map()
@@ -199,6 +264,51 @@ export function formatGlobalStats(live) {
       ...entry,
       averageScore: Math.round(entry.totalScore / entry.submissions),
     }))
+  const lifetime = {
+    players: snapshots.length,
+    playMs: 0,
+    dwarfMs: [0, 0],
+    kills: 0,
+    dwarfKills: [0, 0],
+    bossKills: 0,
+    episodesCompleted: 0,
+    completedEpisodes: {},
+    deaths: 0,
+    gameOvers: 0,
+    roomsVisited: 0,
+    itemsCollected: 0,
+    secretGems: 0,
+    shopPurchases: 0,
+    goldSpent: 0,
+    bestScore: 0,
+  }
+  const completedTotals = new Map()
+  for (const snapshot of snapshots) {
+    for (const field of LIFETIME_COUNTERS) {
+      if (field === 'bestScore') continue
+      const value = isCount(snapshot[field]) ? snapshot[field] : 0
+      lifetime[field] = cappedAdd(lifetime[field], value)
+    }
+    for (const field of ['dwarfMs', 'dwarfKills']) {
+      const pair = Array.isArray(snapshot[field]) ? snapshot[field] : []
+      const first = isCount(pair[0]) ? pair[0] : 0
+      const second = isCount(pair[1]) ? pair[1] : 0
+      lifetime[field][0] = cappedAdd(lifetime[field][0], first)
+      lifetime[field][1] = cappedAdd(lifetime[field][1], second)
+    }
+    const best = isCount(snapshot.bestScore) ? snapshot.bestScore : 0
+    lifetime.bestScore = Math.max(lifetime.bestScore, best)
+    const completed = snapshot.completedEpisodes
+    if (completed && typeof completed === 'object' && !Array.isArray(completed)) {
+      for (const [name, count] of Object.entries(completed)) {
+        if (!isCount(count) || count <= 0) continue
+        completedTotals.set(name, cappedAdd(completedTotals.get(name) ?? 0, count))
+      }
+    }
+  }
+  lifetime.completedEpisodes = Object.fromEntries(
+    [...completedTotals].sort(([left], [right]) => left.localeCompare(right)),
+  )
   return {
     players: players.size,
     submissions,
@@ -208,5 +318,6 @@ export function formatGlobalStats(live) {
     firstSubmission,
     lastSubmission,
     episodes,
+    lifetime,
   }
 }

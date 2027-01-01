@@ -64,14 +64,13 @@ function topRow(entry: GlobalBoardEntry) {
   return row
 }
 
-function recentRow(entry: GlobalRecentEntry, index: number) {
+function recentRow(entry: GlobalRecentEntry) {
   const row = document.createElement('tr')
   row.append(
-    textCell('rank', String(index + 1)),
+    textCell('rank', String(entry.rank)),
     playerCell(entry.name),
     textCell('score', String(entry.score)),
     textCell('date', day(entry.date)),
-    textCell('date', entry.rank === null ? '-' : `#${entry.rank}`),
   )
   return row
 }

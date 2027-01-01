@@ -3,6 +3,7 @@ import {
   DWARVES,
   formatDuration,
   formatNumber,
+  hasRecordedStats,
   readStats,
   type PlayerStatsData,
 } from './playerStats'
@@ -22,6 +23,10 @@ const episodesBody = byId<HTMLTableSectionElement>('episodes-body')
 const globalLoading = byId<HTMLParagraphElement>('global-loading')
 const globalUnavailable = byId<HTMLParagraphElement>('global-unavailable')
 const globalContent = byId<HTMLDivElement>('global-content')
+const globalDwarves = byId<HTMLDivElement>('global-dwarves')
+const globalCompletedEmpty = byId<HTMLParagraphElement>('global-completed-empty')
+const globalCompletedWrap = byId<HTMLDivElement>('global-completed-wrap')
+const globalCompletedBody = byId<HTMLTableSectionElement>('global-completed-body')
 const globalEpisodesEmpty = byId<HTMLParagraphElement>('global-episodes-empty')
 const globalEpisodesWrap = byId<HTMLDivElement>('global-episodes-wrap')
 const globalEpisodesBody = byId<HTMLTableSectionElement>('global-episodes-body')
@@ -68,18 +73,44 @@ function episodeRows(counts: Record<string, number>) {
   return entries
 }
 
+function renderDwarves(
+  container: HTMLDivElement,
+  times: [number, number],
+  kills: [number, number],
+) {
+  container.replaceChildren(
+    ...DWARVES.map((dwarf) =>
+      dwarfCard(dwarf.id, dwarf.name, dwarf.icon, times[dwarf.id - 1], kills[dwarf.id - 1]),
+    ),
+  )
+}
+
+function renderCompletedEpisodes(
+  emptyState: HTMLParagraphElement,
+  wrap: HTMLDivElement,
+  body: HTMLTableSectionElement,
+  counts: Record<string, number>,
+) {
+  const rows = episodeRows(counts)
+  emptyState.hidden = rows.length > 0
+  wrap.hidden = rows.length === 0
+  body.replaceChildren(
+    ...rows.map(([name, count]) => {
+      const row = document.createElement('tr')
+      row.dataset.episode = name
+      const title = document.createElement('td')
+      title.textContent = episodeTitle({ name })
+      const countCell = document.createElement('td')
+      countCell.className = 'count'
+      countCell.textContent = formatNumber(count)
+      row.append(title, countCell)
+      return row
+    }),
+  )
+}
+
 function render(data: PlayerStatsData) {
-  const active =
-    data.playMs > 0 ||
-    data.kills > 0 ||
-    data.episodesCompleted > 0 ||
-    data.deaths > 0 ||
-    data.roomsVisited > 0 ||
-    data.itemsCollected > 0 ||
-    data.secretGems > 0 ||
-    data.shopPurchases > 0 ||
-    data.bestScore > 0
-  empty.hidden = active
+  empty.hidden = hasRecordedStats(data)
 
   setText('stat-play', formatDuration(data.playMs))
   setText('stat-kills', formatNumber(data.kills))
@@ -94,34 +125,8 @@ function render(data: PlayerStatsData) {
   setText('stat-gold-spent', formatNumber(data.goldSpent))
   setText('stat-best-score', formatNumber(data.bestScore))
 
-  dwarves.replaceChildren(
-    ...DWARVES.map((dwarf) =>
-      dwarfCard(
-        dwarf.id,
-        dwarf.name,
-        dwarf.icon,
-        data.dwarfMs[dwarf.id - 1],
-        data.dwarfKills[dwarf.id - 1],
-      ),
-    ),
-  )
-
-  const rows = episodeRows(data.completedEpisodes)
-  episodesEmpty.hidden = rows.length > 0
-  episodesWrap.hidden = rows.length === 0
-  episodesBody.replaceChildren(
-    ...rows.map(([name, count]) => {
-      const row = document.createElement('tr')
-      row.dataset.episode = name
-      const title = document.createElement('td')
-      title.textContent = episodeTitle({ name })
-      const countCell = document.createElement('td')
-      countCell.className = 'count'
-      countCell.textContent = formatNumber(count)
-      row.append(title, countCell)
-      return row
-    }),
-  )
+  renderDwarves(dwarves, data.dwarfMs, data.dwarfKills)
+  renderCompletedEpisodes(episodesEmpty, episodesWrap, episodesBody, data.completedEpisodes)
 }
 
 function globalEpisodeRow(entry: GlobalStats['episodes'][number]) {
@@ -143,6 +148,27 @@ function globalEpisodeRow(entry: GlobalStats['episodes'][number]) {
 }
 
 function renderGlobal(data: GlobalStats) {
+  const lifetime = data.lifetime
+  setText('global-stat-play', formatDuration(lifetime.playMs))
+  setText('global-stat-kills', formatNumber(lifetime.kills))
+  setText('global-stat-boss-kills', formatNumber(lifetime.bossKills))
+  setText('global-stat-episodes', formatNumber(lifetime.episodesCompleted))
+  setText('global-stat-deaths', formatNumber(lifetime.deaths))
+  setText('global-stat-game-overs', formatNumber(lifetime.gameOvers))
+  setText('global-stat-rooms', formatNumber(lifetime.roomsVisited))
+  setText('global-stat-items', formatNumber(lifetime.itemsCollected))
+  setText('global-stat-secret-gems', formatNumber(lifetime.secretGems))
+  setText('global-stat-purchases', formatNumber(lifetime.shopPurchases))
+  setText('global-stat-gold-spent', formatNumber(lifetime.goldSpent))
+  setText('global-stat-best-score', formatNumber(lifetime.bestScore))
+  renderDwarves(globalDwarves, lifetime.dwarfMs, lifetime.dwarfKills)
+  renderCompletedEpisodes(
+    globalCompletedEmpty,
+    globalCompletedWrap,
+    globalCompletedBody,
+    lifetime.completedEpisodes,
+  )
+
   setText('global-players', formatNumber(data.players))
   setText('global-submissions', formatNumber(data.submissions))
   setText('global-total-score', formatNumber(data.totalScore))
@@ -158,7 +184,7 @@ function renderGlobal(data: GlobalStats) {
   if (data.lastSubmission) dates.push(`latest ${data.lastSubmission.slice(0, 10)}`)
   setText(
     'global-updated',
-    `${dates.length ? `${dates.join(' · ')}. ` : ''}Live submissions only; the 2008 archive on the Hall of Fame is not included.`,
+    `${dates.length ? `${dates.join(' · ')}. ` : ''}Live score submissions only; the 2008 archive on the Hall of Fame is not included. Lifetime totals come from anonymously synced browser stats.`,
   )
   globalLoading.hidden = true
   globalUnavailable.hidden = true

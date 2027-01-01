@@ -14,17 +14,17 @@ test('stats page is linked from the guide and shows an empty state', async ({ pa
   const link = page.locator('.guide .page-link[href="./stats.html"]')
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', './stats.html')
-  await expect(link).toHaveText('Your stats')
+  await expect(link).toHaveText('Player stats')
   await link.click()
   await expect(page).toHaveURL(/\/stats\.html$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your stats')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Player stats')
   await expect(page.locator('#empty')).toBeVisible()
   await expect(page.locator('#stat-play')).toHaveText('0s')
   await expect(page.locator('#stat-kills')).toHaveText('0')
-  await expect(page.locator('.dwarf')).toHaveCount(2)
-  await expect(page.locator('.dwarf[data-dwarf="1"] h3')).toHaveText('Fafnir')
-  await expect(page.locator('.dwarf[data-dwarf="2"] h3')).toHaveText('Thorvald')
-  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('0s')
+  await expect(page.locator('#dwarves .dwarf')).toHaveCount(2)
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="1"] h3')).toHaveText('Fafnir')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="2"] h3')).toHaveText('Thorvald')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('0s')
   await expect(page.locator('#episodes-empty')).toBeVisible()
   await expect(page.locator('#episodes-wrap')).toBeHidden()
   await expect(page.getByRole('link', { name: '← Play Brave Dwarves 2' })).toHaveAttribute(
@@ -73,10 +73,10 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
   await expect(page.locator('#stat-purchases')).toHaveText('7')
   await expect(page.locator('#stat-gold-spent')).toHaveText('8,900')
   await expect(page.locator('#stat-best-score')).toHaveText('1,234,567')
-  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('20m 0s')
-  await expect(page.locator('.dwarf[data-dwarf="1"] dd[data-field="kills"]')).toHaveText('1,000')
-  await expect(page.locator('.dwarf[data-dwarf="2"] dd[data-field="time"]')).toHaveText('42m 3s')
-  await expect(page.locator('.dwarf[data-dwarf="2"] dd[data-field="kills"]')).toHaveText('234')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="1"] dd[data-field="time"]')).toHaveText('20m 0s')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="1"] dd[data-field="kills"]')).toHaveText('1,000')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="2"] dd[data-field="time"]')).toHaveText('42m 3s')
+  await expect(page.locator('#dwarves .dwarf[data-dwarf="2"] dd[data-field="kills"]')).toHaveText('234')
   await expect(page.locator('#episodes-empty')).toBeHidden()
   await expect(page.locator('#episodes-wrap')).toBeVisible()
   const rows = page.locator('#episodes-body tr')
@@ -85,10 +85,12 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
   await expect(rows.nth(0)).toContainText('2')
   await expect(rows.nth(1)).toContainText('Old mine')
   await expect(rows.nth(1)).toContainText('1')
-  await expect(page.locator('.dwarf img')).toHaveCount(2)
+  await expect(page.locator('#dwarves .dwarf img')).toHaveCount(2)
 })
 
-test('stats page shows global community totals and episode breakdown', async ({ page }) => {
+test('stats page shows global community totals, lifetime aggregates and episode breakdown', async ({
+  page,
+}) => {
   await page.route('**/api/stats', (route) =>
     route.fulfill({
       json: {
@@ -103,6 +105,24 @@ test('stats page shows global community totals and episode breakdown', async ({ 
           { episode: 0, submissions: 12, totalScore: 1200000, averageScore: 100000, bestScore: 200000 },
           { episode: 25, submissions: 8, totalScore: 2256789, averageScore: 282099, bestScore: 500000 },
         ],
+        lifetime: {
+          players: 9,
+          playMs: 7384000,
+          dwarfMs: [3000000, 4384000],
+          kills: 4321,
+          dwarfKills: [3000, 1321],
+          bossKills: 9,
+          episodesCompleted: 5,
+          completedEpisodes: { Forest2: 3, Mines: 2 },
+          deaths: 11,
+          gameOvers: 4,
+          roomsVisited: 777,
+          itemsCollected: 88,
+          secretGems: 12,
+          shopPurchases: 15,
+          goldSpent: 23400,
+          bestScore: 600000,
+        },
       },
     }),
   )
@@ -110,6 +130,31 @@ test('stats page shows global community totals and episode breakdown', async ({ 
   await expect(page.locator('#global-loading')).toBeHidden()
   await expect(page.locator('#global-unavailable')).toBeHidden()
   await expect(page.locator('#global-content')).toBeVisible()
+  await expect(page.locator('#global-stat-play')).toHaveText('2h 3m 4s')
+  await expect(page.locator('#global-stat-kills')).toHaveText('4,321')
+  await expect(page.locator('#global-stat-boss-kills')).toHaveText('9')
+  await expect(page.locator('#global-stat-episodes')).toHaveText('5')
+  await expect(page.locator('#global-stat-deaths')).toHaveText('11')
+  await expect(page.locator('#global-stat-game-overs')).toHaveText('4')
+  await expect(page.locator('#global-stat-rooms')).toHaveText('777')
+  await expect(page.locator('#global-stat-items')).toHaveText('88')
+  await expect(page.locator('#global-stat-secret-gems')).toHaveText('12')
+  await expect(page.locator('#global-stat-purchases')).toHaveText('15')
+  await expect(page.locator('#global-stat-gold-spent')).toHaveText('23,400')
+  await expect(page.locator('#global-stat-best-score')).toHaveText('600,000')
+  const globalDwarfOne = page.locator('#global-dwarves .dwarf[data-dwarf="1"]')
+  const globalDwarfTwo = page.locator('#global-dwarves .dwarf[data-dwarf="2"]')
+  await expect(page.locator('#global-dwarves .dwarf')).toHaveCount(2)
+  await expect(globalDwarfOne.locator('dd[data-field="time"]')).toHaveText('50m 0s')
+  await expect(globalDwarfOne.locator('dd[data-field="kills"]')).toHaveText('3,000')
+  await expect(globalDwarfTwo.locator('dd[data-field="time"]')).toHaveText('1h 13m 4s')
+  await expect(globalDwarfTwo.locator('dd[data-field="kills"]')).toHaveText('1,321')
+  const completedRows = page.locator('#global-completed-body tr')
+  await expect(completedRows).toHaveCount(2)
+  await expect(completedRows.nth(0)).toContainText('Moon walk')
+  await expect(completedRows.nth(0)).toContainText('3')
+  await expect(completedRows.nth(1)).toContainText('Old mine')
+  await expect(completedRows.nth(1)).toContainText('2')
   await expect(page.locator('#global-players')).toHaveText('12')
   await expect(page.locator('#global-submissions')).toHaveText('20')
   await expect(page.locator('#global-total-score')).toHaveText('3,456,789')

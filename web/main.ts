@@ -5,6 +5,7 @@ import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, fini
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
 import { PlayerStats } from './playerStats'
+import { StatsSync } from './statsSync'
 import { Cheat, CheatInput } from './cheats'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
@@ -311,6 +312,7 @@ class Game extends Phaser.Scene {
   private over = false
   private stats!: GameStats
   private lifetime = new PlayerStats()
+  private statsSync = new StatsSync(() => this.lifetime.snapshot())
   private settings = new Settings()
   private scores = new HighScores()
   private cheatInput = new CheatInput()
@@ -443,6 +445,7 @@ class Game extends Phaser.Scene {
     }
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
+    this.statsSync.start()
     preloadBase()
     onImageLoad(() => {
       if (!this.started) return
@@ -1455,6 +1458,7 @@ class Game extends Phaser.Scene {
         .then((token) => {
           if (token) return submitGlobalScore({ ...submission, token })
         })
+      void this.statsSync.flush()
     }
     this.scoreState = 'showing'
     this.redrawOverlay()
@@ -1475,6 +1479,7 @@ class Game extends Phaser.Scene {
       this.inv.dwarf === 2 ? 2 : 1,
       this.inv.score,
     )
+    void this.statsSync.flush()
     if (index + 1 < 26) {
       writeCarry({
         from: index,
