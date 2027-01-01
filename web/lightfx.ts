@@ -123,6 +123,8 @@ export function coolFire(source: Uint8Array) {
   return target
 }
 
-export const FIRE_PALETTE: RGB[] = Array.from({ length: 256 }, (_, i) =>
-  i >= 128 ? [255, 255, 255] : i < 64 ? [i, i >> 2, 0] : [i, i >> 1, 0],
-)
+export const FIRE_PALETTE: RGB[] = Array.from({ length: 256 }, (_, i) => [
+  Math.min(255, i * 3),
+  Math.min(255, Math.max(0, i * 2 - 40)),
+  Math.min(255, Math.max(0, i - 64)),
+])
