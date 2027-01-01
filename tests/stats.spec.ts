@@ -45,11 +45,13 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
         dwarfMs: [1200000, 2523000],
         kills: 1234,
         dwarfKills: [1000, 234],
+        killsByEnemy: { Orc: 700, Bat: 500, '-bb-_Golem': 2 },
         bossKills: 12,
         episodesCompleted: 3,
         dwarfEpisodesCompleted: [2, 1],
         completedEpisodes: { Forest2: 2, Mines: 1 },
         deaths: 5,
+        deathsByCause: { Orc: 3, Hazards: 2 },
         gameOvers: 2,
         roomsVisited: 321,
         itemsCollected: 45,
@@ -74,6 +76,7 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
   await expect(page.locator('#stat-boss-kills')).toHaveText('12')
   await expect(page.locator('#stat-episodes')).toHaveText('3')
   await expect(page.locator('#stat-deaths')).toHaveText('5')
+  await expect(page.locator('#stat-top-death')).toHaveText('Orc (3)')
   await expect(page.locator('#stat-game-overs')).toHaveText('2')
   await expect(page.locator('#stat-rooms')).toHaveText('321')
   await expect(page.locator('#stat-items')).toHaveText('45')
@@ -95,6 +98,24 @@ test('stats page renders saved lifetime totals, dwarves and completed episodes',
   await expect(page.locator('#dwarves .dwarf[data-dwarf="2"] dd[data-field="episodes"]')).toHaveText('1')
   await expect(page.locator('#episodes-empty')).toBeHidden()
   await expect(page.locator('#episodes-wrap')).toBeVisible()
+  await expect(page.locator('#enemies-empty')).toBeHidden()
+  await expect(page.locator('#enemies-wrap')).toBeVisible()
+  const enemyRows = page.locator('#enemies-body tr')
+  await expect(enemyRows).toHaveCount(3)
+  await expect(enemyRows.nth(0)).toContainText('Orc')
+  await expect(enemyRows.nth(0)).toContainText('700')
+  await expect(enemyRows.nth(1)).toContainText('Bat')
+  await expect(enemyRows.nth(1)).toContainText('500')
+  await expect(enemyRows.nth(2)).toContainText('Golem')
+  await expect(enemyRows.nth(2)).toContainText('2')
+  await expect(page.locator('#death-causes-empty')).toBeHidden()
+  await expect(page.locator('#death-causes-wrap')).toBeVisible()
+  const causeRows = page.locator('#death-causes-body tr')
+  await expect(causeRows).toHaveCount(2)
+  await expect(causeRows.nth(0)).toContainText('Orc')
+  await expect(causeRows.nth(0)).toContainText('3')
+  await expect(causeRows.nth(1)).toContainText('Hazards')
+  await expect(causeRows.nth(1)).toContainText('2')
   const rows = page.locator('#episodes-body tr')
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText('Moon walk')
@@ -135,11 +156,13 @@ test('stats page shows global community totals, lifetime aggregates and episode 
           dwarfMs: [3000000, 4384000],
           kills: 4321,
           dwarfKills: [3000, 1321],
+          killsByEnemy: { Bat: 2500, Orc: 1821 },
           dwarfEpisodesCompleted: [4, 1],
           bossKills: 9,
           episodesCompleted: 5,
           completedEpisodes: { Forest2: 3, Mines: 2 },
           deaths: 11,
+          deathsByCause: { Hazards: 6, Archer: 5 },
           gameOvers: 4,
           roomsVisited: 777,
           itemsCollected: 88,
@@ -167,6 +190,7 @@ test('stats page shows global community totals, lifetime aggregates and episode 
   await expect(page.locator('#global-stat-boss-kills')).toHaveText('9')
   await expect(page.locator('#global-stat-episodes')).toHaveText('5')
   await expect(page.locator('#global-stat-deaths')).toHaveText('11')
+  await expect(page.locator('#global-stat-top-death')).toHaveText('Hazards (6)')
   await expect(page.locator('#global-stat-game-overs')).toHaveText('4')
   await expect(page.locator('#global-stat-rooms')).toHaveText('777')
   await expect(page.locator('#global-stat-items')).toHaveText('88')
@@ -195,6 +219,18 @@ test('stats page shows global community totals, lifetime aggregates and episode 
   await expect(completedRows.nth(0)).toContainText('3')
   await expect(completedRows.nth(1)).toContainText('Old mine')
   await expect(completedRows.nth(1)).toContainText('2')
+  const globalEnemyRows = page.locator('#global-enemies-body tr')
+  await expect(globalEnemyRows).toHaveCount(2)
+  await expect(globalEnemyRows.nth(0)).toContainText('Bat')
+  await expect(globalEnemyRows.nth(0)).toContainText('2,500')
+  await expect(globalEnemyRows.nth(1)).toContainText('Orc')
+  await expect(globalEnemyRows.nth(1)).toContainText('1,821')
+  const globalCauseRows = page.locator('#global-death-causes-body tr')
+  await expect(globalCauseRows).toHaveCount(2)
+  await expect(globalCauseRows.nth(0)).toContainText('Hazards')
+  await expect(globalCauseRows.nth(0)).toContainText('6')
+  await expect(globalCauseRows.nth(1)).toContainText('Archer')
+  await expect(globalCauseRows.nth(1)).toContainText('5')
   const globalPurchaseRows = page.locator('#global-purchases-body tr')
   await expect(globalPurchaseRows).toHaveCount(3)
   await expect(globalPurchaseRows.nth(0)).toContainText('Brave Ring')
@@ -249,6 +285,8 @@ test('stats page ignores corrupt storage and escapes episode names', async ({ pa
   )
   await page.reload()
   await expect(page.locator('#empty')).toBeHidden()
+  await expect(page.locator('#enemies-empty')).toBeVisible()
+  await expect(page.locator('#death-causes-empty')).toBeVisible()
   const rows = page.locator('#episodes-body tr')
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('<img src=x onerror=window.hacked=1>')
@@ -261,7 +299,7 @@ async function serveFinish(page: Page) {
     try {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return await route.abort()
-      const response = await page.request.get(local + url.pathname.slice(1))
+      const response = await page.request.get(local + url.pathname.slice(1) + url.search)
       if (url.pathname !== '/game/episode0.json') return await route.fulfill({ response })
       const ep: Episode = await response.json()
       const room = ep.rooms[ep.start]
@@ -304,7 +342,7 @@ test('deaths from a hazard are saved and a final life counts as a game over', as
     try {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return await route.abort()
-      const response = await page.request.get(local + url.pathname.slice(1))
+      const response = await page.request.get(local + url.pathname.slice(1) + url.search)
       if (url.pathname !== '/game/episode0.json') return await route.fulfill({ response })
       const ep: Episode = await response.json()
       const room = ep.rooms[ep.start]
@@ -334,4 +372,5 @@ test('deaths from a hazard are saved and a final life counts as a game over', as
   expect(saved.dwarfMs[0]).toBeGreaterThan(0)
   expect(saved.dwarfMs[1]).toBe(0)
   expect(saved.bestScore).toBeGreaterThanOrEqual(0)
+  expect(saved.deathsByCause).toEqual({ Hazards: 2 })
 })

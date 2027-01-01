@@ -31,6 +31,19 @@ const titles: Record<string, string> = {
   '29-05-2004New6': 'Two Trees',
 }
 
+const enemyTitles: Record<string, string> = {
+  WoodArcher: 'Wood archer',
+  Lepr: 'Leprechaun',
+  '-bb-_Bee': 'Giant bee',
+  '-bb-_Golem': 'Golem',
+  '-bb-_Golem2': 'Elder golem',
+  '-bb-_Gribarus': 'Gribarus',
+  '-bb-_Knight': 'Black knight',
+  '-bb-_Triton': 'Triton',
+  Hazards: 'Hazards',
+  Unknown: 'Unknown',
+}
+
 const episodeNames = Object.keys(titles)
 
 export function episodeTitle(episode: Pick<Episode, 'name' | 'title'> | World['episodes'][number]) {
@@ -40,4 +53,8 @@ export function episodeTitle(episode: Pick<Episode, 'name' | 'title'> | World['e
 export function episodeTitleAt(index: number) {
   const name = episodeNames[index]
   return name ? titles[name] : `Episode ${index + 1}`
+}
+
+export function enemyTitle(name: string) {
+  return enemyTitles[name] ?? name
 }

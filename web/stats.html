@@ -152,6 +152,7 @@ footer p { margin: 10px 0 0 }
         <div class="card"><span class="label">Bosses defeated</span><strong id="stat-boss-kills">0</strong></div>
         <div class="card"><span class="label">Episodes completed</span><strong id="stat-episodes">0</strong></div>
         <div class="card"><span class="label">Deaths</span><strong id="stat-deaths">0</strong></div>
+        <div class="card"><span class="label">Most common cause of death</span><strong id="stat-top-death">None</strong></div>
         <div class="card"><span class="label">Game overs</span><strong id="stat-game-overs">0</strong></div>
         <div class="card"><span class="label">Rooms visited</span><strong id="stat-rooms">0</strong></div>
         <div class="card"><span class="label">Items collected</span><strong id="stat-items">0</strong></div>
@@ -170,6 +171,26 @@ footer p { margin: 10px 0 0 }
     <section aria-labelledby="dwarves-title">
       <h2 id="dwarves-title">By dwarf</h2>
       <div class="dwarves" id="dwarves"></div>
+    </section>
+    <section aria-labelledby="enemies-title">
+      <h2 id="enemies-title">Enemies defeated</h2>
+      <p class="empty" id="enemies-empty">No enemies defeated yet.</p>
+      <div class="table-wrap" id="enemies-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Enemy</th><th scope="col">Defeated</th></tr></thead>
+          <tbody id="enemies-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section aria-labelledby="death-causes-title">
+      <h2 id="death-causes-title">Causes of death</h2>
+      <p class="empty" id="death-causes-empty">No deaths recorded yet.</p>
+      <div class="table-wrap" id="death-causes-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Cause</th><th scope="col">Deaths</th></tr></thead>
+          <tbody id="death-causes-body"></tbody>
+        </table>
+      </div>
     </section>
     <section aria-labelledby="episodes-title">
       <h2 id="episodes-title">Episodes completed</h2>
@@ -204,6 +225,7 @@ footer p { margin: 10px 0 0 }
           <div class="card"><span class="label">Bosses defeated</span><strong id="global-stat-boss-kills">0</strong></div>
           <div class="card"><span class="label">Episodes completed</span><strong id="global-stat-episodes">0</strong></div>
           <div class="card"><span class="label">Deaths</span><strong id="global-stat-deaths">0</strong></div>
+          <div class="card"><span class="label">Most common cause of death</span><strong id="global-stat-top-death">None</strong></div>
           <div class="card"><span class="label">Game overs</span><strong id="global-stat-game-overs">0</strong></div>
           <div class="card"><span class="label">Rooms visited</span><strong id="global-stat-rooms">0</strong></div>
           <div class="card"><span class="label">Items collected</span><strong id="global-stat-items">0</strong></div>
@@ -220,6 +242,22 @@ footer p { margin: 10px 0 0 }
         </div>
         <h3>By dwarf</h3>
         <div class="dwarves" id="global-dwarves"></div>
+        <h3>Enemies defeated</h3>
+        <p class="empty" id="global-enemies-empty">No enemies defeated yet.</p>
+        <div class="table-wrap" id="global-enemies-wrap" hidden>
+          <table>
+            <thead><tr><th scope="col">Enemy</th><th scope="col">Defeated</th></tr></thead>
+            <tbody id="global-enemies-body"></tbody>
+          </table>
+        </div>
+        <h3>Causes of death</h3>
+        <p class="empty" id="global-death-causes-empty">No deaths recorded yet.</p>
+        <div class="table-wrap" id="global-death-causes-wrap" hidden>
+          <table>
+            <thead><tr><th scope="col">Cause</th><th scope="col">Deaths</th></tr></thead>
+            <tbody id="global-death-causes-body"></tbody>
+          </table>
+        </div>
         <h3>Episodes completed</h3>
         <p class="empty" id="global-completed-empty">No episodes completed yet.</p>
         <div class="table-wrap" id="global-completed-wrap" hidden>

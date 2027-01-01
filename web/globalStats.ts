@@ -14,11 +14,13 @@ export interface GlobalLifetimeStats {
   dwarfMs: [number, number]
   kills: number
   dwarfKills: [number, number]
+  killsByEnemy: Record<string, number>
   dwarfEpisodesCompleted: [number, number]
   bossKills: number
   episodesCompleted: number
   completedEpisodes: Record<string, number>
   deaths: number
+  deathsByCause: Record<string, number>
   gameOvers: number
   roomsVisited: number
   itemsCollected: number
@@ -85,11 +87,13 @@ function isLifetimeStats(value: unknown): value is GlobalLifetimeStats {
     isPair(value.dwarfMs) &&
     isCount(value.kills) &&
     isPair(value.dwarfKills) &&
+    isCompletedEpisodes(value.killsByEnemy) &&
     isPair(value.dwarfEpisodesCompleted) &&
     isCount(value.bossKills) &&
     isCount(value.episodesCompleted) &&
     isCompletedEpisodes(value.completedEpisodes) &&
     isCount(value.deaths) &&
+    isCompletedEpisodes(value.deathsByCause) &&
     isCount(value.gameOvers) &&
     isCount(value.roomsVisited) &&
     isCount(value.itemsCollected) &&

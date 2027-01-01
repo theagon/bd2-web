@@ -1041,6 +1041,8 @@ test('seeking and drainGold projectiles ignore the player on the death tick', ()
   combat.shots.now = 16
   combat.tick(false)
   expect(inv.hp).toBeLessThanOrEqual(0)
+  expect(combat.consumeDeathCause()).toBe('Orc')
+  expect(combat.consumeDeathCause()).toBe('Unknown')
   expect(inv.score).toBe(1000)
   expect(combat.popups.count).toBe(0)
   expect(seeker.angle).toBe(0)

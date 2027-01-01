@@ -7,11 +7,13 @@ export interface PlayerStatsData {
   dwarfMs: [number, number]
   kills: number
   dwarfKills: [number, number]
+  killsByEnemy: Record<string, number>
   bossKills: number
   episodesCompleted: number
   dwarfEpisodesCompleted: [number, number]
   completedEpisodes: Record<string, number>
   deaths: number
+  deathsByCause: Record<string, number>
   gameOvers: number
   roomsVisited: number
   itemsCollected: number
@@ -73,11 +75,13 @@ function normalize(raw: unknown): PlayerStatsData {
     dwarfMs: pair(value.dwarfMs),
     kills: amount(value.kills),
     dwarfKills: pair(value.dwarfKills),
+    killsByEnemy: namedCounts(value.killsByEnemy),
     bossKills: amount(value.bossKills),
     episodesCompleted: amount(value.episodesCompleted),
     dwarfEpisodesCompleted: pair(value.dwarfEpisodesCompleted),
     completedEpisodes,
     deaths: amount(value.deaths),
+    deathsByCause: namedCounts(value.deathsByCause),
     gameOvers: amount(value.gameOvers),
     roomsVisited: amount(value.roomsVisited),
     itemsCollected: amount(value.itemsCollected),
@@ -112,12 +116,14 @@ export function hasRecordedStats(data: PlayerStatsData) {
     data.kills > 0 ||
     data.dwarfKills[0] > 0 ||
     data.dwarfKills[1] > 0 ||
+    Object.keys(data.killsByEnemy).length > 0 ||
     data.bossKills > 0 ||
     data.episodesCompleted > 0 ||
     data.dwarfEpisodesCompleted[0] > 0 ||
     data.dwarfEpisodesCompleted[1] > 0 ||
     Object.keys(data.completedEpisodes).length > 0 ||
     data.deaths > 0 ||
+    Object.keys(data.deathsByCause).length > 0 ||
     data.gameOvers > 0 ||
     data.roomsVisited > 0 ||
     data.itemsCollected > 0 ||
@@ -158,8 +164,10 @@ export class PlayerStats {
       ...this.data,
       dwarfMs: [...this.data.dwarfMs] as [number, number],
       dwarfKills: [...this.data.dwarfKills] as [number, number],
+      killsByEnemy: { ...this.data.killsByEnemy },
       dwarfEpisodesCompleted: [...this.data.dwarfEpisodesCompleted] as [number, number],
       completedEpisodes: { ...this.data.completedEpisodes },
+      deathsByCause: { ...this.data.deathsByCause },
       purchasedItems: { ...this.data.purchasedItems },
     }
   }
@@ -204,9 +212,10 @@ export class PlayerStats {
     }
   }
 
-  kill(dwarf: DwarfId, boss = false) {
+  kill(dwarf: DwarfId, boss = false, enemy = '') {
     this.data.kills++
     this.data.dwarfKills[this.index(dwarf)]++
+    if (enemy) this.data.killsByEnemy[enemy] = (this.data.killsByEnemy[enemy] ?? 0) + 1
     if (boss) this.data.bossKills++
     this.touch()
   }
@@ -221,8 +230,9 @@ export class PlayerStats {
     this.touch()
   }
 
-  death(dwarf: DwarfId, score: number, gameOver: boolean) {
+  death(dwarf: DwarfId, score: number, gameOver: boolean, cause = '') {
     this.data.deaths++
+    if (cause) this.data.deathsByCause[cause] = (this.data.deathsByCause[cause] ?? 0) + 1
     if (gameOver) this.data.gameOvers++
     this.data.bestScore = Math.max(this.data.bestScore, amount(score))
     this.touch()

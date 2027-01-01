@@ -57,6 +57,7 @@ const OPTIONAL_LIFETIME_COUNTERS = new Set([
 ])
 const MAX_COMPLETED_EPISODES = 64
 const MAX_PURCHASED_ITEMS = 64
+const MAX_NAMED_COUNTS = 64
 const EPISODE_NAME_PATTERN = /^[\p{L}\p{N}_\- ]{1,64}$/u
 
 function isCount(value) {
@@ -107,8 +108,14 @@ export function normalizeStatsSnapshot(value) {
   if (!completedEpisodes) return null
   const purchasedItems = parseNamedCounts(value.purchasedItems, MAX_PURCHASED_ITEMS, {})
   if (!purchasedItems) return null
+  const killsByEnemy = parseNamedCounts(value.killsByEnemy, MAX_NAMED_COUNTS, {})
+  if (!killsByEnemy) return null
+  const deathsByCause = parseNamedCounts(value.deathsByCause, MAX_NAMED_COUNTS, {})
+  if (!deathsByCause) return null
   snapshot.completedEpisodes = completedEpisodes
   snapshot.purchasedItems = purchasedItems
+  snapshot.killsByEnemy = killsByEnemy
+  snapshot.deathsByCause = deathsByCause
   return snapshot
 }
 
@@ -302,11 +309,13 @@ export function formatGlobalStats(live, snapshots = []) {
     dwarfMs: [0, 0],
     kills: 0,
     dwarfKills: [0, 0],
+    killsByEnemy: {},
     dwarfEpisodesCompleted: [0, 0],
     bossKills: 0,
     episodesCompleted: 0,
     completedEpisodes: {},
     deaths: 0,
+    deathsByCause: {},
     gameOvers: 0,
     roomsVisited: 0,
     itemsCollected: 0,
@@ -324,6 +333,8 @@ export function formatGlobalStats(live, snapshots = []) {
   }
   const completedTotals = new Map()
   const purchaseTotals = new Map()
+  const enemyKillTotals = new Map()
+  const deathCauseTotals = new Map()
   for (const snapshot of snapshots) {
     for (const field of LIFETIME_COUNTERS) {
       if (field === 'bestScore') continue
@@ -353,12 +364,32 @@ export function formatGlobalStats(live, snapshots = []) {
         purchaseTotals.set(name, cappedAdd(purchaseTotals.get(name) ?? 0, count))
       }
     }
+    const enemyKills = snapshot.killsByEnemy
+    if (enemyKills && typeof enemyKills === 'object' && !Array.isArray(enemyKills)) {
+      for (const [name, count] of Object.entries(enemyKills)) {
+        if (!isCount(count) || count <= 0) continue
+        enemyKillTotals.set(name, cappedAdd(enemyKillTotals.get(name) ?? 0, count))
+      }
+    }
+    const deathCauses = snapshot.deathsByCause
+    if (deathCauses && typeof deathCauses === 'object' && !Array.isArray(deathCauses)) {
+      for (const [name, count] of Object.entries(deathCauses)) {
+        if (!isCount(count) || count <= 0) continue
+        deathCauseTotals.set(name, cappedAdd(deathCauseTotals.get(name) ?? 0, count))
+      }
+    }
   }
   lifetime.completedEpisodes = Object.fromEntries(
     [...completedTotals].sort(([left], [right]) => left.localeCompare(right)),
   )
   lifetime.purchasedItems = Object.fromEntries(
     [...purchaseTotals].sort(([left], [right]) => left.localeCompare(right)),
+  )
+  lifetime.killsByEnemy = Object.fromEntries(
+    [...enemyKillTotals].sort(([left], [right]) => left.localeCompare(right)),
+  )
+  lifetime.deathsByCause = Object.fromEntries(
+    [...deathCauseTotals].sort(([left], [right]) => left.localeCompare(right)),
   )
   return {
     players: players.size,

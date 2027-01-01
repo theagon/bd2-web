@@ -8,7 +8,7 @@ import {
   type PlayerStatsData,
 } from './playerStats'
 import { productTitle } from './products'
-import { episodeTitle, episodeTitleAt } from './titles'
+import { enemyTitle, episodeTitle, episodeTitleAt } from './titles'
 
 function byId<T extends HTMLElement>(id: string) {
   const element = document.getElementById(id)
@@ -18,6 +18,12 @@ function byId<T extends HTMLElement>(id: string) {
 
 const empty = byId<HTMLParagraphElement>('empty')
 const dwarves = byId<HTMLDivElement>('dwarves')
+const enemiesEmpty = byId<HTMLParagraphElement>('enemies-empty')
+const enemiesWrap = byId<HTMLDivElement>('enemies-wrap')
+const enemiesBody = byId<HTMLTableSectionElement>('enemies-body')
+const deathCausesEmpty = byId<HTMLParagraphElement>('death-causes-empty')
+const deathCausesWrap = byId<HTMLDivElement>('death-causes-wrap')
+const deathCausesBody = byId<HTMLTableSectionElement>('death-causes-body')
 const episodesEmpty = byId<HTMLParagraphElement>('episodes-empty')
 const episodesWrap = byId<HTMLDivElement>('episodes-wrap')
 const episodesBody = byId<HTMLTableSectionElement>('episodes-body')
@@ -28,6 +34,12 @@ const globalLoading = byId<HTMLParagraphElement>('global-loading')
 const globalUnavailable = byId<HTMLParagraphElement>('global-unavailable')
 const globalContent = byId<HTMLDivElement>('global-content')
 const globalDwarves = byId<HTMLDivElement>('global-dwarves')
+const globalEnemiesEmpty = byId<HTMLParagraphElement>('global-enemies-empty')
+const globalEnemiesWrap = byId<HTMLDivElement>('global-enemies-wrap')
+const globalEnemiesBody = byId<HTMLTableSectionElement>('global-enemies-body')
+const globalDeathCausesEmpty = byId<HTMLParagraphElement>('global-death-causes-empty')
+const globalDeathCausesWrap = byId<HTMLDivElement>('global-death-causes-wrap')
+const globalDeathCausesBody = byId<HTMLTableSectionElement>('global-death-causes-body')
 const globalCompletedEmpty = byId<HTMLParagraphElement>('global-completed-empty')
 const globalCompletedWrap = byId<HTMLDivElement>('global-completed-wrap')
 const globalCompletedBody = byId<HTMLTableSectionElement>('global-completed-body')
@@ -88,6 +100,13 @@ function countRows(counts: Record<string, number>, titleFor: (name: string) => s
   return entries
 }
 
+function topLabel(counts: Record<string, number>, titleFor: (name: string) => string) {
+  const rows = countRows(counts, titleFor)
+  if (!rows.length) return 'None'
+  const [name, count] = rows[0]
+  return `${titleFor(name)} (${formatNumber(count)})`
+}
+
 function renderDwarves(
   container: HTMLDivElement,
   times: [number, number],
@@ -142,6 +161,7 @@ function render(data: PlayerStatsData) {
   setText('stat-boss-kills', formatNumber(data.bossKills))
   setText('stat-episodes', formatNumber(data.episodesCompleted))
   setText('stat-deaths', formatNumber(data.deaths))
+  setText('stat-top-death', topLabel(data.deathsByCause, enemyTitle))
   setText('stat-game-overs', formatNumber(data.gameOvers))
   setText('stat-rooms', formatNumber(data.roomsVisited))
   setText('stat-items', formatNumber(data.itemsCollected))
@@ -157,6 +177,15 @@ function render(data: PlayerStatsData) {
   setText('stat-best-score', formatNumber(data.bestScore))
 
   renderDwarves(dwarves, data.dwarfMs, data.dwarfKills, data.dwarfEpisodesCompleted)
+  renderCountTable(enemiesEmpty, enemiesWrap, enemiesBody, data.killsByEnemy, enemyTitle, 'enemy')
+  renderCountTable(
+    deathCausesEmpty,
+    deathCausesWrap,
+    deathCausesBody,
+    data.deathsByCause,
+    enemyTitle,
+    'cause',
+  )
   renderCountTable(
     episodesEmpty,
     episodesWrap,
@@ -193,6 +222,7 @@ function renderGlobal(data: GlobalStats) {
   setText('global-stat-boss-kills', formatNumber(lifetime.bossKills))
   setText('global-stat-episodes', formatNumber(lifetime.episodesCompleted))
   setText('global-stat-deaths', formatNumber(lifetime.deaths))
+  setText('global-stat-top-death', topLabel(lifetime.deathsByCause, enemyTitle))
   setText('global-stat-game-overs', formatNumber(lifetime.gameOvers))
   setText('global-stat-rooms', formatNumber(lifetime.roomsVisited))
   setText('global-stat-items', formatNumber(lifetime.itemsCollected))
@@ -211,6 +241,22 @@ function renderGlobal(data: GlobalStats) {
     lifetime.dwarfMs,
     lifetime.dwarfKills,
     lifetime.dwarfEpisodesCompleted,
+  )
+  renderCountTable(
+    globalEnemiesEmpty,
+    globalEnemiesWrap,
+    globalEnemiesBody,
+    lifetime.killsByEnemy,
+    enemyTitle,
+    'enemy',
+  )
+  renderCountTable(
+    globalDeathCausesEmpty,
+    globalDeathCausesWrap,
+    globalDeathCausesBody,
+    lifetime.deathsByCause,
+    enemyTitle,
+    'cause',
   )
   renderCountTable(
     globalCompletedEmpty,

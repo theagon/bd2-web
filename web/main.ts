@@ -550,7 +550,7 @@ class Game extends Phaser.Scene {
       world,
       e,
       this.lighting,
-      (dwarf, boss) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss),
+      (dwarf, boss, enemy) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss, enemy),
     )
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
@@ -3744,7 +3744,12 @@ class Game extends Phaser.Scene {
     if (this.inv.hp <= 0) {
       this.handleDeath()
       this.stats.death(h.room)
-      this.lifetime.death(this.inv.dwarf === 2 ? 2 : 1, this.inv.score, this.over)
+      this.lifetime.death(
+        this.inv.dwarf === 2 ? 2 : 1,
+        this.inv.score,
+        this.over,
+        this.combat.consumeDeathCause(),
+      )
     }
     this.combat.finish()
     if (old !== state() || weapon !== this.inv.weapon) this.showHud()

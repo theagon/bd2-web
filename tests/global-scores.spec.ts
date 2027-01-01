@@ -213,11 +213,13 @@ const emptyLifetime = {
   dwarfMs: [0, 0],
   kills: 0,
   dwarfKills: [0, 0],
+  killsByEnemy: {},
   dwarfEpisodesCompleted: [0, 0],
   bossKills: 0,
   episodesCompleted: 0,
   completedEpisodes: {},
   deaths: 0,
+  deathsByCause: {},
   gameOvers: 0,
   roomsVisited: 0,
   itemsCollected: 0,
@@ -240,11 +242,13 @@ function snapshot(overrides: Record<string, unknown> = {}) {
     dwarfMs: [600, 400],
     kills: 3,
     dwarfKills: [2, 1],
+    killsByEnemy: { Bat: 2, Orc: 1 },
     bossKills: 1,
     episodesCompleted: 1,
     dwarfEpisodesCompleted: [1, 0],
     completedEpisodes: { Forest2: 1 },
     deaths: 1,
+    deathsByCause: { Orc: 1 },
     gameOvers: 0,
     roomsVisited: 10,
     itemsCollected: 5,
@@ -321,11 +325,13 @@ test('formatGlobalStats sums lifetime snapshots and takes the best score', () =>
     dwarfMs: [800, 2700],
     kills: 7,
     dwarfKills: [2, 5],
+    killsByEnemy: { Bat: 4, Orc: 2 },
     dwarfEpisodesCompleted: [2, 0],
     bossKills: 2,
     episodesCompleted: 2,
     completedEpisodes: { Forest2: 3, Mines: 1, Mines2: 3 },
     deaths: 2,
+    deathsByCause: { Orc: 2 },
     gameOvers: 0,
     roomsVisited: 35,
     itemsCollected: 10,
@@ -371,6 +377,12 @@ test('parseStatsSync validates clients and lifetime snapshots', () => {
   expect(
     parseStatsSync({ client, stats: snapshot({ dwarfEpisodesCompleted: [1] }) }),
   ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ killsByEnemy: { '<img>': 1 } }) }),
+  ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ deathsByCause: { Orc: 0 } }) }),
+  ).toHaveProperty('error')
   const legacy = snapshot()
   for (const field of [
     'keysCollected',
@@ -381,6 +393,8 @@ test('parseStatsSync validates clients and lifetime snapshots', () => {
     'moneyWon',
     'purchasedItems',
     'dwarfEpisodesCompleted',
+    'killsByEnemy',
+    'deathsByCause',
   ]) {
     delete (legacy as Record<string, unknown>)[field]
   }
@@ -395,6 +409,8 @@ test('parseStatsSync validates clients and lifetime snapshots', () => {
       moneyWon: 0,
       purchasedItems: {},
       dwarfEpisodesCompleted: [0, 0],
+      killsByEnemy: {},
+      deathsByCause: {},
     }),
   })
 })
@@ -730,11 +746,13 @@ test('stats API aggregates visible live scores and synced lifetime stats', async
         dwarfMs: [800, 2700],
         kills: 8,
         dwarfKills: [2, 5],
+        killsByEnemy: { Bat: 4, Orc: 2 },
         dwarfEpisodesCompleted: [2, 0],
         bossKills: 2,
         episodesCompleted: 2,
         completedEpisodes: { Forest2: 2, Mines2: 3 },
         deaths: 2,
+        deathsByCause: { Orc: 2 },
         gameOvers: 0,
         roomsVisited: 35,
         itemsCollected: 10,
