@@ -10,6 +10,7 @@ import {
   REPEATED_CLIENT_WINDOW_MS,
   SUSPICIOUS_FLAGS,
   formatBoard,
+  formatGlobalStats,
   isPlausibleName,
   isPlausibleScore,
   isPlausibleScoreRate,
@@ -477,6 +478,12 @@ const server = createServer(async (req, res) => {
         token: createRunToken(data.episode, tokenSecret, Date.now(), startScore),
         maxScore,
       })
+    }
+    if (url.pathname === '/api/stats') {
+      if (req.method !== 'GET') {
+        return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
+      }
+      return send(res, 200, formatGlobalStats(live))
     }
     if (url.pathname === '/api/scores') {
       if (req.method === 'GET') return send(res, 200, formatBoard(seed, live))

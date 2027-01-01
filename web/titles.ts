@@ -31,6 +31,13 @@ const titles: Record<string, string> = {
   '29-05-2004New6': 'Two Trees',
 }
 
+const episodeNames = Object.keys(titles)
+
 export function episodeTitle(episode: Pick<Episode, 'name' | 'title'> | World['episodes'][number]) {
   return episode.title || titles[episode.name] || episode.name
+}
+
+export function episodeTitleAt(index: number) {
+  const name = episodeNames[index]
+  return name ? titles[name] : `Episode ${index + 1}`
 }
