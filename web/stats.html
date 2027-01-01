@@ -155,9 +155,15 @@ footer p { margin: 10px 0 0 }
         <div class="card"><span class="label">Game overs</span><strong id="stat-game-overs">0</strong></div>
         <div class="card"><span class="label">Rooms visited</span><strong id="stat-rooms">0</strong></div>
         <div class="card"><span class="label">Items collected</span><strong id="stat-items">0</strong></div>
+        <div class="card"><span class="label">Keys collected</span><strong id="stat-keys">0</strong></div>
+        <div class="card"><span class="label">Coins collected</span><strong id="stat-coins">0</strong></div>
+        <div class="card"><span class="label">Potions used</span><strong id="stat-potions">0</strong></div>
+        <div class="card"><span class="label">Blocks broken</span><strong id="stat-blocks">0</strong></div>
         <div class="card"><span class="label">Secret gems</span><strong id="stat-secret-gems">0</strong></div>
         <div class="card"><span class="label">Shop purchases</span><strong id="stat-purchases">0</strong></div>
         <div class="card"><span class="label">Gold spent</span><strong id="stat-gold-spent">0</strong></div>
+        <div class="card"><span class="label">Gold gambled</span><strong id="stat-gold-gambled">0</strong></div>
+        <div class="card"><span class="label">Gold won gambling</span><strong id="stat-gold-won">0</strong></div>
         <div class="card"><span class="label">Best score</span><strong id="stat-best-score">0</strong></div>
       </div>
     </section>
@@ -172,6 +178,16 @@ footer p { margin: 10px 0 0 }
         <table>
           <thead><tr><th scope="col">Episode</th><th scope="col">Completions</th></tr></thead>
           <tbody id="episodes-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section aria-labelledby="purchases-title">
+      <h2 id="purchases-title">Items purchased</h2>
+      <p class="empty" id="purchases-empty">No items purchased yet.</p>
+      <div class="table-wrap" id="purchases-wrap" hidden>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Purchases</th></tr></thead>
+          <tbody id="purchases-body"></tbody>
         </table>
       </div>
     </section>
@@ -191,9 +207,15 @@ footer p { margin: 10px 0 0 }
           <div class="card"><span class="label">Game overs</span><strong id="global-stat-game-overs">0</strong></div>
           <div class="card"><span class="label">Rooms visited</span><strong id="global-stat-rooms">0</strong></div>
           <div class="card"><span class="label">Items collected</span><strong id="global-stat-items">0</strong></div>
+          <div class="card"><span class="label">Keys collected</span><strong id="global-stat-keys">0</strong></div>
+          <div class="card"><span class="label">Coins collected</span><strong id="global-stat-coins">0</strong></div>
+          <div class="card"><span class="label">Potions used</span><strong id="global-stat-potions">0</strong></div>
+          <div class="card"><span class="label">Blocks broken</span><strong id="global-stat-blocks">0</strong></div>
           <div class="card"><span class="label">Secret gems</span><strong id="global-stat-secret-gems">0</strong></div>
           <div class="card"><span class="label">Shop purchases</span><strong id="global-stat-purchases">0</strong></div>
           <div class="card"><span class="label">Gold spent</span><strong id="global-stat-gold-spent">0</strong></div>
+          <div class="card"><span class="label">Gold gambled</span><strong id="global-stat-gold-gambled">0</strong></div>
+          <div class="card"><span class="label">Gold won gambling</span><strong id="global-stat-gold-won">0</strong></div>
           <div class="card"><span class="label">Best score</span><strong id="global-stat-best-score">0</strong></div>
         </div>
         <h3>By dwarf</h3>
@@ -204,6 +226,14 @@ footer p { margin: 10px 0 0 }
           <table>
             <thead><tr><th scope="col">Episode</th><th scope="col">Completions</th></tr></thead>
             <tbody id="global-completed-body"></tbody>
+          </table>
+        </div>
+        <h3>Most purchased items</h3>
+        <p class="empty" id="global-purchases-empty">No items purchased yet.</p>
+        <div class="table-wrap" id="global-purchases-wrap" hidden>
+          <table>
+            <thead><tr><th scope="col">Item</th><th scope="col">Purchases</th></tr></thead>
+            <tbody id="global-purchases-body"></tbody>
           </table>
         </div>
         <h3>Hall of Fame scores</h3>

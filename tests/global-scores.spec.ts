@@ -213,6 +213,7 @@ const emptyLifetime = {
   dwarfMs: [0, 0],
   kills: 0,
   dwarfKills: [0, 0],
+  dwarfEpisodesCompleted: [0, 0],
   bossKills: 0,
   episodesCompleted: 0,
   completedEpisodes: {},
@@ -220,9 +221,16 @@ const emptyLifetime = {
   gameOvers: 0,
   roomsVisited: 0,
   itemsCollected: 0,
+  keysCollected: 0,
+  coinsCollected: 0,
+  potionsUsed: 0,
+  blocksBroken: 0,
   secretGems: 0,
   shopPurchases: 0,
+  purchasedItems: {},
   goldSpent: 0,
+  moneyGambled: 0,
+  moneyWon: 0,
   bestScore: 0,
 }
 
@@ -234,14 +242,22 @@ function snapshot(overrides: Record<string, unknown> = {}) {
     dwarfKills: [2, 1],
     bossKills: 1,
     episodesCompleted: 1,
+    dwarfEpisodesCompleted: [1, 0],
     completedEpisodes: { Forest2: 1 },
     deaths: 1,
     gameOvers: 0,
     roomsVisited: 10,
     itemsCollected: 5,
+    keysCollected: 2,
+    coinsCollected: 5,
+    potionsUsed: 1,
+    blocksBroken: 4,
     secretGems: 1,
     shopPurchases: 2,
+    purchasedItems: { Ring1: 1 },
     goldSpent: 300,
+    moneyGambled: 100,
+    moneyWon: 40,
     bestScore: 1200,
     ...overrides,
   }
@@ -295,6 +311,7 @@ test('formatGlobalStats sums lifetime snapshots and takes the best score', () =>
       kills: 4,
       roomsVisited: 25,
       completedEpisodes: { Forest2: 1, Mines2: 3 },
+      purchasedItems: { Ring1: 1, ItemLife: 2 },
       bestScore: 4500,
     }),
   ])
@@ -304,6 +321,7 @@ test('formatGlobalStats sums lifetime snapshots and takes the best score', () =>
     dwarfMs: [800, 2700],
     kills: 7,
     dwarfKills: [2, 5],
+    dwarfEpisodesCompleted: [2, 0],
     bossKills: 2,
     episodesCompleted: 2,
     completedEpisodes: { Forest2: 3, Mines: 1, Mines2: 3 },
@@ -311,9 +329,16 @@ test('formatGlobalStats sums lifetime snapshots and takes the best score', () =>
     gameOvers: 0,
     roomsVisited: 35,
     itemsCollected: 10,
+    keysCollected: 4,
+    coinsCollected: 10,
+    potionsUsed: 2,
+    blocksBroken: 8,
     secretGems: 2,
     shopPurchases: 4,
+    purchasedItems: { ItemLife: 2, Ring1: 2 },
     goldSpent: 600,
+    moneyGambled: 200,
+    moneyWon: 80,
     bestScore: 9000,
   })
 })
@@ -337,6 +362,41 @@ test('parseStatsSync validates clients and lifetime snapshots', () => {
   expect(
     parseStatsSync({ client, stats: snapshot({ completedEpisodes: { Forest2: 0 } }) }),
   ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ purchasedItems: { '<img>': 1 } }) }),
+  ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ purchasedItems: { Ring1: 0 } }) }),
+  ).toHaveProperty('error')
+  expect(
+    parseStatsSync({ client, stats: snapshot({ dwarfEpisodesCompleted: [1] }) }),
+  ).toHaveProperty('error')
+  const legacy = snapshot()
+  for (const field of [
+    'keysCollected',
+    'coinsCollected',
+    'potionsUsed',
+    'blocksBroken',
+    'moneyGambled',
+    'moneyWon',
+    'purchasedItems',
+    'dwarfEpisodesCompleted',
+  ]) {
+    delete (legacy as Record<string, unknown>)[field]
+  }
+  expect(parseStatsSync({ client, stats: legacy })).toEqual({
+    client,
+    stats: snapshot({
+      keysCollected: 0,
+      coinsCollected: 0,
+      potionsUsed: 0,
+      blocksBroken: 0,
+      moneyGambled: 0,
+      moneyWon: 0,
+      purchasedItems: {},
+      dwarfEpisodesCompleted: [0, 0],
+    }),
+  })
 })
 
 test('parseSubmission trims names and rejects invalid submissions', () => {
@@ -646,6 +706,7 @@ test('stats API aggregates visible live scores and synced lifetime stats', async
             dwarfKills: [0, 4],
             roomsVisited: 25,
             completedEpisodes: { Forest2: 1, Mines2: 3 },
+            purchasedItems: { Ring1: 1, ItemLife: 2 },
             bestScore: 12000,
           }),
         })
@@ -669,6 +730,7 @@ test('stats API aggregates visible live scores and synced lifetime stats', async
         dwarfMs: [800, 2700],
         kills: 8,
         dwarfKills: [2, 5],
+        dwarfEpisodesCompleted: [2, 0],
         bossKills: 2,
         episodesCompleted: 2,
         completedEpisodes: { Forest2: 2, Mines2: 3 },
@@ -676,9 +738,16 @@ test('stats API aggregates visible live scores and synced lifetime stats', async
         gameOvers: 0,
         roomsVisited: 35,
         itemsCollected: 10,
+        keysCollected: 4,
+        coinsCollected: 10,
+        potionsUsed: 2,
+        blocksBroken: 8,
         secretGems: 2,
         shopPurchases: 4,
+        purchasedItems: { ItemLife: 2, Ring1: 2 },
         goldSpent: 600,
+        moneyGambled: 200,
+        moneyWon: 80,
         bestScore: 12000,
       },
     })

@@ -9,14 +9,22 @@ export interface PlayerStatsData {
   dwarfKills: [number, number]
   bossKills: number
   episodesCompleted: number
+  dwarfEpisodesCompleted: [number, number]
   completedEpisodes: Record<string, number>
   deaths: number
   gameOvers: number
   roomsVisited: number
   itemsCollected: number
+  keysCollected: number
+  coinsCollected: number
+  potionsUsed: number
+  blocksBroken: number
   secretGems: number
   shopPurchases: number
+  purchasedItems: Record<string, number>
   goldSpent: number
+  moneyGambled: number
+  moneyWon: number
   bestScore: number
 }
 
@@ -45,7 +53,7 @@ function pair(value: unknown): [number, number] {
   return [amount(list[0]), amount(list[1])]
 }
 
-function episodeCounts(value: unknown) {
+function namedCounts(value: unknown) {
   const counts: Record<string, number> = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return counts
   for (const [name, count] of Object.entries(value)) {
@@ -59,7 +67,7 @@ function normalize(raw: unknown): PlayerStatsData {
     raw && typeof raw === 'object' && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {}
-  const completedEpisodes = episodeCounts(value.completedEpisodes)
+  const completedEpisodes = namedCounts(value.completedEpisodes)
   return {
     playMs: amount(value.playMs),
     dwarfMs: pair(value.dwarfMs),
@@ -67,14 +75,22 @@ function normalize(raw: unknown): PlayerStatsData {
     dwarfKills: pair(value.dwarfKills),
     bossKills: amount(value.bossKills),
     episodesCompleted: amount(value.episodesCompleted),
+    dwarfEpisodesCompleted: pair(value.dwarfEpisodesCompleted),
     completedEpisodes,
     deaths: amount(value.deaths),
     gameOvers: amount(value.gameOvers),
     roomsVisited: amount(value.roomsVisited),
     itemsCollected: amount(value.itemsCollected),
+    keysCollected: amount(value.keysCollected),
+    coinsCollected: amount(value.coinsCollected),
+    potionsUsed: amount(value.potionsUsed),
+    blocksBroken: amount(value.blocksBroken),
     secretGems: amount(value.secretGems),
     shopPurchases: amount(value.shopPurchases),
+    purchasedItems: namedCounts(value.purchasedItems),
     goldSpent: amount(value.goldSpent),
+    moneyGambled: amount(value.moneyGambled),
+    moneyWon: amount(value.moneyWon),
     bestScore: amount(value.bestScore),
   }
 }
@@ -98,14 +114,23 @@ export function hasRecordedStats(data: PlayerStatsData) {
     data.dwarfKills[1] > 0 ||
     data.bossKills > 0 ||
     data.episodesCompleted > 0 ||
+    data.dwarfEpisodesCompleted[0] > 0 ||
+    data.dwarfEpisodesCompleted[1] > 0 ||
     Object.keys(data.completedEpisodes).length > 0 ||
     data.deaths > 0 ||
     data.gameOvers > 0 ||
     data.roomsVisited > 0 ||
     data.itemsCollected > 0 ||
+    data.keysCollected > 0 ||
+    data.coinsCollected > 0 ||
+    data.potionsUsed > 0 ||
+    data.blocksBroken > 0 ||
     data.secretGems > 0 ||
     data.shopPurchases > 0 ||
+    Object.keys(data.purchasedItems).length > 0 ||
     data.goldSpent > 0 ||
+    data.moneyGambled > 0 ||
+    data.moneyWon > 0 ||
     data.bestScore > 0
   )
 }
@@ -133,7 +158,9 @@ export class PlayerStats {
       ...this.data,
       dwarfMs: [...this.data.dwarfMs] as [number, number],
       dwarfKills: [...this.data.dwarfKills] as [number, number],
+      dwarfEpisodesCompleted: [...this.data.dwarfEpisodesCompleted] as [number, number],
       completedEpisodes: { ...this.data.completedEpisodes },
+      purchasedItems: { ...this.data.purchasedItems },
     }
   }
 
@@ -186,6 +213,7 @@ export class PlayerStats {
 
   completeEpisode(name: string, dwarf: DwarfId, score: number) {
     this.data.episodesCompleted++
+    this.data.dwarfEpisodesCompleted[this.index(dwarf)]++
     if (name) {
       this.data.completedEpisodes[name] = (this.data.completedEpisodes[name] ?? 0) + 1
     }
@@ -206,8 +234,35 @@ export class PlayerStats {
     this.touch()
   }
 
-  purchase(price: number) {
+  key() {
+    this.data.keysCollected++
+    this.touch()
+  }
+
+  coin() {
+    this.data.coinsCollected++
+    this.touch()
+  }
+
+  potion() {
+    this.data.potionsUsed++
+    this.touch()
+  }
+
+  block() {
+    this.data.blocksBroken++
+    this.touch()
+  }
+
+  gamble(bet: number, won: number) {
+    this.data.moneyGambled += amount(bet)
+    this.data.moneyWon += amount(won)
+    this.touch()
+  }
+
+  purchase(name: string, price: number) {
     this.data.shopPurchases++
+    if (name) this.data.purchasedItems[name] = (this.data.purchasedItems[name] ?? 0) + 1
     this.data.goldSpent += amount(price)
     this.touch()
   }

@@ -7,6 +7,7 @@ import {
   readStats,
   type PlayerStatsData,
 } from './playerStats'
+import { productTitle } from './products'
 import { episodeTitle, episodeTitleAt } from './titles'
 
 function byId<T extends HTMLElement>(id: string) {
@@ -20,6 +21,9 @@ const dwarves = byId<HTMLDivElement>('dwarves')
 const episodesEmpty = byId<HTMLParagraphElement>('episodes-empty')
 const episodesWrap = byId<HTMLDivElement>('episodes-wrap')
 const episodesBody = byId<HTMLTableSectionElement>('episodes-body')
+const purchasesEmpty = byId<HTMLParagraphElement>('purchases-empty')
+const purchasesWrap = byId<HTMLDivElement>('purchases-wrap')
+const purchasesBody = byId<HTMLTableSectionElement>('purchases-body')
 const globalLoading = byId<HTMLParagraphElement>('global-loading')
 const globalUnavailable = byId<HTMLParagraphElement>('global-unavailable')
 const globalContent = byId<HTMLDivElement>('global-content')
@@ -27,6 +31,9 @@ const globalDwarves = byId<HTMLDivElement>('global-dwarves')
 const globalCompletedEmpty = byId<HTMLParagraphElement>('global-completed-empty')
 const globalCompletedWrap = byId<HTMLDivElement>('global-completed-wrap')
 const globalCompletedBody = byId<HTMLTableSectionElement>('global-completed-body')
+const globalPurchasesEmpty = byId<HTMLParagraphElement>('global-purchases-empty')
+const globalPurchasesWrap = byId<HTMLDivElement>('global-purchases-wrap')
+const globalPurchasesBody = byId<HTMLTableSectionElement>('global-purchases-body')
 const globalEpisodesEmpty = byId<HTMLParagraphElement>('global-episodes-empty')
 const globalEpisodesWrap = byId<HTMLDivElement>('global-episodes-wrap')
 const globalEpisodesBody = byId<HTMLTableSectionElement>('global-episodes-body')
@@ -35,7 +42,14 @@ function setText(id: string, text: string) {
   byId(id).textContent = text
 }
 
-function dwarfCard(id: 1 | 2, name: string, icon: string, timeMs: number, kills: number) {
+function dwarfCard(
+  id: 1 | 2,
+  name: string,
+  icon: string,
+  timeMs: number,
+  kills: number,
+  episodes: number,
+) {
   const card = document.createElement('article')
   card.className = 'dwarf'
   card.dataset.dwarf = String(id)
@@ -51,6 +65,7 @@ function dwarfCard(id: 1 | 2, name: string, icon: string, timeMs: number, kills:
   const rows: [string, string, string][] = [
     ['Time played', 'time', formatDuration(timeMs)],
     ['Enemies defeated', 'kills', formatNumber(kills)],
+    ['Episodes completed', 'episodes', formatNumber(episodes)],
   ]
   for (const [label, field, value] of rows) {
     const row = document.createElement('div')
@@ -67,9 +82,9 @@ function dwarfCard(id: 1 | 2, name: string, icon: string, timeMs: number, kills:
   return card
 }
 
-function episodeRows(counts: Record<string, number>) {
+function countRows(counts: Record<string, number>, titleFor: (name: string) => string) {
   const entries = Object.entries(counts).filter(([, count]) => count > 0)
-  entries.sort((a, b) => b[1] - a[1] || episodeTitle({ name: a[0] }).localeCompare(episodeTitle({ name: b[0] })))
+  entries.sort((a, b) => b[1] - a[1] || titleFor(a[0]).localeCompare(titleFor(b[0])))
   return entries
 }
 
@@ -77,29 +92,39 @@ function renderDwarves(
   container: HTMLDivElement,
   times: [number, number],
   kills: [number, number],
+  episodes: [number, number],
 ) {
   container.replaceChildren(
     ...DWARVES.map((dwarf) =>
-      dwarfCard(dwarf.id, dwarf.name, dwarf.icon, times[dwarf.id - 1], kills[dwarf.id - 1]),
+      dwarfCard(
+        dwarf.id,
+        dwarf.name,
+        dwarf.icon,
+        times[dwarf.id - 1],
+        kills[dwarf.id - 1],
+        episodes[dwarf.id - 1],
+      ),
     ),
   )
 }
 
-function renderCompletedEpisodes(
+function renderCountTable(
   emptyState: HTMLParagraphElement,
   wrap: HTMLDivElement,
   body: HTMLTableSectionElement,
   counts: Record<string, number>,
+  titleFor: (name: string) => string,
+  datasetKey: string,
 ) {
-  const rows = episodeRows(counts)
+  const rows = countRows(counts, titleFor)
   emptyState.hidden = rows.length > 0
   wrap.hidden = rows.length === 0
   body.replaceChildren(
     ...rows.map(([name, count]) => {
       const row = document.createElement('tr')
-      row.dataset.episode = name
+      row.dataset[datasetKey] = name
       const title = document.createElement('td')
-      title.textContent = episodeTitle({ name })
+      title.textContent = titleFor(name)
       const countCell = document.createElement('td')
       countCell.className = 'count'
       countCell.textContent = formatNumber(count)
@@ -120,13 +145,27 @@ function render(data: PlayerStatsData) {
   setText('stat-game-overs', formatNumber(data.gameOvers))
   setText('stat-rooms', formatNumber(data.roomsVisited))
   setText('stat-items', formatNumber(data.itemsCollected))
+  setText('stat-keys', formatNumber(data.keysCollected))
+  setText('stat-coins', formatNumber(data.coinsCollected))
+  setText('stat-potions', formatNumber(data.potionsUsed))
+  setText('stat-blocks', formatNumber(data.blocksBroken))
   setText('stat-secret-gems', formatNumber(data.secretGems))
   setText('stat-purchases', formatNumber(data.shopPurchases))
   setText('stat-gold-spent', formatNumber(data.goldSpent))
+  setText('stat-gold-gambled', formatNumber(data.moneyGambled))
+  setText('stat-gold-won', formatNumber(data.moneyWon))
   setText('stat-best-score', formatNumber(data.bestScore))
 
-  renderDwarves(dwarves, data.dwarfMs, data.dwarfKills)
-  renderCompletedEpisodes(episodesEmpty, episodesWrap, episodesBody, data.completedEpisodes)
+  renderDwarves(dwarves, data.dwarfMs, data.dwarfKills, data.dwarfEpisodesCompleted)
+  renderCountTable(
+    episodesEmpty,
+    episodesWrap,
+    episodesBody,
+    data.completedEpisodes,
+    (name) => episodeTitle({ name }),
+    'episode',
+  )
+  renderCountTable(purchasesEmpty, purchasesWrap, purchasesBody, data.purchasedItems, productTitle, 'item')
 }
 
 function globalEpisodeRow(entry: GlobalStats['episodes'][number]) {
@@ -157,16 +196,37 @@ function renderGlobal(data: GlobalStats) {
   setText('global-stat-game-overs', formatNumber(lifetime.gameOvers))
   setText('global-stat-rooms', formatNumber(lifetime.roomsVisited))
   setText('global-stat-items', formatNumber(lifetime.itemsCollected))
+  setText('global-stat-keys', formatNumber(lifetime.keysCollected))
+  setText('global-stat-coins', formatNumber(lifetime.coinsCollected))
+  setText('global-stat-potions', formatNumber(lifetime.potionsUsed))
+  setText('global-stat-blocks', formatNumber(lifetime.blocksBroken))
   setText('global-stat-secret-gems', formatNumber(lifetime.secretGems))
   setText('global-stat-purchases', formatNumber(lifetime.shopPurchases))
   setText('global-stat-gold-spent', formatNumber(lifetime.goldSpent))
+  setText('global-stat-gold-gambled', formatNumber(lifetime.moneyGambled))
+  setText('global-stat-gold-won', formatNumber(lifetime.moneyWon))
   setText('global-stat-best-score', formatNumber(lifetime.bestScore))
-  renderDwarves(globalDwarves, lifetime.dwarfMs, lifetime.dwarfKills)
-  renderCompletedEpisodes(
+  renderDwarves(
+    globalDwarves,
+    lifetime.dwarfMs,
+    lifetime.dwarfKills,
+    lifetime.dwarfEpisodesCompleted,
+  )
+  renderCountTable(
     globalCompletedEmpty,
     globalCompletedWrap,
     globalCompletedBody,
     lifetime.completedEpisodes,
+    (name) => episodeTitle({ name }),
+    'episode',
+  )
+  renderCountTable(
+    globalPurchasesEmpty,
+    globalPurchasesWrap,
+    globalPurchasesBody,
+    lifetime.purchasedItems,
+    productTitle,
+    'item',
   )
 
   setText('global-players', formatNumber(data.players))

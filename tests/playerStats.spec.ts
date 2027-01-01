@@ -29,14 +29,22 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
     dwarfKills: [0, 0],
     bossKills: 0,
     episodesCompleted: 0,
+    dwarfEpisodesCompleted: [0, 0],
     completedEpisodes: {},
     deaths: 0,
     gameOvers: 0,
     roomsVisited: 0,
     itemsCollected: 0,
+    keysCollected: 0,
+    coinsCollected: 0,
+    potionsUsed: 0,
+    blocksBroken: 0,
     secretGems: 0,
     shopPurchases: 0,
+    purchasedItems: {},
     goldSpent: 0,
+    moneyGambled: 0,
+    moneyWon: 0,
     bestScore: 0,
   })
   expect(readStats(memoryStore({ [STATS_KEY]: '{broken' })).playMs).toBe(0)
@@ -51,14 +59,22 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
         dwarfKills: [7, -2],
         bossKills: 2.8,
         episodesCompleted: 3,
+        dwarfEpisodesCompleted: [2, 1],
         completedEpisodes: { Forest2: 2, Mines: 0, Bad: -1, '': 1 },
         deaths: 4,
         gameOvers: 1,
         roomsVisited: 5,
         itemsCollected: 6,
+        keysCollected: 2,
+        coinsCollected: 9,
+        potionsUsed: 3,
+        blocksBroken: 4,
         secretGems: 7,
         shopPurchases: 8,
+        purchasedItems: { Ring1: 3, ItemLife: 0, Bad: -1, '': 1 },
         goldSpent: 9,
+        moneyGambled: 110,
+        moneyWon: 250,
         bestScore: 10000,
         extra: 'ignored',
       }),
@@ -71,14 +87,22 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
     dwarfKills: [7, 0],
     bossKills: 2,
     episodesCompleted: 3,
+    dwarfEpisodesCompleted: [2, 1],
     completedEpisodes: { Forest2: 2 },
     deaths: 4,
     gameOvers: 1,
     roomsVisited: 5,
     itemsCollected: 6,
+    keysCollected: 2,
+    coinsCollected: 9,
+    potionsUsed: 3,
+    blocksBroken: 4,
     secretGems: 7,
     shopPurchases: 8,
+    purchasedItems: { Ring1: 3 },
     goldSpent: 9,
+    moneyGambled: 110,
+    moneyWon: 250,
     bestScore: 10000,
   })
 
@@ -127,8 +151,19 @@ test('PlayerStats aggregates kills, episodes, deaths, pickups, purchases and roo
   stats.collect(true)
   stats.collect(false)
   stats.collect(false)
-  stats.purchase(150)
-  stats.purchase(75)
+  stats.key()
+  stats.key()
+  stats.coin()
+  stats.coin()
+  stats.coin()
+  stats.potion()
+  stats.block()
+  stats.block()
+  stats.block()
+  stats.gamble(100, 40)
+  stats.gamble(50, 0)
+  stats.purchase('Ring1', 150)
+  stats.purchase('ItemLife', 75)
   stats.visitRoom()
   stats.visitRoom()
   stats.visitRoom()
@@ -138,14 +173,22 @@ test('PlayerStats aggregates kills, episodes, deaths, pickups, purchases and roo
   expect(data.dwarfKills).toEqual([1, 1])
   expect(data.bossKills).toBe(1)
   expect(data.episodesCompleted).toBe(3)
+  expect(data.dwarfEpisodesCompleted).toEqual([2, 1])
   expect(data.completedEpisodes).toEqual({ Forest2: 2 })
   expect(data.deaths).toBe(2)
   expect(data.gameOvers).toBe(1)
   expect(data.bestScore).toBe(9000)
   expect(data.secretGems).toBe(1)
   expect(data.itemsCollected).toBe(2)
+  expect(data.keysCollected).toBe(2)
+  expect(data.coinsCollected).toBe(3)
+  expect(data.potionsUsed).toBe(1)
+  expect(data.blocksBroken).toBe(3)
   expect(data.shopPurchases).toBe(2)
+  expect(data.purchasedItems).toEqual({ Ring1: 1, ItemLife: 1 })
   expect(data.goldSpent).toBe(225)
+  expect(data.moneyGambled).toBe(150)
+  expect(data.moneyWon).toBe(40)
   expect(data.roomsVisited).toBe(3)
 })
 

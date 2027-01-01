@@ -557,6 +557,7 @@ class Game extends Phaser.Scene {
       const room = e.rooms[this.hero.room]
       const hit = hitBlockResult(room, body)
       if (hit?.result === 'broken') {
+        this.lifetime.block()
         for (let i = 0; i < 4; i++) {
           this.combat.effects.explode(
             hit.x + (randomInt() % hit.width),
@@ -717,7 +718,7 @@ class Game extends Phaser.Scene {
       },
       (product) => {
         this.stats.purchased(product)
-        this.lifetime.purchase(product.price)
+        this.lifetime.purchase(product.name, product.price)
       },
       () => this.openMachine(),
       () => this.gameNow,
@@ -751,6 +752,7 @@ class Game extends Phaser.Scene {
       },
       this.sampleAudio(),
       (action) => this.modalHeld(action as Action),
+      (bet, won) => this.lifetime.gamble(bet, won),
     )
     this.machinePreviousTrack = this.music.currentTrack
     this.machinePreviousPlaylist = this.music.playlistKey
@@ -3396,13 +3398,18 @@ class Game extends Phaser.Scene {
       if (name.startsWith('Bottle')) {
         if (this.inv.hp >= this.inv.maxHp) continue
         this.inv.hp = Math.min(this.inv.maxHp, this.inv.hp + (name === 'Bottle1' ? 25 : 50))
+        this.lifetime.potion()
         sound = 'Bottle'
       } else if (name === 'KeyMain') {
         this.found++
+        this.lifetime.key()
         sound = 'KeyPickup'
         if (this.found === this.episode.keys)
           this.paintRoom(this.episode.rooms[h.room], this.episode.opened)
-      } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
+      } else if (name.endsWith('Coin')) {
+        this.lifetime.coin()
+        sound = 'GoldenCoins'
+      }
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) playSound(this, undefined, sound, { pan: positionalPan(item.x) })
       const bonus = this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0

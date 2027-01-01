@@ -36,12 +36,27 @@ const LIFETIME_COUNTERS = [
   'gameOvers',
   'roomsVisited',
   'itemsCollected',
+  'keysCollected',
+  'coinsCollected',
+  'potionsUsed',
+  'blocksBroken',
   'secretGems',
   'shopPurchases',
   'goldSpent',
+  'moneyGambled',
+  'moneyWon',
   'bestScore',
 ]
+const OPTIONAL_LIFETIME_COUNTERS = new Set([
+  'keysCollected',
+  'coinsCollected',
+  'potionsUsed',
+  'blocksBroken',
+  'moneyGambled',
+  'moneyWon',
+])
 const MAX_COMPLETED_EPISODES = 64
+const MAX_PURCHASED_ITEMS = 64
 const EPISODE_NAME_PATTERN = /^[\p{L}\p{N}_\- ]{1,64}$/u
 
 function isCount(value) {
@@ -52,31 +67,48 @@ function cappedAdd(left, right) {
   return Math.min(Number.MAX_SAFE_INTEGER, left + right)
 }
 
+function parseNamedCounts(value, maxNames, fallback) {
+  if (value === undefined && fallback !== undefined) return fallback
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const names = Object.keys(value)
+  if (names.length > maxNames) return null
+  const counts = {}
+  for (const name of names) {
+    const count = value[name]
+    if (!EPISODE_NAME_PATTERN.test(name) || !isCount(count) || count < 1) return null
+    counts[name] = count
+  }
+  return counts
+}
+
 export function normalizeStatsSnapshot(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const snapshot = {}
   for (const field of LIFETIME_COUNTERS) {
+    if (value[field] === undefined && OPTIONAL_LIFETIME_COUNTERS.has(field)) {
+      snapshot[field] = 0
+      continue
+    }
     if (!isCount(value[field])) return null
     snapshot[field] = value[field]
   }
-  for (const field of ['dwarfMs', 'dwarfKills']) {
+  for (const field of ['dwarfMs', 'dwarfKills', 'dwarfEpisodesCompleted']) {
     const pair = value[field]
+    if (pair === undefined && field === 'dwarfEpisodesCompleted') {
+      snapshot[field] = [0, 0]
+      continue
+    }
     if (!Array.isArray(pair) || pair.length !== 2 || !isCount(pair[0]) || !isCount(pair[1])) {
       return null
     }
     snapshot[field] = [pair[0], pair[1]]
   }
-  const completed = value.completedEpisodes
-  if (!completed || typeof completed !== 'object' || Array.isArray(completed)) return null
-  const names = Object.keys(completed)
-  if (names.length > MAX_COMPLETED_EPISODES) return null
-  const completedEpisodes = {}
-  for (const name of names) {
-    const count = completed[name]
-    if (!EPISODE_NAME_PATTERN.test(name) || !isCount(count) || count < 1) return null
-    completedEpisodes[name] = count
-  }
+  const completedEpisodes = parseNamedCounts(value.completedEpisodes, MAX_COMPLETED_EPISODES)
+  if (!completedEpisodes) return null
+  const purchasedItems = parseNamedCounts(value.purchasedItems, MAX_PURCHASED_ITEMS, {})
+  if (!purchasedItems) return null
   snapshot.completedEpisodes = completedEpisodes
+  snapshot.purchasedItems = purchasedItems
   return snapshot
 }
 
@@ -270,6 +302,7 @@ export function formatGlobalStats(live, snapshots = []) {
     dwarfMs: [0, 0],
     kills: 0,
     dwarfKills: [0, 0],
+    dwarfEpisodesCompleted: [0, 0],
     bossKills: 0,
     episodesCompleted: 0,
     completedEpisodes: {},
@@ -277,19 +310,27 @@ export function formatGlobalStats(live, snapshots = []) {
     gameOvers: 0,
     roomsVisited: 0,
     itemsCollected: 0,
+    keysCollected: 0,
+    coinsCollected: 0,
+    potionsUsed: 0,
+    blocksBroken: 0,
     secretGems: 0,
     shopPurchases: 0,
+    purchasedItems: {},
     goldSpent: 0,
+    moneyGambled: 0,
+    moneyWon: 0,
     bestScore: 0,
   }
   const completedTotals = new Map()
+  const purchaseTotals = new Map()
   for (const snapshot of snapshots) {
     for (const field of LIFETIME_COUNTERS) {
       if (field === 'bestScore') continue
       const value = isCount(snapshot[field]) ? snapshot[field] : 0
       lifetime[field] = cappedAdd(lifetime[field], value)
     }
-    for (const field of ['dwarfMs', 'dwarfKills']) {
+    for (const field of ['dwarfMs', 'dwarfKills', 'dwarfEpisodesCompleted']) {
       const pair = Array.isArray(snapshot[field]) ? snapshot[field] : []
       const first = isCount(pair[0]) ? pair[0] : 0
       const second = isCount(pair[1]) ? pair[1] : 0
@@ -305,9 +346,19 @@ export function formatGlobalStats(live, snapshots = []) {
         completedTotals.set(name, cappedAdd(completedTotals.get(name) ?? 0, count))
       }
     }
+    const purchases = snapshot.purchasedItems
+    if (purchases && typeof purchases === 'object' && !Array.isArray(purchases)) {
+      for (const [name, count] of Object.entries(purchases)) {
+        if (!isCount(count) || count <= 0) continue
+        purchaseTotals.set(name, cappedAdd(purchaseTotals.get(name) ?? 0, count))
+      }
+    }
   }
   lifetime.completedEpisodes = Object.fromEntries(
     [...completedTotals].sort(([left], [right]) => left.localeCompare(right)),
+  )
+  lifetime.purchasedItems = Object.fromEntries(
+    [...purchaseTotals].sort(([left], [right]) => left.localeCompare(right)),
   )
   return {
     players: players.size,

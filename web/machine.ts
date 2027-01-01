@@ -98,6 +98,7 @@ export class Machine {
     private leave: () => void,
     audio?: SampleAudio,
     private held: (action: string) => boolean = () => false,
+    private resolved?: (bet: number, won: number) => void,
   ) {
     this.audio = audio ?? sceneSampleAudio(scene)
     const world: World | undefined = scene.cache.json.get('world')
@@ -320,6 +321,7 @@ export class Machine {
     const win = slotWin(symbols, this.bet, cheat)
     this.inv.score += win
     this.inv.moneyWon += win
+    this.resolved?.(this.bet, win)
     if (this.inv.score < this.bet) {
       this.bet = 0
       this.selection = 0

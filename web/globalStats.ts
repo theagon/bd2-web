@@ -14,6 +14,7 @@ export interface GlobalLifetimeStats {
   dwarfMs: [number, number]
   kills: number
   dwarfKills: [number, number]
+  dwarfEpisodesCompleted: [number, number]
   bossKills: number
   episodesCompleted: number
   completedEpisodes: Record<string, number>
@@ -21,9 +22,16 @@ export interface GlobalLifetimeStats {
   gameOvers: number
   roomsVisited: number
   itemsCollected: number
+  keysCollected: number
+  coinsCollected: number
+  potionsUsed: number
+  blocksBroken: number
   secretGems: number
   shopPurchases: number
+  purchasedItems: Record<string, number>
   goldSpent: number
+  moneyGambled: number
+  moneyWon: number
   bestScore: number
 }
 
@@ -77,6 +85,7 @@ function isLifetimeStats(value: unknown): value is GlobalLifetimeStats {
     isPair(value.dwarfMs) &&
     isCount(value.kills) &&
     isPair(value.dwarfKills) &&
+    isPair(value.dwarfEpisodesCompleted) &&
     isCount(value.bossKills) &&
     isCount(value.episodesCompleted) &&
     isCompletedEpisodes(value.completedEpisodes) &&
@@ -84,9 +93,16 @@ function isLifetimeStats(value: unknown): value is GlobalLifetimeStats {
     isCount(value.gameOvers) &&
     isCount(value.roomsVisited) &&
     isCount(value.itemsCollected) &&
+    isCount(value.keysCollected) &&
+    isCount(value.coinsCollected) &&
+    isCount(value.potionsUsed) &&
+    isCount(value.blocksBroken) &&
     isCount(value.secretGems) &&
     isCount(value.shopPurchases) &&
+    isCompletedEpisodes(value.purchasedItems) &&
     isCount(value.goldSpent) &&
+    isCount(value.moneyGambled) &&
+    isCount(value.moneyWon) &&
     isCount(value.bestScore)
   )
 }
