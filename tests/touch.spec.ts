@@ -108,14 +108,14 @@ test('phone viewport stays at 1x and resists pinch, double-tap and pan', async (
 })
 
 test('gesture guards keep ordinary button taps working', async ({ page }) => {
-  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
-  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
-  const button = page.locator('#fullscreen')
-  await button.tap()
-  await expect(button).toHaveAttribute('aria-label', 'Exit full screen')
-  await button.tap()
-  await expect(button).toHaveAttribute('aria-label', 'Full screen')
+  await page.locator('[data-icon=pause]').tap()
+  await page.locator('[data-pause=options]').tap()
+  const bars = page.locator('#browser-bars')
+  await bars.tap()
+  await expect(bars).toHaveText('Show browser bars')
+  await bars.tap()
+  await expect(bars).toHaveText('Hide browser bars')
 })
 
 test('two fingers, independent release, room transition, cancel and menu', async ({ page }) => {
@@ -221,16 +221,6 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
 test.describe('desktop touch preview', () => {
   test.use({ hasTouch: false, isMobile: false, deviceScaleFactor: 1 })
 
-  test('Layout and Full screen align in a tall Classic preview', async ({ page }) => {
-    await useClassicLayout(page)
-    await page.setViewportSize({ width: 1000, height: 1400 })
-    await page.goto(url + '?touch=1')
-    const layout = page.locator('#layout-button')
-    await expect(layout).toBeVisible()
-    const fullscreen = (await page.locator('#fullscreen').boundingBox())!
-    expect((await layout.boundingBox())!.y).toBe(fullscreen.y)
-  })
-
   test('the title prompt and menu fit inside the simulated phone', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(url + '?touch=1')
@@ -245,19 +235,14 @@ test.describe('desktop touch preview', () => {
   })
 })
 
-test('touch fullscreen button stays visible when the auto-hide timer fires', async ({ page }) => {
+test('phones have no browser fullscreen button beside Pause', async ({ page }) => {
   await useClassicLayout(page)
   await page.goto(url + '?episode=1')
-  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
-  const button = page.locator('#fullscreen')
-  await expect(button).toBeVisible()
-  await expect(button).toHaveAttribute('aria-label', 'Full screen')
-  await page.evaluate(() => document.getElementById('fullscreen')!.classList.add('quiet'))
-  expect(await button.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+  await expect(page.locator('#pause')).toBeVisible()
+  await expect(page.locator('#fullscreen')).toBeHidden()
 })
 
-test('touch full screen without Fullscreen API shows Home Screen help', async ({ page }) => {
-  await useClassicLayout(page)
+test('Options explains the Home Screen when a page cannot hide the browser bars', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperties(document, {
       fullscreenEnabled: { configurable: true, get: () => false },
@@ -271,26 +256,22 @@ test('touch full screen without Fullscreen API shows Home Screen help', async ({
     })
   })
   await page.goto(url + '?episode=1')
-  await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes')
-  const button = page.locator('#fullscreen')
-  await expect(button).toBeVisible()
-  await expect(button).toHaveAttribute('aria-label', 'Play full screen')
-  await button.tap()
+  await page.locator('[data-icon=pause]').tap()
+  await page.locator('[data-pause=options]').tap()
+  const button = page.locator('#browser-bars')
+  await expect(button).toHaveText('Add to Home Screen')
   const help = page.locator('#fullscreen-help')
-  await expect(help).toBeVisible()
+  await button.tap()
   await expect(help).toContainText('Add to Home Screen')
   await page.locator('#fullscreen-help-close').tap()
   await expect(help).toBeHidden()
   await expect(button).toBeFocused()
-  await page.locator('#pause').tap()
-  await page.locator('#layout-button').tap()
-  const expand = page.locator('#expand')
-  await expand.tap()
-  await expect(help).toBeVisible()
+  await button.tap()
   await page.keyboard.press('Escape')
   await expect(help).toBeHidden()
-  await expect(expand).toBeFocused()
+  // Escape closes only the help, leaving Options open.
+  await expect(page.locator('#phone-options')).toBeVisible()
 })
 
 test('touch map button stays outside the playfield, hides in menus and toggles the map', async ({

@@ -117,11 +117,10 @@ function syncControl() {
 }
 export const showFullscreenHelp = touchEnabled && !canFullscreen && !standalone
 if (canFullscreen || showFullscreenHelp) {
-  button.hidden = false
+  // On phones this lives in Options, where it cannot be confused with the view.
+  button.hidden = touchEnabled
   button.onclick = () => void toggleFullscreen()
   if (showFullscreenHelp) {
-    button.setAttribute('aria-label', 'Play full screen')
-    button.title = 'Play full screen'
     if (help && closeHelp) {
       closeHelp.onclick = dismissFullscreenHelp
       help.addEventListener('click', (event) => {

@@ -1,8 +1,7 @@
 /* Fit the whole original scene between the safe areas. Only its relevant
    commands stay on screen. */
 html.touch[data-phone-view] #pad,
-html.touch[data-phone-view] #location,
-html.touch[data-phone-view] #fullscreen {
+html.touch[data-phone-view] #location {
   display: none;
 }
 html.touch[data-phone-view]:not(.phone-wide) body {
@@ -126,8 +125,11 @@ html.touch[data-phone-view]:not(.phone-wide) #main canvas {
   background: #b7782b22;
   color: #91290c;
 }
+#phone-paper [data-pause='options'],
 #phone-paper [data-pause='exit'] {
   grid-column: 1 / -1;
+}
+#phone-paper [data-pause='exit'] {
   color: #852a0f;
 }
 #phone-paper .selected::before {

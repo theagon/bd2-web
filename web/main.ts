@@ -2128,7 +2128,7 @@ class Game extends Phaser.Scene {
   }
 
   private pauseIndex(choices: typeof CLASSIC_PAUSE | typeof FULL_PAUSE) {
-    // Switching to Classic while Layout is selected falls back to Resume.
+    // The Classic menu has no Map. Fall back to Resume if it was selected.
     return Math.max(0, choices.findIndex(([action]) => action === this.exitSelection))
   }
 
@@ -2169,9 +2169,6 @@ class Game extends Phaser.Scene {
     switch (action) {
       case 'map':
         this.showScreen('map')
-        break
-      case 'layout':
-        this.phone?.openLayout()
         break
       case 'resume':
         this.resumeGame()

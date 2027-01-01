@@ -1,7 +1,13 @@
 import type { DetailLevel } from '../settings'
 import { byId, type PhoneHost } from './host'
+import { canFullscreen, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
 
-export function bindOptions(host: PhoneHost, signal: AbortSignal) {
+export function bindOptions(
+  host: PhoneHost,
+  signal: AbortSignal,
+  isClassic: () => boolean,
+  setClassic: (value: boolean) => void,
+) {
   const page = byId('phone-options')
   const settings = byId('game-options')
   const guide = byId('touch-guide')
@@ -9,6 +15,8 @@ export function bindOptions(host: PhoneHost, signal: AbortSignal) {
   const detail = byId('detail-level').querySelectorAll('button')
   const child = byId('child-mode')
   const gamepad = byId('gamepad-mode')
+  const views = byId('view-mode').querySelectorAll('button')
+  const bars = byId('browser-bars')
   const data = host.settings
 
   function volume(id: string, name: 'musicVolume' | 'soundVolume') {
@@ -32,7 +40,28 @@ export function bindOptions(host: PhoneHost, signal: AbortSignal) {
     detail.forEach((button, index) => button.setAttribute('aria-pressed', String(data.detail === index)))
     child.setAttribute('aria-checked', String(data.parentMode))
     gamepad.setAttribute('aria-checked', String(data.gamepad))
+    for (const button of views)
+      button.setAttribute('aria-pressed', String((button.dataset.view === 'classic') === isClassic()))
   }
+  for (const button of views) {
+    button.addEventListener('click', () => {
+      setClassic(button.dataset.view === 'classic')
+      updateChoices()
+    }, { signal })
+  }
+
+  // iPhones cannot hide the browser bars from a page, but a Home Screen app has none.
+  function updateBars() {
+    bars.hidden = !canFullscreen && !showFullscreenHelp
+    bars.textContent = showFullscreenHelp
+      ? 'Add to Home Screen'
+      : fullscreenElement() ? 'Show browser bars' : 'Hide browser bars'
+  }
+  updateBars()
+  bars.addEventListener('click', () => void toggleFullscreen(bars), { signal })
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
+    document.addEventListener(type, updateBars, { signal })
+
   detail.forEach((button, index) => {
     button.addEventListener('click', () => {
       host.changeSettings({ detail: index as DetailLevel })
