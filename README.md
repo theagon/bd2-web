@@ -60,9 +60,55 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 
 Choose **Begin play**, **Load game**, **Top scores**, **Options**, **How to play**, **Credits** or **Exit** from the main menu. Episode select starts with the hero choice and remembers completed episodes; each episode shows a preview image, locked episodes are dimmed and selecting one shows how to unlock it. Options hold music and sound volume, detail level, parent mode, gamepad input and rebindable keys. Settings and the top-ten score table stay in the browser. Parents can turn on parent mode to hide the cage scenery and brighten the room lighting. The map overlay shows visited rooms, while the Compass, Pendant and Map permanent items reveal remaining keys, portals and every room. Esc in a room opens a pause menu with Return, Options, Save, Load and Exit to main menu.
 
-On a phone, turn the screen sideways. Slide a thumb across the directional pad and use the other thumb to jump or attack. Use the fullscreen button beside Pause where the browser supports fullscreen; iPhone and iPad Safari keep their toolbar on web pages, so the button shows how to add the game to your Home Screen and open it without the toolbar. The Map button sits outside the playfield and hides while a menu is open. [Keyboard layout](docs/screenshots/desktop.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
+### Playing on a phone
 
-![Touch controls on either side of the game in landscape mode](docs/screenshots/touch.jpg)
+**Full Screen** is the default on phones. Tap the title, choose **New game**, then tap a dwarf and an episode. Swipe the list to see more episodes. Tap a locked episode to see which one to finish first.
+
+| Main menu | Episode selection |
+| --- | --- |
+| ![Mobile main menu over the moonlit forest](docs/screenshots/mobile-menu.jpg) | ![Episode list with room previews and locked episodes](docs/screenshots/mobile-episodes.jpg) |
+
+Turn your phone sideways to play. Slide your left thumb between **Left** and **Right** to walk. Press the red up arrow on the right to jump. Slide that thumb onto the weapon to attack in the air. Slide from the weapon back to Jump to leap as soon as the strike finishes.
+
+| Walking | On stairs |
+| --- | --- |
+| ![Left and Right on the left, Jump and Attack on the right](docs/screenshots/mobile.jpg) | ![Climb up and down above and below the walking arrows](docs/screenshots/mobile-stairs.jpg) |
+
+The walking arrows stay in place. On stairs, hold the ladder button above them to climb or the one below to descend. Each appears only when you can move that way. Jump dims while climbing. Tap **Enter** above the weapon when a shop or portal opens.
+
+The attack button shows your equipped weapon. Once you have a second weapon, tap the switcher beside Pause to choose one. You can also drag left from the switcher and release over a weapon, or hold the switcher to pin the belt. Tap the switcher again to collapse it.
+
+Tap **Pause** to resume, open the map, save, load, change options or exit. The map fits the rooms you’ve explored and marks your room with a red X. **Back to game** closes the map. Tap **Continue** to put away a note.
+
+| Pause | Map with portal markers |
+| --- | --- |
+| ![Pause actions on the original parchment](docs/screenshots/mobile-pause.jpg) | ![Explored rooms and portal markers](docs/screenshots/mobile-map.jpg) |
+
+Choose **Save game** and tap an empty slot. Tap **Replace** to overwrite an existing save, or **Cancel** to keep it. Both **Load game** screens show the episode, dwarf, room and score for each save.
+
+| Save from Pause | Load from the main menu |
+| --- | --- |
+| ![Five save slots on the full-screen parchment](docs/screenshots/mobile-save.jpg) | ![Saved dwarves, rooms and scores](docs/screenshots/mobile-load.jpg) |
+
+Open **Options** from the main menu or Pause. Drag the volume sliders, choose a detail level or toggle child mode and gamepad support. **Touch controls** explains the gestures. Tap **Done** to save and return.
+
+In the shop, tap an item to see its price, then **Buy** or **Cancel**. Tap the dwarf or **Switch dwarf** to change heroes. On the slot machine, tap an amount to add it to the bet, then **Spin** or **Clear bet**. **Back to shop** returns to the merchant.
+
+| Note | Shop |
+| --- | --- |
+| ![A note with a Continue button](docs/screenshots/mobile-note.jpg) | ![Merchant’s shelves with prices and direct touch controls](docs/screenshots/mobile-shop.jpg) |
+
+| Options | Slot machine |
+| --- | --- |
+| ![Volume sliders, graphics detail and game settings](docs/screenshots/mobile-options.jpg) | ![Bet amounts and Spin under the reels](docs/screenshots/mobile-slots.jpg) |
+
+Choose **Pause → Layout → Classic** to keep the whole room visible with controls outside it. To switch back, tap **Layout → Full Screen** on the main menu or while paused. In portrait you can turn the phone or play Classic upright.
+
+If you earn a high score, enter a leaderboard name and tap **Save score** or the keyboard’s **Done** key. Tap the name field to reopen the keyboard. A blank name saves as **Player**.
+
+Open **Layout** to hide or show the browser bars separately. On phones without browser fullscreen, **How to hide browser bars** explains how to add the game to your Home Screen.
+
+[Keyboard layout](docs/screenshots/desktop.jpg) · [Classic touch layout](docs/screenshots/touch.jpg) · [Touch preview](https://bravedwarves.com/?touch=1)
 
 ![Deluxe main menu, options, map and episode completion screens](docs/screenshots/deluxe.jpg)
 

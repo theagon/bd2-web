@@ -657,10 +657,11 @@ test('browser accumulates permanent white lights for fires on repeated room entr
 })
 
 async function overlayState(page: import('@playwright/test').Page) {
-  return page.evaluate(() => {
-    const scene = (
+  return page.evaluate(async () => {
+    const game = (
       window as unknown as {
         __bd2game: {
+          events: Phaser.Events.EventEmitter
           scene: {
             scenes: {
               hudPanel: { depth: number }
@@ -674,7 +675,10 @@ async function overlayState(page: import('@playwright/test').Page) {
           }
         }
       }
-    ).__bd2game.scene.scenes[0]
+    ).__bd2game
+    // Input changes overlay visibility before Phaser paints the new pixels.
+    await new Promise<void>((resolve) => game.events.once('postrender', () => resolve()))
+    const scene = game.scene.scenes[0]
     return {
       panelDepth: scene.hudPanel.depth,
       hudDepth: scene.hud.depth,

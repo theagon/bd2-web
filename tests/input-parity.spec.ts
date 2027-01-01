@@ -1,31 +1,8 @@
-import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
-import type { Episode } from '../web/world'
+import {
+  addGamepad, captureGame, editMoonWalk, expect, openMenu, startOnStairs, test, waitForInput, type Page,
+} from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
-
-async function captureGame(page: Page) {
-  await page.addInitScript(() => {
-    let phaser: typeof Phaser | undefined
-    Object.defineProperty(window, 'Phaser', {
-      configurable: true,
-      get: () => phaser,
-      set: (value) => {
-        phaser = value
-        const Original = value?.Game
-        if (!Original || (Original as { __bd2Captured?: boolean }).__bd2Captured) return
-        function CapturedGame(this: unknown, ...args: ConstructorParameters<typeof Original>) {
-          const game = new Original(...args)
-          ;(window as unknown as { __bd2game?: unknown }).__bd2game = game
-          return game
-        }
-        CapturedGame.prototype = Original.prototype
-        Object.setPrototypeOf(CapturedGame, Original)
-        ;(CapturedGame as { __bd2Captured?: boolean }).__bd2Captured = true
-        value.Game = CapturedGame as typeof Original
-      },
-    })
-  })
-}
 
 async function recordTracks(page: Page) {
   await page.addInitScript(() => {
@@ -43,6 +20,42 @@ async function recordTracks(page: Page) {
         this.addEventListener('playing', () => (document.body.dataset.track = this.currentSrc))
       }
     }
+  })
+}
+
+for (const device of ['keyboard', 'gamepad']) {
+  test(device + ' Up climbs stairs and releasing it keeps the dwarf on the same step', async ({ page }) => {
+    await captureGame(page)
+    if (device === 'gamepad') await addGamepad(page)
+    await startOnStairs(page)
+    await page.goto(url + '?episode=1')
+    await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
+    await expect(page.locator('html')).not.toHaveClass(/touch/)
+
+    const position = () => page.evaluate(() => {
+      type Scene = { hero: { ladder: boolean; x: number; y: number }; frameCounter: number }
+      const game = (window as unknown as { __bd2game: { scene: { scenes: Scene[] } } }).__bd2game
+      const { hero, frameCounter } = game.scene.scenes[0]
+      return { x: hero.x, y: hero.y, climbing: hero.ladder, frame: frameCounter }
+    })
+    const holdUp = (pressed: boolean) => {
+      if (device === 'keyboard') return pressed ? page.keyboard.down('ArrowUp') : page.keyboard.up('ArrowUp')
+      return page.evaluate((down) => {
+        const up = (window as unknown as { __pad: Gamepad }).__pad.buttons[12]
+        Object.assign(up, { pressed: down, value: Number(down) })
+      }, pressed)
+    }
+    // The gamepad must be polled once at rest before it accepts a direction.
+    await expect.poll(async () => (await position()).frame).toBeGreaterThan(0)
+    const start = await position()
+    await holdUp(true)
+    await expect.poll(async () => (await position()).y, { intervals: [16] }).toBeLessThan(start.y)
+    await holdUp(false)
+    const step = await position()
+    expect(step.climbing).toBe(true)
+    expect(Number.isFinite(step.x)).toBe(true)
+    await expect.poll(async () => (await position()).frame).toBeGreaterThan(step.frame + 1)
+    expect(await position()).toMatchObject({ x: step.x, y: step.y, climbing: true })
   })
 }
 
@@ -187,13 +200,10 @@ test('options and the pause menu ignore Space as confirmation', async ({ page })
 test('Escape leaves the shop during the entrance walk', async ({ page }) => {
   test.setTimeout(45000)
   await recordTracks(page)
-  await page.route('**/game/episode0.json', async (route) => {
-    const response = await route.fetch()
-    const ep: Episode = await response.json()
+  await editMoonWalk(page, (ep) => {
     const portal = ep.portals.find((p) => p.kind === 2)!
     ep.start = portal.room
     ep.player = [portal.x + 32, portal.y + 62]
-    await route.fulfill({ response, json: ep })
   })
   await page.goto(url + '?episode=1&hero=1')
   const canvas = page.locator('canvas')

@@ -89,6 +89,7 @@ export class Machine {
   private remaining = [0, 0, 0]
   private elapsed = 0
   private showing = false
+  private touchMenu = false
   private audio: SampleAudio
 
   constructor(
@@ -124,7 +125,7 @@ export class Machine {
     const ctx = menuTexture.context
     for (let row = 0; row < MENU_ROWS; row++) {
       const y = FIRST_LABEL_Y + row * LABEL_STEP
-      const label = this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
+      const label = this.label(row)
       const color = y > 174 ? '#ffee97' : '#fbd197'
       const x = LABEL_RIGHT - measureText(ctx, label, 20, UI_FONT)
       shadowText(ctx, label, x, y, 20, color, UI_FONT, 2)
@@ -147,6 +148,36 @@ export class Machine {
     return this.showing
   }
 
+  label(row: number) {
+    return this.strings[`Slot_Bet${row + 1}`] ?? FALLBACK_LABELS[row]
+  }
+  get betting() {
+    return this.showing && this.state === 'betting'
+  }
+  get wager() {
+    return this.bet
+  }
+  get selectedRow() {
+    return this.selection
+  }
+  setTouchMenu(enabled: boolean) {
+    this.touchMenu = enabled
+    this.menu.setVisible(!enabled && this.betting)
+  }
+  private betTotal(row: number) {
+    return this.bet + Number.parseInt(this.label(row), 10)
+  }
+  canChoose(row: number) {
+    if (!this.betting || row < 0 || row >= MENU_ROWS) return false
+    if (row < 5) return this.betTotal(row) <= this.inv.score
+    return row === 7 || this.bet > 0
+  }
+  choose(row: number) {
+    if (!this.canChoose(row)) return
+    this.moveSelection(row - this.selection)
+    this.confirm()
+  }
+
   open() {
     this.showing = true
     this.state = 'betting'
@@ -160,7 +191,7 @@ export class Machine {
     this.elapsed = 0
     this.arrow.setFrame(0).setPosition(LABEL_RIGHT, 25)
     this.layer.setVisible(true)
-    this.menu.setVisible(true)
+    this.menu.setVisible(!this.touchMenu)
     this.drawChain()
     this.drawReels()
     this.drawDigits()
@@ -216,9 +247,7 @@ export class Machine {
       this.exit()
       return
     }
-    const label = this.strings[`Slot_Bet${this.selection + 1}`] ?? FALLBACK_LABELS[this.selection]
-    const amount = Number.parseInt(label, 10) || 0
-    const total = this.bet + amount
+    const total = this.betTotal(this.selection)
     if (total <= this.inv.score) {
       this.bet = total
       this.audio.play('shop.cash', this.audio.musicVolume(), 50)
@@ -252,7 +281,7 @@ export class Machine {
     }
     this.drawChain()
     this.drawReels()
-    if (this.state === 'betting') this.menu.setVisible(true)
+    if (this.state === 'betting') this.menu.setVisible(!this.touchMenu)
   }
 
   private updateArrow() {

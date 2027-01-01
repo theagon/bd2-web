@@ -9,6 +9,7 @@
     "dev": "vite web",
     "build": "tsc && vite build web",
     "test": "playwright test",
+    "test:webkit": "playwright test --config=playwright.webkit.config.ts",
     "test:core": "playwright test tests/core.spec.ts tests/playtime.spec.ts --reporter=list"
   },
   "private": true,
