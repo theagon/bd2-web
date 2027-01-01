@@ -232,7 +232,7 @@ export class Shop {
     this.trader = scene.add.sprite(400, 497, 'Trader').setOrigin(0, 1).play('Traderstayleft')
     this.hero = scene.add.sprite(DWARF_START_X, 497, this.inv.name + 'Shop').setOrigin(0, 1)
     this.hero
-      .setInteractive({ useHandCursor: true })
+      .setInteractive()
       .on('pointerdown', () => {
         if (!this.touchMenu) this.swap()
       })
@@ -244,7 +244,7 @@ export class Shop {
       const rect = scene.add
         .rectangle(x, y, width, height, 0xffffff, 0.001)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true })
+        .setInteractive()
       rect.on('pointerdown', () => this.choose(index))
       rect.on('pointerover', () => this.hover(index))
       rect.on('pointerout', () => this.leaveHover(index))

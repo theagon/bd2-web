@@ -1090,7 +1090,7 @@ class Game extends Phaser.Scene {
       const row = this.add
         .rectangle(292, 134 + i * 30, 240, 28, 0xffffff, 0.001)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true })
+        .setInteractive()
       row.on('pointerup', () => {
         if (this.phone?.coversCanvas()) return
         if (this.dialogSlot === i) this.confirmDialog()

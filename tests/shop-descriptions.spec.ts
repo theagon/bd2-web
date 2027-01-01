@@ -71,7 +71,7 @@ test('desktop shop shows product descriptions on hover with a hand cursor', asyn
       return game.scene.scenes[0].shop.selection
     }),
   ).toBe(product.index)
-  expect(await canvas.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer')
+  expect(await canvas.evaluate((el) => getComputedStyle(el).cursor)).toMatch(/^url\(.+\) 8 0, pointer$/)
   const drawn = await page.evaluate(() => {
     const game = (window as unknown as GameWindow).__bd2game
     const gameScene = game.scene.scenes[0] as Phaser.Scene & { textures: Phaser.Textures.TextureManager }
