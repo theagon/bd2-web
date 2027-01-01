@@ -1,4 +1,5 @@
 import { bindDialog, byId, type PhoneHost, type PhoneView } from './host'
+import { productDescription } from '../shopDescriptions'
 
 export function bindStore(host: PhoneHost, signal: AbortSignal) {
   const shop = byId('shop-controls')
@@ -15,6 +16,7 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
     const item = inventory.stock[index]
     if (!item || !host.shop()?.ready || dialog.open) return
     byId('buy-title').textContent = item.title
+    byId('buy-description').textContent = productDescription(item.name)
     confirm.disabled = item.price > inventory.score
     byId('buy-cost').textContent = confirm.disabled
       ? 'You need ' + (item.price - inventory.score) + ' more points.'

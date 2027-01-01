@@ -3,6 +3,7 @@ import type { World } from './world'
 import { sceneSampleAudio, type SampleAudio } from './sound'
 import { CursorAnimator } from './cursor'
 import { centered, measureText } from './draw'
+import { productDescription, wrapProductDescription } from './shopDescriptions'
 
 export type Product = {
   name: string
@@ -197,6 +198,7 @@ export class Shop {
   private trader: Phaser.GameObjects.Sprite
   private hero: Phaser.GameObjects.Sprite
   private arrow: Phaser.GameObjects.Sprite
+  private hitLayer: Phaser.GameObjects.Container
   private phase: 'enter' | 'buy' | 'machine' | 'exit' = 'enter'
   private arrowCursor = new CursorAnimator(16, 3000)
   private arrowClock = 0
@@ -208,6 +210,7 @@ export class Shop {
   private ticks = 0
   private counter = 0
   private cursor = 0
+  private descriptionIndex: number | null = null
   private touchMenu = false
   private strings: Record<string, string>
   constructor(
@@ -236,6 +239,20 @@ export class Shop {
     this.arrow = scene.add.sprite(SPOT_X[0], SPOT_Y[0] + 20, 'ArrowUp', 0).setOrigin(0).setVisible(false)
     this.cast.add(this.trader)
     this.front.add([this.hero, this.arrow])
+    this.hitLayer = scene.add.container().setDepth(102).setVisible(false)
+    const hit = (index: number, x: number, y: number, width: number, height: number) => {
+      const rect = scene.add
+        .rectangle(x, y, width, height, 0xffffff, 0.001)
+        .setOrigin(0)
+        .setInteractive({ useHandCursor: true })
+      rect.on('pointerdown', () => this.choose(index))
+      rect.on('pointerover', () => this.hover(index))
+      rect.on('pointerout', () => this.leaveHover(index))
+      this.hitLayer.add(rect)
+    }
+    for (let i = 0; i < 6; i++) hit(i + 1, 70 + 110 * i, 100, 100, 100)
+    hit(0, 32, 278, 200, 40)
+    hit(7, 666, 278, 120, 40)
   }
   get active() {
     return this.layer.visible
@@ -246,24 +263,51 @@ export class Shop {
   get selection() {
     return this.cursor
   }
+  get description() {
+    const index = this.descriptionIndex
+    if (!index) return ''
+    const item = this.inv.stock[index - 1]
+    return item ? productDescription(item.name) : ''
+  }
   setTouchMenu(enabled: boolean) {
     if (enabled === this.touchMenu) return
     this.touchMenu = enabled
+    this.descriptionIndex = null
+    this.hitLayer.setVisible(!enabled && this.ready)
     if (this.active) {
       this.draw()
       this.updateArrow()
     }
+  }
+  private hover(index: number) {
+    if (!this.ready || !this.inv.stock[index - 1]) return
+    if (this.cursor !== index) {
+      this.cursor = index
+      this.counter = 0
+      this.arrow.setFrame(0)
+    }
+    if (this.descriptionIndex === index) return
+    this.descriptionIndex = index
+    this.draw()
+  }
+  private leaveHover(index: number) {
+    if (this.descriptionIndex !== index) return
+    this.descriptionIndex = null
+    this.draw()
   }
   choose(index: number) {
     if (!this.ready) return
     this.cursor = index
     this.counter = 0
     this.arrow.setFrame(0)
+    this.descriptionIndex =
+      index >= 1 && index <= 6 && this.inv.stock[index - 1] ? index : null
     this.select()
   }
   open() {
     this.inv.enterShop()
     this.cursor = 0
+    this.descriptionIndex = null
     this.counter = 0
     this.phase = 'enter'
     this.time = 0
@@ -277,6 +321,7 @@ export class Shop {
     this.hero.x = DWARF_START_X
     this.hero.play(this.inv.name + 'Shopgo1left')
     this.layer.setVisible(true)
+    this.hitLayer.setVisible(!this.touchMenu)
     this.draw()
   }
   key(code: string, timed = true) {
@@ -306,12 +351,17 @@ export class Shop {
     this.cursor = (this.cursor + 8 + step) % 8
     this.counter = 0
     this.arrow.setFrame(0)
+    this.descriptionIndex =
+      this.cursor >= 1 && this.cursor <= 6 && this.inv.stock[this.cursor - 1]
+        ? this.cursor
+        : null
     this.draw()
   }
   private swap() {
     if (this.phase !== 'buy') return
     this.inv.swapDwarf()
     this.counter = 0
+    this.descriptionIndex = null
     this.arrow.setFrame(0)
     this.hero.setTexture(this.inv.name + 'Shop').play(this.inv.name + 'Shopstayleft')
     this.refresh()
@@ -324,16 +374,19 @@ export class Shop {
     this.counter = 0
     this.arrow.setVisible(!this.touchMenu).setFrame(0)
     this.placeArrow()
+    this.hitLayer.setVisible(!this.touchMenu)
   }
   private close() {
     this.phase = 'exit'
     this.arrow.setVisible(false)
+    this.hitLayer.setVisible(false)
     this.hero.play(this.inv.name + 'Shopgo1right')
   }
   private finishLeave() {
     this.cast.setVisible(false)
     this.front.setVisible(false)
     this.layer.setVisible(false)
+    this.hitLayer.setVisible(false)
     this.leave()
   }
   private select() {
@@ -346,6 +399,7 @@ export class Shop {
     if (this.cursor === 0) {
       this.phase = 'machine'
       this.arrow.setVisible(false)
+      this.hitLayer.setVisible(false)
       this.playMachine()
       return
     }
@@ -354,6 +408,8 @@ export class Shop {
       this.purchased(item)
       this.audio.play('shop.cash', this.audio.musicVolume(), 50)
     }
+    if (this.cursor >= 1 && this.cursor <= 6 && !this.inv.stock[this.cursor - 1])
+      this.descriptionIndex = null
     this.refresh()
     this.draw()
   }
@@ -405,6 +461,7 @@ export class Shop {
       this.hero.play(this.inv.name + 'Shopstayleft')
       this.arrow.setVisible(!this.touchMenu).setFrame(0)
       this.placeArrow()
+      this.hitLayer.setVisible(!this.touchMenu)
     }
   }
   private updateArrow() {
@@ -457,18 +514,34 @@ export class Shop {
     const hint = 'Change hero: C / click or tap dwarf'
     const hintX = centered(measureText(ctx, hint, 20, 'Zepplin'))
     shadowText(ctx, hint, hintX, SPOT_Y[0], 20, LABEL_COLOR)
+    const description = this.description
+    if (description) {
+      const size = 18
+      const lines = wrapProductDescription(ctx, description, size, 560)
+      const width =
+        Math.min(
+          580,
+          Math.max(...lines.map((line) => measureText(ctx, line, size, 'Zepplin'))) + 44,
+        )
+      const height = lines.length * 21 + 20
+      const x = Math.round((800 - width) / 2)
+      const y = 318
+      ctx.save()
+      ctx.fillStyle = 'rgba(22, 11, 3, 0.86)'
+      ctx.fillRect(x, y, width, height)
+      ctx.lineWidth = 2
+      ctx.strokeStyle = '#c98d42'
+      ctx.strokeRect(x + 1, y + 1, width - 2, height - 2)
+      ctx.lineWidth = 1
+      ctx.strokeStyle = 'rgba(255, 222, 150, 0.35)'
+      ctx.strokeRect(x + 4, y + 4, width - 8, height - 8)
+      ctx.restore()
+      lines.forEach((line, index) => {
+        const lineX = centered(measureText(ctx, line, size, 'Zepplin'))
+        shadowText(ctx, line, lineX, y + 24 + index * 21, size, '#fff4d2')
+      })
+    }
     texture.refresh()
     layer.add(a.image(0, 0, key).setOrigin(0))
-    const hit = (i: number, x: number, y: number, w: number, h: number) => {
-      const rect = a
-        .rectangle(x, y, w, h, 0xffffff, 0.001)
-        .setOrigin(0)
-        .setInteractive({ useHandCursor: true })
-      rect.on('pointerdown', () => this.choose(i))
-      layer.add(rect)
-    }
-    this.inv.stock.forEach((_, i) => hit(i + 1, 70 + 110 * i, 100, 100, 100))
-    hit(0, 32, 278, 200, 40)
-    hit(7, 666, 278, 120, 40)
   }
 }

@@ -3,6 +3,7 @@ import { inPickupBox } from '../web/items'
 import { Inventory, type Product } from '../web/shop'
 import { ScorePopups } from '../web/popups'
 import type { Episode } from '../web/world'
+import { productDescription } from '../web/shopDescriptions'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -38,6 +39,19 @@ function popupScene() {
   }
   return { scene: scene as never, images }
 }
+
+
+test('every shop product has a classic description', async ({ request }) => {
+  const world = await (await request.get(url + 'game/world.json')).json()
+  for (const product of world.goods as Product[]) {
+    expect(productDescription(product.name), product.name).not.toBe('')
+  }
+  expect(productDescription('WeaponHammer')).toBe(
+    'Flying axe with straight trajectory; if does not meet any enemy flies back to dwarf.',
+  )
+  expect(productDescription('ItemPin')).toContain('avoid bees, bats and ghosts')
+  expect(productDescription('Ring2')).toBe('Adds 20% bonus to all items and gold you pick up.')
+})
 
 test('negative and zero score popups add dy directly from tick one', () => {
   const random = Math.random

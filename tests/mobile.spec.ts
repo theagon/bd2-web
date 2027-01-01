@@ -1,6 +1,7 @@
 import { captureGame, editMoonWalk, expect, test, startOnStairs, type Page } from './fixtures'
 import { baseSave, seedSave } from './save-fixture'
 import { Touches } from '../web/phone/touches'
+import { productDescription } from '../web/shopDescriptions'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const landscape = { width: 844, height: 390 }
@@ -448,6 +449,14 @@ test('the shop confirms a purchase, swaps dwarves and blocks purchases behind th
   const score = page.locator('#shop-score')
   await expect(score).toHaveText('Score 50000')
   await item.tap()
+  const productName = await page.evaluate(() => {
+    const game = (window as GameWindow).__bd2game
+    const scene = game.scene.scenes[0] as Phaser.Scene & {
+      shop: { inv: { stock: ({ name: string } | undefined)[] } }
+    }
+    return scene.shop.inv.stock.find(Boolean)!.name
+  })
+  await expect(page.locator('#buy-description')).toHaveText(productDescription(productName))
   await expect.poll(() => animationsPaused(page)).toBe(true)
   await page.locator('#cancel-buy').tap()
   await expect.poll(() => animationsPaused(page)).toBe(false)

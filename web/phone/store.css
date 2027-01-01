@@ -129,6 +129,7 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   margin: 0;
 }
 .confirm-dialog h2 { font-size: 1.2em; color: #7c2910; }
+.confirm-dialog #buy-description { font-size: 0.74em; line-height: 1.12; max-width: 34ch; justify-self: center; }
 .slot-total {
   position: absolute;
   inset: 4% 49% 62% 22%;
