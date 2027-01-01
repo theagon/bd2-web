@@ -102,7 +102,7 @@ In the shop, tap an item to see its price, then **Buy** or **Cancel**. Tap the d
 | --- | --- |
 | ![Volume sliders, graphics detail and game settings](docs/screenshots/mobile-options.jpg) | ![Bet amounts and Spin under the reels](docs/screenshots/mobile-slots.jpg) |
 
-Choose **Pause → Layout → Classic** to keep the whole room visible with controls outside it. To switch back, tap **Layout → Full Screen** on the main menu or while paused. If you turn the phone upright in Full Screen, the game pauses until you turn it back. Classic works either way up.
+Choose **Pause → Layout → Classic** to keep the whole room visible with controls outside it. To switch back, tap **Layout → Full Screen** on the main menu or while paused. If you turn the phone upright in Full Screen, the game pauses until you turn it back. To play upright, tap **Open Layout** there and choose **Classic**.
 
 If you earn a high score, enter a leaderboard name and tap **Save score** or the keyboard’s **Done** key. Tap the name field to reopen the keyboard. A blank name saves as **Player**.
 

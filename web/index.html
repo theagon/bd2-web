@@ -344,7 +344,11 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
   </div>
   <div id="pause-book" class="book">
     <h2>Mobile layout</h2>
-    <p>Full Screen follows your dwarf. Classic shows the whole room.</p>
+    <p>
+      Full Screen follows your dwarf. Classic shows the whole room and works upright.
+      <br />
+      To change this during a game, tap Pause, then Layout.
+    </p>
     <div class="row" id="modes" role="group" aria-label="Layout">
       <button data-mode="classic">Classic</button>
       <button data-mode="full">Full Screen</button>
@@ -372,6 +376,8 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
       <br />
       Screen not turning? Switch off rotation lock.
     </p>
+    <p>To play upright, switch to Classic in Layout.</p>
+    <button id="rotate-layout">Open Layout</button>
   </div>
 </section>
 <script type="module" src="/main.ts"></script>

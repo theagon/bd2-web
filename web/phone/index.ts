@@ -108,14 +108,15 @@ export function mountPhone(host: PhoneHost) {
   }
   // A Classic Pause tap can end over the newly visible Layout button.
   bindTool(layoutButton, () => menu.open(), listeners.signal)
+  byId('rotate-layout').addEventListener('click', () => menu.open(), { signal: listeners.signal })
 
   function activeModal() {
     if (storage.dialog.open) return storage.dialog
     if (store.dialog.open) return store.dialog
     if (scoreEntry.dialog.open) return scoreEntry.dialog
     if (!fullscreenHelp.hidden) return fullscreenHelp
-    if (!rotate.hidden) return rotate
     if (!pauseMenu.hidden) return pauseMenu
+    if (!rotate.hidden) return rotate
     return null
   }
   updateLayoutButtons()

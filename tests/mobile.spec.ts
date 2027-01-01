@@ -4,6 +4,7 @@ import { Touches } from '../web/phone/touches'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const landscape = { width: 844, height: 390 }
+const portrait = { width: 390, height: 844 }
 test.use({ viewport: landscape, hasTouch: true, isMobile: true })
 
 async function play(page: Page) {
@@ -165,22 +166,62 @@ test('Classic persists until the player switches back through Layout', { tag: '@
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
-test('portrait asks for landscape without leaving Full Screen', { tag: '@webkit' }, async ({ page }) => {
+test('portrait asks for landscape and turning sideways restores Full Screen', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   const rotate = page.locator('#rotatePhone')
   for (let turn = 0; turn < 2; turn++) {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize(portrait)
     await expect(rotate).toBeVisible()
-    await expect(rotate).toContainText('Turn your phone sideways')
-    // A button here once switched to Classic for good, even after turning back.
-    await expect(rotate.locator('button, a')).toHaveCount(0)
-    await rotate.tap()
     await page.setViewportSize(landscape)
     await expect(rotate).toBeHidden()
     await expect(page.locator('#controls-overlay')).toBeVisible()
   }
-  await page.reload()
+})
+
+test('the rotate prompt opens Layout and only Classic leaves it', { tag: '@webkit' }, async ({ page }) => {
+  await captureGame(page)
+  await play(page)
+  const rotate = page.locator('#rotatePhone')
+  const settings = page.locator('#pause-book')
+  const open = page.locator('#rotate-layout')
+  await page.setViewportSize(portrait)
+  // Closing Layout or keeping Full Screen returns to the prompt.
+  for (const choice of ['#continue', '[data-mode=full]']) {
+    await open.tap()
+    await expect(settings).toBeVisible()
+    await page.locator(choice).tap()
+    await expect(settings).toBeHidden()
+    await expect(rotate).toBeVisible()
+  }
+  // Turning the phone with Layout open keeps the game paused until Done.
+  await open.tap()
+  await page.setViewportSize(landscape)
+  await expect(rotate).toBeHidden()
+  await expect(settings).toBeVisible()
+  expect(await animationsPaused(page)).toBe(true)
+  await page.locator('#continue').tap()
   await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect.poll(() => animationsPaused(page)).toBe(false)
+
+  await page.setViewportSize(portrait)
+  await open.tap()
+  await page.locator('[data-mode=classic]').tap()
+  await expect(rotate).toBeHidden()
+  await page.locator('#continue').tap()
+  await expect(page.locator('#attack')).toBeVisible()
+  await expect.poll(() => animationsPaused(page)).toBe(false)
+})
+
+test('the keyboard opens Layout from the rotate prompt and returns to it', { tag: '@webkit' }, async ({ page }) => {
+  await play(page)
+  await page.setViewportSize(portrait)
+  const open = page.locator('#rotate-layout')
+  await open.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#continue')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pause-book')).toBeHidden()
+  await expect(open).toBeFocused()
 })
 
 async function point(page: Page, icon: string, id: number) {

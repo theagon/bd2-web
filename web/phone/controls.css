@@ -167,6 +167,10 @@ html.touch #loading {
   backdrop-filter: blur(3px);
   padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
 }
+/* Layout opens above the rotate prompt. */
+#phone-menu {
+  z-index: 8;
+}
 .book {
   display: grid;
   box-sizing: border-box;
@@ -233,7 +237,8 @@ html.touch #loading {
   font-size: 18px;
 }
 /* Programmatic controller focus may follow a touch, which suppresses :focus-visible. */
-#phone-menu button:focus {
+#phone-menu button:focus,
+#rotatePhone button:focus {
   outline: 2px solid #ffe7b2;
   outline-offset: 2px;
 }

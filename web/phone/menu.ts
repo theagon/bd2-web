@@ -77,6 +77,7 @@ export function bindMenu(
 ) {
   const menu = byId('phone-menu')
   const picker = byId('weapon-picker')
+  const rotate = byId('rotatePhone')
   const paper = byId('phone-paper')
   const tools = byId('phone-tools')
   const choices = paper.querySelector('.choices')!
@@ -132,7 +133,7 @@ export function bindMenu(
   let pickerListeners: AbortController | undefined
   let keyboardTrigger: HTMLElement | null = null
   // Everything behind the open menu, which must not take focus or taps.
-  const behind = [byId('phone-start'), paper, byId('pad'), byId('controls-overlay')]
+  const behind = [byId('phone-start'), paper, byId('pad'), byId('controls-overlay'), rotate]
   function setInert(inert: boolean) {
     for (const element of behind) element.inert = inert
   }
@@ -155,11 +156,13 @@ export function bindMenu(
     clear()
   }
   function open(weapons = false) {
-    if (!menu.hidden || !byId('rotatePhone').hidden || host.loading()) return
+    if (!menu.hidden || host.loading()) return
     const view = host.view()
-    if (weapons ? view !== 'play' : !canChooseLayout(view)) return
+    const rotating = !rotate.hidden
+    // The rotate prompt can open Layout over any view, but never the weapon picker.
+    if (weapons ? rotating || view !== 'play' : !rotating && !canChooseLayout(view)) return
     keyboardTrigger = document.querySelector<HTMLElement>(
-      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #start-layout:focus-visible, #phone-settings:focus-visible',
+      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #start-layout:focus-visible, #phone-settings:focus-visible, #rotate-layout:focus-visible',
     )
     clear()
     setInert(true)
@@ -194,7 +197,7 @@ export function bindMenu(
       () => {
         const mode = button.dataset.mode === 'full' ? 'full' : 'classic'
         setLayout(mode)
-        if (!byId('rotatePhone').hidden) dismiss()
+        if (!rotate.hidden) dismiss()
       },
       { signal },
     )
@@ -206,7 +209,7 @@ export function bindMenu(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (menu.hidden && byId('rotatePhone').hidden) return
+      if (menu.hidden && rotate.hidden) return
       if (event.code === 'Escape' && !menu.hidden) {
         if (!dismissFullscreenHelp()) dismiss()
       }
