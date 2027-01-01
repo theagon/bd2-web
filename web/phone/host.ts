@@ -13,7 +13,7 @@ export type PhoneView =
   | StartView
   | 'classic' | 'play' | 'note' | 'pause' | 'map'
   | 'shop' | 'slots' | 'storage' | 'options' | 'help'
-  | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover'
+  | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover' | 'profiles'
 
 export function canChooseLayout(view: PhoneView) {
   return view === 'title' || view === 'menu' || view === 'saves' || view === 'pause'

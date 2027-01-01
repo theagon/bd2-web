@@ -57,7 +57,7 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
     byId('start-footer').hidden = view !== 'menu'
     back.hidden = view === 'title' || view === 'menu'
     if (view === 'menu') {
-      const entries = ['New game', 'Load game', 'Top scores', 'Options', 'How to play', 'Credits', 'Quit game']
+      const entries = ['New game', 'Load game', 'Top scores', 'Options', 'How to play', 'Credits', 'Change player', 'Quit game']
       for (const entry of entries) choice(entry)
     } else if (view === 'heroes') {
       choice('Wizard', UI.portrait1)

@@ -59,6 +59,8 @@ export class Combat {
   private monsterGroup?: Phaser.GameObjects.Container
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
+  private hpLabels = new Map<Monster, Phaser.GameObjects.Text>()
+  showMonsterHP = false
 
   setBossBar(centerX = 400, y = BOSS_BAR_Y) {
     this.bossFrame.setPosition(centerX - 200, y)
@@ -235,7 +237,45 @@ export class Combat {
     return sprite
   }
 
+  private removeHpLabel(unit: Monster) {
+    this.hpLabels.get(unit)?.destroy()
+    this.hpLabels.delete(unit)
+  }
+
+  private syncHpLabels() {
+    const live = new Set<Monster>()
+    if (this.showMonsterHP) {
+      for (const unit of this.units) {
+        if (!unit.hostile || unit.data.hp <= 0) continue
+        live.add(unit)
+        let label = this.hpLabels.get(unit)
+        if (!label) {
+          label = this.scene.add
+            .text(unit.body.x, unit.body.y, '', {
+              fontFamily: 'Arial, sans-serif',
+              fontSize: '12px',
+              color: '#ffffff',
+              stroke: '#000000',
+              strokeThickness: 2,
+            })
+            .setOrigin(0.5, 1)
+            .setDepth(98.5)
+          this.hpLabels.set(unit, label)
+        }
+        label.setText(String(Math.max(0, Math.ceil(unit.data.hp))))
+        label.setPosition(unit.body.x, unit.body.y - 2).setVisible(true)
+      }
+    }
+    for (const [unit, label] of this.hpLabels) {
+      if (!live.has(unit)) {
+        label.destroy()
+        this.hpLabels.delete(unit)
+      }
+    }
+  }
+
   private detach(unit: Monster) {
+    this.removeHpLabel(unit)
     const body = unit.body
     const size = collisionSize(this.world.clips[unit.type], body.width, body.height)
     unit.setBody(this.headlessBody(body.x, body.y, size.width, size.height))
@@ -328,6 +368,7 @@ export class Combat {
           continue
         if (roomId === this.current) this.effects?.explode(unit.body.x, unit.body.y)
         unit.body.destroy?.()
+        this.removeHpLabel(unit)
         state.units.splice(i, 1)
       }
     }
@@ -561,6 +602,7 @@ export class Combat {
       if (u.type === '-bb-_Gribarus') this.shots.destroySeeds()
       this.effects.explode(u.body.x, u.body.y)
       u.body.destroy?.()
+      this.removeHpLabel(u)
       this.units.splice(i, 1)
     }
     this.drawBoss()
@@ -573,6 +615,7 @@ export class Combat {
   finish() {
     this.popups.tick()
     this.drawBoss()
+    this.syncHpLabels()
     this.inv.tick(this.frame)
   }
 

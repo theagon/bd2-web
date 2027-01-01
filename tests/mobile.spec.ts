@@ -278,7 +278,7 @@ test('closing the picker restores focus without swallowing weapon and menu short
   await page.keyboard.press('x')
   await expect(weapon).toHaveAttribute('data-weapon', 'bt_crescent')
   await page.keyboard.press('z')
-  await expect(weapon).toHaveAttribute('data-weapon', 'bt_fireball')
+  await expect(weapon).toHaveAttribute('data-weapon', 'bt_charge')
   await page.keyboard.press('Escape')
   await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'exit')
 })

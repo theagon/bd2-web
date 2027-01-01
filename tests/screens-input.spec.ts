@@ -176,8 +176,8 @@ test('keyboard guide lists the original controls', async ({ page }) => {
     }
     return result
   })
-  expect(rows['Next weapon']).toBe('ZX')
-  expect(rows['Previous weapon']).toBeUndefined()
+  expect(rows['Next weapon']).toBe('X')
+  expect(rows['Previous weapon']).toBe('Z')
   expect(rows['Select episode']).toBe('↑↓')
   expect(rows['Select dwarf']).toBe('←→')
 })
@@ -462,7 +462,7 @@ test('weapon select switches during the strike animation', async ({ page }) => {
       page.evaluate(() => (window as any).__bd2game.scene.scenes[0].combat.strike),
     )
     .toBe(true)
-  await page.keyboard.press('KeyZ')
+  await page.keyboard.press('KeyX')
   const result = await page.evaluate(() => {
     const scene = (window as any).__bd2game.scene.scenes[0]
     return { current: scene.inv.belt.current, motion: scene.combat.motion }
