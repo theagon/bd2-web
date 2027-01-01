@@ -1,6 +1,7 @@
 const pad = document.getElementById('pad')!
 const dpad = document.getElementById('dpad')!
-const pointers = new Map<number, string>()
+type HeldPointer = { code: string; touch: boolean; x: number; y: number }
+const pointers = new Map<number, HeldPointer>()
 // A tap can begin and end between two simulation ticks.
 const taps = new Set<string>()
 export function finishInputTick() {
@@ -14,12 +15,13 @@ if (touchEnabled) document.documentElement.classList.add('touch')
 
 export function held(code: string) {
   if (taps.has(code)) return true
-  for (const key of pointers.values()) if (key === code) return true
+  for (const pointer of pointers.values()) if (pointer.code === code) return true
   return false
 }
 function refresh() {
+  const codes = new Set([...pointers.values()].map((pointer) => pointer.code))
   for (const button of pad.querySelectorAll<HTMLElement>('[data-code]'))
-    button.classList.toggle('pressed', [...pointers.values()].includes(button.dataset.code!))
+    button.classList.toggle('pressed', codes.has(button.dataset.code!))
 }
 function clear() {
   taps.clear()
@@ -41,13 +43,53 @@ function direction(e: PointerEvent) {
   if (Math.hypot(x, y) < r.width * 0.13) return ''
   return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'ArrowRight' : 'ArrowLeft') : y > 0 ? 'ArrowDown' : 'ArrowUp'
 }
-function press(id: number, code: string) {
-  if (pointers.get(id) === code) return
-  pointers.set(id, code)
+function press(id: number, code: string, point?: Omit<HeldPointer, 'code'>) {
+  const current = pointers.get(id)
+  const x = point?.x ?? current?.x ?? 0
+  const y = point?.y ?? current?.y ?? 0
+  if (current?.code === code) {
+    current.x = x
+    current.y = y
+    return
+  }
+  pointers.set(id, { code, touch: point?.touch ?? current?.touch ?? false, x, y })
   refresh()
   if (!code) return
   if (!select && (code === 'Space' || code === 'ControlLeft' || code === 'ArrowDown')) taps.add(code)
   dispatch(select && code === 'Space' ? 'Escape' : select && code === 'ControlLeft' ? 'Enter' : code)
+}
+function release(id: number, cancelled = false) {
+  const pointer = pointers.get(id)
+  if (!pointer) return
+  if (cancelled) taps.delete(pointer.code)
+  pointers.delete(id)
+  refresh()
+}
+function releaseLostTouches(event: TouchEvent) {
+  const touched = [...pointers].filter(([, pointer]) => pointer.touch)
+  if (touched.length <= event.touches.length) return
+  const keep = new Set<number>()
+  for (const touch of [...event.touches]) {
+    let match: number | undefined
+    let nearest = Infinity
+    for (const [id, pointer] of touched) {
+      if (keep.has(id)) continue
+      const distance = Math.hypot(pointer.x - touch.clientX, pointer.y - touch.clientY)
+      if (distance < nearest) {
+        nearest = distance
+        match = id
+      }
+    }
+    if (match !== undefined) keep.add(match)
+  }
+  let changed = false
+  for (const [id, pointer] of touched) {
+    if (keep.has(id)) continue
+    if (event.type === 'touchcancel') taps.delete(pointer.code)
+    pointers.delete(id)
+    changed = true
+  }
+  if (changed) refresh()
 }
 export function bindTouch(action: (code: string) => void) {
   dispatch = action
@@ -97,6 +139,8 @@ if (touchEnabled) {
     },
     { passive: true },
   )
+  for (const type of ['touchstart', 'touchend', 'touchcancel'] as const)
+    document.addEventListener(type, releaseLostTouches, { passive: true })
   pad.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     const target = e.target as HTMLElement
@@ -104,19 +148,25 @@ if (touchEnabled) {
     if (!control) return
     e.preventDefault()
     control.setPointerCapture(e.pointerId)
-    press(e.pointerId, control === dpad ? direction(e) : control.dataset.code!)
+    press(e.pointerId, control === dpad ? direction(e) : control.dataset.code!, {
+      x: e.clientX,
+      y: e.clientY,
+      touch: e.pointerType === 'touch',
+    })
   })
   dpad.addEventListener('pointermove', (e) => {
-    if (pointers.has(e.pointerId)) press(e.pointerId, direction(e))
+    if (!pointers.has(e.pointerId)) return
+    press(e.pointerId, direction(e), {
+      x: e.clientX,
+      y: e.clientY,
+      touch: e.pointerType === 'touch',
+    })
   })
-  const release = (e: PointerEvent) => {
-    if (e.type === 'pointercancel') taps.delete(pointers.get(e.pointerId) ?? '')
-    if (pointers.delete(e.pointerId)) refresh()
-  }
-  pad.addEventListener('pointerup', release)
-  pad.addEventListener('pointercancel', release)
-  pad.addEventListener('lostpointercapture', release)
+  const releasePointer = (e: PointerEvent) => release(e.pointerId, e.type === 'pointercancel')
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    window.addEventListener(type, releasePointer, { capture: true })
   window.addEventListener('blur', clear)
+  window.addEventListener('pagehide', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('orientationchange', () => {
     clear()
