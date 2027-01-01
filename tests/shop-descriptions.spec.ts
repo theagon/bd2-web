@@ -76,10 +76,27 @@ test('desktop shop shows product descriptions on hover with a hand cursor', asyn
     const game = (window as unknown as GameWindow).__bd2game
     const gameScene = game.scene.scenes[0] as Phaser.Scene & { textures: Phaser.Textures.TextureManager }
     const source = gameScene.textures.get('shop-text').getSourceImage() as HTMLCanvasElement
-    const data = source.getContext('2d')!.getImageData(400, 318, 1, 1).data
-    return Array.from(data)
+    const data = source.getContext('2d')!.getImageData(0, 305, 800, 135).data
+    let white = 0
+    let dark = 0
+    for (let index = 0; index < data.length; index += 4) {
+      const [red, green, blue, alpha] = data.slice(index, index + 4)
+      if (alpha > 200 && red > 230 && green > 230 && blue > 230) white++
+      if (alpha > 180 && red < 45 && green < 30 && blue < 20) dark++
+    }
+    return { white, dark }
   })
-  expect(drawn[3]).toBe(255)
+  expect(drawn.white).toBeGreaterThan(100)
+  expect(drawn.dark).toBeLessThan(2000)
+  await page.mouse.move(x, y + 85)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const game = (window as unknown as GameWindow).__bd2game
+        return game.scene.scenes[0].shop.description
+      }),
+    )
+    .toBe(productDescription(product.name))
   await page.mouse.move(box.x + 10, box.y + 10)
   await expect
     .poll(() =>

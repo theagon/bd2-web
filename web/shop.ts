@@ -250,7 +250,7 @@ export class Shop {
       rect.on('pointerout', () => this.leaveHover(index))
       this.hitLayer.add(rect)
     }
-    for (let i = 0; i < 6; i++) hit(i + 1, 70 + 110 * i, 100, 100, 100)
+    for (let i = 0; i < 6; i++) hit(i + 1, 60 + 110 * i, 90, 110, 180)
     hit(0, 32, 278, 200, 40)
     hit(7, 666, 278, 120, 40)
   }
@@ -516,29 +516,12 @@ export class Shop {
     shadowText(ctx, hint, hintX, SPOT_Y[0], 20, LABEL_COLOR)
     const description = this.description
     if (description) {
-      const size = 18
-      const lines = wrapProductDescription(ctx, description, size, 560)
-      const width =
-        Math.min(
-          580,
-          Math.max(...lines.map((line) => measureText(ctx, line, size, 'Zepplin'))) + 44,
-        )
-      const height = lines.length * 21 + 20
-      const x = Math.round((800 - width) / 2)
-      const y = 318
-      ctx.save()
-      ctx.fillStyle = 'rgba(22, 11, 3, 0.86)'
-      ctx.fillRect(x, y, width, height)
-      ctx.lineWidth = 2
-      ctx.strokeStyle = '#c98d42'
-      ctx.strokeRect(x + 1, y + 1, width - 2, height - 2)
-      ctx.lineWidth = 1
-      ctx.strokeStyle = 'rgba(255, 222, 150, 0.35)'
-      ctx.strokeRect(x + 4, y + 4, width - 8, height - 8)
-      ctx.restore()
+      const size = 20
+      const lines = wrapProductDescription(ctx, description, size, 320)
+      const y = 340
       lines.forEach((line, index) => {
         const lineX = centered(measureText(ctx, line, size, 'Zepplin'))
-        shadowText(ctx, line, lineX, y + 24 + index * 21, size, '#fff4d2')
+        shadowText(ctx, line, lineX, y + index * 24, size, '#ffffff')
       })
     }
     texture.refresh()
