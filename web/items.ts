@@ -70,6 +70,18 @@ export function itemDefinition(world: { items?: Record<string, ItemDefinition> }
   return world?.items?.[name.toLowerCase()] ?? LEGACY_ITEMS[name.toLowerCase()] ?? { fly: 0, shine: 0 }
 }
 
+const HIDDEN_GEM_SCORES: Record<string, number> = {
+  gemwhite: 25,
+  gemred: 10,
+  gemgreen: 5,
+  gemblue: 15,
+  gempurple: 20,
+}
+
+export function hiddenGemScore(name: string) {
+  return HIDDEN_GEM_SCORES[name.toLowerCase()] ?? 0
+}
+
 export function itemSparklePoint(
   world: { clips?: Record<string, { width: number; height: number }>; items?: Record<string, ItemDefinition> },
   item: { name: string; x: number; y: number; slot?: number },
@@ -215,6 +227,7 @@ export function revealHiddenItems(
       if (!solid(room.grid[row]?.[column])) {
         buried = false
       } else if (!buried) {
+        if (!item.score) item.score = hiddenGemScore(item.name)
         item.secret = true
         popOut(item, states)
         stateFor(states, item).expiresAt = now + HIDDEN_ITEM_LIFETIME

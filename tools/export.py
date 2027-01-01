@@ -113,6 +113,16 @@ SECRET_GEMS = ('GemWhite', 'GemRed', 'GemGreen', 'GemBlue', 'GemPurple')
 
 
 @cache
+def item_scores():
+    scores = {}
+    ini = resolve('Items/items.ini').read_text('cp1251')
+    for name, block in re.findall(r'\*ITEM\s+(\w+)\s*\{([^}]+)\}', ini):
+        match = re.search(r'\*SCORE\s+(\d+)', block, re.I)
+        scores[name.lower()] = int(match.group(1)) if match else 0
+    return scores
+
+
+@cache
 def gem_elements():
     elements = {}
     for ini in sorted((DATA / 'Elements').glob('*.ini')):
@@ -227,6 +237,7 @@ def export_episode(index, name):
     rooms = {}
     secret_index = 0
     gems = gem_elements()
+    gem_scores = item_scores()
     room_paths = []
     for path in resolve(folder+'episode.ini').parent.iterdir():
         match = re.fullmatch(r'level_(\d{3})_(\d{3})', path.name, re.I)
@@ -256,11 +267,12 @@ def export_episode(index, name):
                 'big',
             )
             rng = random.Random(seed)
+            gem = SECRET_GEMS[secret_index % len(SECRET_GEMS)]
             hidden_items.append(dict(
-                name=SECRET_GEMS[secret_index % len(SECRET_GEMS)],
+                name=gem,
                 x=rng.randrange(left, right),
                 y=rng.randrange(top, bottom),
-                score=0,
+                score=gem_scores[gem.lower()],
             ))
             secret_index += 1
         grid = elements.collision_grid(room, lib)
