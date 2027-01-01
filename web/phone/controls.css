@@ -154,22 +154,11 @@ html.touch #loading {
   width: var(--small);
   height: var(--small);
 }
-#phone-menu,
-#rotatePhone {
+#phone-menu {
   position: absolute;
   inset: 0;
   z-index: 7;
-  grid-template-rows: minmax(0, 1fr);
-  background: #08040096;
-  display: grid;
-  place-items: center;
   overscroll-behavior: none;
-  backdrop-filter: blur(3px);
-  padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
-}
-/* Layout opens above the rotate prompt. */
-#phone-menu {
-  z-index: 8;
 }
 .book {
   display: grid;
@@ -220,9 +209,7 @@ html.touch #loading {
   color: #f4d89f;
   box-shadow: inset 0 0 0 2px #190f09;
 }
-#score-entry button,
-.book button[aria-pressed='true'],
-.book #continue {
+#score-entry button {
   background: linear-gradient(#9b4520, #621a0a 85%);
   color: #ffe9b3;
   border-color: #ffda77;
@@ -232,19 +219,11 @@ html.touch #loading {
   display: flex;
   gap: 5px;
 }
-.book #continue {
-  width: 100%;
-  font-size: 18px;
-}
 /* Programmatic controller focus may follow a touch, which suppresses :focus-visible. */
 #phone-menu button:focus,
 #rotatePhone button:focus {
   outline: 2px solid #ffe7b2;
   outline-offset: 2px;
-}
-#phone-menu .book {
-  overscroll-behavior: contain;
-  width: min(448px, 95%);
 }
 @media (max-height: 350px) {
   .book {
@@ -254,10 +233,6 @@ html.touch #loading {
   .book button {
     min-height: 40px;
   }
-  #phone-menu {
-    padding-top: 5px;
-    padding-bottom: 16px;
-  }
 }
 
 /* The belt expands into the room from the upper-right controls. */
@@ -265,8 +240,6 @@ html.touch #loading {
   visibility: hidden;
 }
 #phone-menu:has(#weapon-picker:not([hidden])) {
-  display: block;
-  padding: 0;
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   background: linear-gradient(#0c0806da, #05020366 45%, #05020345);
@@ -740,12 +713,6 @@ html.touch #loading {
   border-radius: 50%;
   background: radial-gradient(#1c100bca 20%, #1c100b68 70%);
 }
-#equipped-icon {
-  position: relative;
-  width: 80px;
-  height: 80px;
-}
-
 #score-entry {
   position: fixed;
   inset: 50% auto auto 50%;

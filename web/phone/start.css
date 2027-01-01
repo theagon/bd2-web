@@ -82,6 +82,8 @@
   text-underline-offset: 3px;
   text-decoration-color: #ffe3a580;
 }
+#rotatePhone button,
+#pause-book .option-actions button,
 #phone-options .option-actions button,
 #phone-start #start-back,
 #phone-start #start-layout,
@@ -372,3 +374,129 @@
   font-size: clamp(18px, calc(var(--vw) * 0.054), 28px);
 }
 #phone-options.upright .option-actions { width: 90%; }
+
+/* The turn prompt and Layout continue the painted forest from Options. */
+#rotatePhone,
+#pause-book {
+  --bottom: max(4%, env(safe-area-inset-bottom));
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #ffdf98;
+  font: clamp(20px, min(calc(var(--vw) * 0.06), calc(var(--vh) * 0.062)), 32px) / 1.1 Zepplin, Georgia, serif;
+  text-align: center;
+  text-shadow: 0 2px 2px #120705, 0 0 5px #010d13;
+}
+#rotatePhone h2,
+#pause-book h2 {
+  margin: 0;
+  font: inherit;
+  font-size: 1.2em;
+  color: #ffdc88;
+}
+#rotatePhone button,
+#pause-book button {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  touch-action: manipulation;
+}
+#rotatePhone {
+  z-index: 7;
+  --phone: min(calc(var(--vw) * 0.56), calc(var(--vh) * 0.3), 300px);
+  justify-content: flex-end;
+  gap: clamp(14px, calc(var(--vh) * 0.035), 36px);
+  padding: 0 6% calc(var(--bottom) + calc(var(--vh) * 0.06));
+  background:
+    linear-gradient(transparent 12%, #031d29 54%),
+    url('../ui/menu1.jpg') left 5% top calc(var(--vw) * -0.02) / 160% auto no-repeat #031d29;
+}
+#rotatePhone button {
+  min-width: min(52%, 230px);
+  padding: 0 1em;
+  font-size: 0.9em;
+}
+/* The picture comes upright as the phone turns sideways. */
+.turning {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--phone);
+  height: var(--phone);
+}
+.turning img {
+  box-sizing: border-box;
+  width: 100%;
+  border: solid #10100f;
+  border-width: 5px 10px;
+  border-radius: 15px;
+  box-shadow: 0 0 0 2px #c3995a, 0 6px 18px #000b;
+  animation: turn-phone 3.2s ease-in-out 4 both;
+}
+@keyframes turn-phone {
+  0%, 22% { transform: rotate(90deg); }
+  52%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turning img { animation: none; }
+}
+#pause-book {
+  justify-content: center;
+  gap: clamp(8px, calc(var(--vh) * 0.03), 20px);
+  padding:
+    max(3%, env(safe-area-inset-top))
+    max(5%, env(safe-area-inset-right))
+    var(--bottom)
+    max(5%, env(safe-area-inset-left));
+  background:
+    linear-gradient(#001220b0, #031d29e6),
+    url('../ui/menu1.jpg') right 5% center / max(190%, calc(var(--vh) * 1.8)) auto #031d29;
+}
+#modes {
+  display: flex;
+  justify-content: center;
+  gap: 4%;
+  width: min(100%, calc(var(--vh) * 2.3));
+}
+#modes button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#modes img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0.3em;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #c3995a80, 0 3px 10px #0009;
+  filter: brightness(0.7);
+}
+#modes [aria-pressed='true'] img {
+  box-shadow: 0 0 0 3px #ffd777, 0 3px 14px #000b;
+  filter: none;
+}
+#modes [aria-pressed='false'] { color: #e3d3ad; }
+#pause-book .option-actions {
+  position: static;
+  justify-content: center;
+  width: auto;
+}
+#pause-book .option-actions button {
+  min-width: 6em;
+  padding: 0 0.8em;
+  font-size: 0.86em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #modes {
+    flex-direction: column;
+    gap: calc(var(--vh) * 0.025);
+    width: min(100%, calc(var(--vh) * 0.6));
+  }
+}

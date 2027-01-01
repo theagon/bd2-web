@@ -141,7 +141,6 @@ test('Classic persists until the player switches back through Layout', { tag: '@
   await page.locator('[data-icon=pause]').tap()
   await page.locator('#phone-settings').tap()
   await page.locator('[data-mode=classic]').tap()
-  await page.locator('#continue').tap()
   await page.locator('#jump').tap()
   await expect(page.locator('#pause')).toBeVisible()
   await page.reload()
@@ -161,67 +160,79 @@ test('Classic persists until the player switches back through Layout', { tag: '@
   await layout.tap()
   await expect(page.locator('[data-mode=classic]')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('[data-mode=full]').tap()
-  await page.locator('#continue').tap()
   await page.locator('[data-pause=resume]').tap()
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
-test('portrait asks for landscape and turning sideways restores Full Screen', { tag: '@webkit' }, async ({ page }) => {
+test('playing upright lasts until the phone turns sideways', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   const rotate = page.locator('#rotatePhone')
-  for (let turn = 0; turn < 2; turn++) {
-    await page.setViewportSize(portrait)
-    await expect(rotate).toBeVisible()
-    await page.setViewportSize(landscape)
-    await expect(rotate).toBeHidden()
-    await expect(page.locator('#controls-overlay')).toBeVisible()
-  }
-})
-
-test('the rotate prompt opens Layout and only Classic leaves it', { tag: '@webkit' }, async ({ page }) => {
-  await captureGame(page)
-  await play(page)
-  const rotate = page.locator('#rotatePhone')
-  const settings = page.locator('#pause-book')
-  const open = page.locator('#rotate-layout')
+  const fullScreen = page.locator('#controls-overlay')
   await page.setViewportSize(portrait)
-  // Closing Layout or keeping Full Screen returns to the prompt.
-  for (const choice of ['#continue', '[data-mode=full]']) {
-    await open.tap()
-    await expect(settings).toBeVisible()
-    await page.locator(choice).tap()
-    await expect(settings).toBeHidden()
-    await expect(rotate).toBeVisible()
-  }
-  // Turning the phone with Layout open keeps the game paused until Done.
-  await open.tap()
+  await expect(rotate).toBeVisible()
   await page.setViewportSize(landscape)
-  await expect(rotate).toBeHidden()
-  await expect(settings).toBeVisible()
-  expect(await animationsPaused(page)).toBe(true)
-  await page.locator('#continue').tap()
-  await expect(page.locator('#controls-overlay')).toBeVisible()
-  await expect.poll(() => animationsPaused(page)).toBe(false)
-
+  await expect(fullScreen).toBeVisible()
   await page.setViewportSize(portrait)
-  await open.tap()
-  await page.locator('[data-mode=classic]').tap()
+  await page.locator('#vertical').tap()
   await expect(rotate).toBeHidden()
-  await page.locator('#continue').tap()
   await expect(page.locator('#attack')).toBeVisible()
-  await expect.poll(() => animationsPaused(page)).toBe(false)
+  // Upright play uses the Classic pause menu, then resumes upright.
+  await page.locator('#pause').tap()
+  await expect(page.locator('#layout-button')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pause')).toBeVisible()
+  await expect(rotate).toBeHidden()
+  await page.setViewportSize(landscape)
+  await expect(fullScreen).toBeVisible()
+  // Nothing is saved, so a later turn or visit asks again.
+  await page.setViewportSize(portrait)
+  await expect(rotate).toBeVisible()
+  await page.setViewportSize(landscape)
+  await page.reload()
+  await expect(fullScreen).toBeVisible()
 })
 
-test('the keyboard opens Layout from the rotate prompt and returns to it', { tag: '@webkit' }, async ({ page }) => {
+test('turning upright closes Layout before asking to turn back', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
+  await page.locator('[data-icon=pause]').tap()
+  await page.locator('#phone-settings').tap()
+  await expect(page.locator('#pause-book')).toBeVisible()
   await page.setViewportSize(portrait)
-  const open = page.locator('#rotate-layout')
-  await open.focus()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('#continue')).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#pause-book')).toBeHidden()
-  await expect(open).toBeFocused()
+  await expect(page.locator('#rotatePhone')).toBeVisible()
+  await expect(page.locator('#phone-menu')).toBeHidden()
+  await page.locator('#vertical').tap()
+  await expect(page.locator('#layout-button')).toBeVisible()
+  // Choosing Full Screen while upright asks for the turn it needs.
+  await page.locator('#layout-button').tap()
+  await page.locator('[data-mode=full]').tap()
+  await expect(page.locator('#rotatePhone')).toBeVisible()
+})
+
+test('the turn prompt and Layout fit small and large phones', async ({ page }) => {
+  await play(page)
+  const fits = (selector: string) => page.locator(selector).evaluate((root) =>
+    [...root.querySelectorAll('h2, button, img')].filter((element) => element.getClientRects().length).every((element) => {
+      const box = element.getBoundingClientRect()
+      return box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth
+    }))
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('#rotatePhone')).toBeVisible()
+    await expect.poll(() => fits('#rotatePhone')).toBe(true)
+  }
+  await page.locator('#vertical').tap()
+  await page.locator('#pause').tap()
+  await page.locator('#layout-button').tap()
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => fits('#pause-book')).toBe(true)
+  }
+  await page.locator('#continue').tap()
+  for (const [width, height] of [[568, 320], [740, 296], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    if (await page.locator('#phone-menu').isHidden()) await page.locator('#phone-settings').tap()
+    await expect.poll(() => fits('#pause-book')).toBe(true)
+  }
 })
 
 async function point(page: Page, icon: string, id: number) {

@@ -39,6 +39,8 @@ export function mountPhone(host: PhoneHost) {
   const input = bindInput(host, buttons, listeners.signal, () => host.action('Escape'), belt.cancel)
   const scoreEntry = bindScoreEntry(listeners.signal, clear)
   let layout: Layout = preference('layout') === 'classic' ? 'classic' : 'full'
+  // Playing upright borrows the Classic view until the phone turns sideways.
+  let upright = false
   const root = document.documentElement
   let currentView: PhoneView = 'classic'
   let currentNote: string | null = null
@@ -48,6 +50,7 @@ export function mountPhone(host: PhoneHost) {
   }
   function setLayout(value: Layout) {
     layout = value
+    upright = false
     remember('layout', value)
     clear()
     updateLayoutButtons()
@@ -73,8 +76,12 @@ export function mountPhone(host: PhoneHost) {
     const screen = host.view()
     setHidden(layoutButton, !canChooseLayout(screen))
     const portrait = document.body.clientHeight > document.body.clientWidth
-    const showRotate = layout === 'full' && portrait && !isStartView(screen) && screen !== 'options'
-    const view = layout === 'full' && !showRotate ? screen : 'classic'
+    if (!portrait) upright = false
+    const needsTurn = layout === 'full' && portrait && !isStartView(screen) && screen !== 'options'
+    const showRotate = needsTurn && !upright
+    // The prompt covers the screen, so Layout and the weapon picker close first.
+    if (showRotate && !pauseMenu.hidden) menu.dismiss()
+    const view = layout === 'full' && !needsTurn ? screen : 'classic'
     const wide = wideViews.includes(view)
     // A second scroll can open on the same tick that the first one closes.
     const note = view === 'note' ? host.message() : null
@@ -108,15 +115,18 @@ export function mountPhone(host: PhoneHost) {
   }
   // A Classic Pause tap can end over the newly visible Layout button.
   bindTool(layoutButton, () => menu.open(), listeners.signal)
-  byId('rotate-layout').addEventListener('click', () => menu.open(), { signal: listeners.signal })
+  byId('vertical').addEventListener('click', () => {
+    upright = true
+    refresh()
+  }, { signal: listeners.signal })
 
   function activeModal() {
     if (storage.dialog.open) return storage.dialog
     if (store.dialog.open) return store.dialog
     if (scoreEntry.dialog.open) return scoreEntry.dialog
     if (!fullscreenHelp.hidden) return fullscreenHelp
-    if (!pauseMenu.hidden) return pauseMenu
     if (!rotate.hidden) return rotate
+    if (!pauseMenu.hidden) return pauseMenu
     return null
   }
   updateLayoutButtons()
@@ -126,7 +136,7 @@ export function mountPhone(host: PhoneHost) {
     optionsKey: options.key,
     coversCanvas: () => isStartView(currentView) || currentView === 'options' || currentView === 'pause' || currentView === 'storage',
     refresh,
-    usesFullLayout: () => layout === 'full' && rotate.hidden,
+    usesFullLayout: () => layout === 'full' && rotate.hidden && !upright,
     openLayout: () => menu.open(),
     frozen: () => activeModal() !== null,
     handleModalPad(pad: GamepadInput) {

@@ -342,19 +342,16 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     </button>
     <button id="pin-belt">Pin belt</button>
   </div>
-  <div id="pause-book" class="book">
-    <h2>Mobile layout</h2>
-    <p>
-      Full Screen follows your dwarf. Classic shows the whole room and works upright.
-      <br />
-      To change this during a game, tap Pause, then Layout.
-    </p>
-    <div class="row" id="modes" role="group" aria-label="Layout">
-      <button data-mode="classic">Classic</button>
-      <button data-mode="full">Full Screen</button>
+  <div id="pause-book">
+    <h2>Layout</h2>
+    <div id="modes" role="group" aria-label="Layout">
+      <button data-mode="full"><img src="./phone/art/full.jpg" alt="" fetchpriority="low"><span>Full Screen</span></button>
+      <button data-mode="classic"><img src="./phone/art/classic.jpg" alt="" fetchpriority="low"><span>Classic</span></button>
     </div>
-    <button id="expand">Hide browser bars</button>
-    <button id="continue">Done</button>
+    <div class="option-actions">
+      <button id="expand">Hide browser bars</button>
+      <button id="continue">Back</button>
+    </div>
   </div>
 </section>
 <dialog id="score-entry" aria-labelledby="score-heading">
@@ -367,18 +364,10 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     </div>
   </form>
 </dialog>
-<section id="rotatePhone" hidden>
-  <div class="book">
-    <span id="equipped-icon"></span>
-    <h2>Brave Dwarves 2</h2>
-    <p>
-      Turn your phone sideways to play.
-      <br />
-      Screen not turning? Switch off rotation lock.
-    </p>
-    <p>To play upright, switch to Classic in Layout.</p>
-    <button id="rotate-layout">Open Layout</button>
-  </div>
+<section id="rotatePhone" aria-labelledby="rotate-title" hidden>
+  <div class="turning"><img src="./phone/art/full.jpg" alt="" fetchpriority="low"></div>
+  <h2 id="rotate-title">Turn your phone sideways</h2>
+  <button id="vertical">Play upright</button>
 </section>
 <script type="module" src="/main.ts"></script>
 </body>

@@ -151,7 +151,6 @@ export function createArtwork({ inventory, plan, ammo: ammoLabel }: PhoneHost, b
       const name = label(weapon)
       attack.replaceChildren(weaponGlyph(weapon))
       buttons.attack.setAttribute('aria-label', 'Attack · ' + name)
-      byId('equipped-icon').replaceChildren(weaponGlyph(weapon))
       lastWeapon = weapon.name
     }
     const remaining = ammoLabel(weapon)
