@@ -502,13 +502,13 @@ test('browser pulses type 5 minesShine coronas from zero to 64 px', async ({
       Math.random = () => 20 / 32768
       corona.x = 300
       corona.y = 272
-      lighting.drawCounter = 63
+      lighting.drawCounter = 64
       lighting.drawEffects()
       const full = { center: read(300, 272), corner: read(330, 302) }
-      lighting.drawCounter = 15
+      lighting.drawCounter = 16
       lighting.drawEffects()
       const half = { center: read(300, 272), corner: read(330, 302) }
-      lighting.drawCounter = 31
+      lighting.drawCounter = 32
       lighting.drawEffects()
       const zero = { center: read(300, 272), corner: read(330, 302) }
       return { full, half, zero, x: corona.x, y: corona.y }
@@ -523,6 +523,49 @@ test('browser pulses type 5 minesShine coronas from zero to 64 px', async ({
   expect(result.zero.center).toEqual([0, 0, 0, 0])
   expect(result.zero.corner).toEqual([0, 0, 0, 0])
   expect([result.x, result.y]).toEqual([304, 276])
+  await context.close()
+})
+
+test('type 5 corona phase advances on the fixed 16 ms clock rather than render calls', async ({
+  browser,
+}) => {
+  const { context, page } = await openLitRoom(browser, {
+    lights: [[300, 272, 0, [0, 0, 255], 5, [0, 0, 0]]],
+  })
+  const result = await page.evaluate(() => {
+    const scene = (
+      window as unknown as {
+        __bd2game: {
+          scene: {
+            scenes: {
+              lighting: {
+                drawCounter: number
+                drawEffects(): void
+                advanceDrawCounter(now: number): void
+                lastEffectTime: number
+                effectElapsed: number
+              }
+            }[]
+          }
+        }
+      }
+    ).__bd2game.scene.scenes[0]
+    const lighting = scene.lighting
+    lighting.drawCounter = 0
+    lighting.lastEffectTime = -1
+    lighting.effectElapsed = 0
+    for (let i = 0; i < 5; i++) lighting.drawEffects()
+    const afterDraws = lighting.drawCounter
+    lighting.advanceDrawCounter(1000)
+    for (let i = 0; i < 8; i++) lighting.advanceDrawCounter(1008 + i * 8)
+    const afterHighRefresh = lighting.drawCounter
+    for (let i = 0; i < 4; i++) lighting.advanceDrawCounter(1064 + (i + 1) * 16)
+    const afterLowRefresh = lighting.drawCounter
+    return { afterDraws, afterHighRefresh, afterLowRefresh }
+  })
+  expect(result.afterDraws).toBe(0)
+  expect(result.afterHighRefresh).toBe(4)
+  expect(result.afterLowRefresh).toBe(8)
   await context.close()
 })
 
