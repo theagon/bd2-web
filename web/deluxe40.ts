@@ -17,6 +17,8 @@ export const DELUXE40_STRINGS: Record<string, string> = {
   Control_Prev_TXT: 'Change to the previous weapon',
   Control_Mouse: 'Mouse control',
   Control_Mouse_TXT: 'Use the mouse together with the keyboard',
+  Option_MonsterHP: 'Monster health',
+  Option_MonsterHP_TXT: 'Show remaining health above monsters',
   Change_controls_title: 'Change controls',
   Change_controls_keyboard: 'Keyboard only',
   Change_controls_gamepad: 'Gamepad',

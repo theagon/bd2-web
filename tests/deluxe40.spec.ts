@@ -1,4 +1,5 @@
 import { captureGame, expect, openMenu, test, waitForInput } from './fixtures'
+import { DELUXE40_STRINGS } from '../web/deluxe40'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -85,4 +86,16 @@ test('Deluxe 1.40 settings persist mouse and monster health fields', async ({ pa
     }
   })
   expect(values).toEqual({ mouse: false, mouseMode: 2, showMonsterHP: true })
+})
+
+test('Deluxe 1.40 options have English fallbacks for the new controls', () => {
+  for (const key of [
+    'Control_Prev',
+    'Control_Prev_TXT',
+    'Control_Mouse',
+    'Control_Mouse_TXT',
+    'Option_MonsterHP',
+    'Option_MonsterHP_TXT',
+  ])
+    expect(DELUXE40_STRINGS[key]).toBeTruthy()
 })
