@@ -59,6 +59,10 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 #fullscreen {transition:opacity .2s}
 </style>
 <link rel="stylesheet" href="./touch.css">
+<link rel="stylesheet" href="./phone/controls.css">
+<link rel="stylesheet" href="./phone/screens.css">
+<link rel="stylesheet" href="./phone/start.css">
+<link rel="stylesheet" href="./phone/store.css">
 </head>
 <body>
 <main id="main" aria-label="Brave Dwarves 2 Deluxe. Arrow keys to walk, Space to jump."></main>
@@ -134,6 +138,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
 </section>
 <nav id="pad" aria-label="Touch controls">
   <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer" aria-label="Tavern · Buy the dwarves a beer">Tavern</a>
+  <button id="layout-button" hidden>Layout</button>
   <button id="pause" data-code="Escape" aria-label="Pause">
     <svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
   </button>
@@ -160,6 +165,216 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
     </button>
   </div>
 </nav>
+<section id="controls-overlay" hidden aria-label="Full Screen touch controls">
+  <div id="game-life" role="img">
+    <span class="socket">
+      <span class="mount"></span>
+      <span class="heart-fill"></span>
+    </span>
+    <span class="remaining"></span>
+  </div>
+  <div class="toolrow">
+    <div id="quick-belt" role="group" aria-label="Quick weapons" hidden></div>
+    <button
+      data-icon="weapon"
+      aria-label="Switch weapon"
+      aria-haspopup="dialog"
+      aria-controls="weapon-picker"
+      hidden
+    ></button>
+    <button data-icon="pause" aria-label="Pause and settings"></button>
+  </div>
+  <div id="walk-area" aria-hidden="true"></div>
+  <div id="walk" role="group" aria-label="Movement">
+    <button data-icon="left" aria-label="Walk left"></button>
+    <button data-icon="right" aria-label="Walk right"></button>
+    <button data-icon="climb" aria-label="Climb up" hidden></button>
+    <button data-icon="descend" aria-label="Climb down" hidden></button>
+  </div>
+  <div id="fight">
+    <button data-icon="jump" aria-label="Jump"></button>
+    <button data-icon="attack" aria-label="Attack"></button>
+  </div>
+  <div id="nearby">
+    <button data-icon="enter" hidden><span class="action-label">Enter</span></button>
+  </div>
+</section>
+<section id="phone-start" aria-label="Brave Dwarves 2" hidden>
+  <button id="start-title" data-command="Enter"><span>Tap to start</span></button>
+  <div id="start-footer">
+    <button id="start-layout">Layout</button>
+    <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer">Tavern</a>
+    <a id="attribution" href="https://bravedwarves.com/" target="_blank" rel="noopener noreferrer">© GameOver-Games, Ltd.</a>
+  </div>
+  <button id="start-back" data-command="Escape">Back</button>
+  <div id="start-content">
+    <h2 id="start-heading"></h2>
+    <nav id="start-list" tabindex="-1" aria-labelledby="start-heading"></nav>
+    <p id="start-hint" role="status" hidden></p>
+  </div>
+</section>
+<section id="phone-options" aria-labelledby="options-title" hidden>
+  <div class="option-page">
+    <h2 id="options-title">Options</h2>
+    <div id="game-options">
+      <label>Music <input type="range" id="music-volume" step="5" aria-label="Music volume"><output for="music-volume"></output></label>
+      <label>Sound <input type="range" id="sound-volume" step="5" aria-label="Sound volume"><output for="sound-volume"></output></label>
+      <div>Detail
+        <div id="detail-level" role="group" aria-label="Detail level">
+          <button>Low</button><button>Medium</button><button>High</button>
+        </div>
+      </div>
+      <button id="child-mode" role="switch" aria-checked="false">
+        <span>Child mode<small>Hides scary details</small></span>
+      </button>
+      <button id="gamepad-mode" role="switch" aria-checked="false">Gamepad</button>
+    </div>
+    <dl id="touch-guide" hidden>
+      <dt>Walk</dt><dd>Hold a side arrow. Slide to turn.</dd>
+      <dt>Jump</dt><dd>Tap the up arrow on the right.</dd>
+      <dt>Climb</dt><dd>Hold a ladder arrow on the left.</dd>
+      <dt>Enter</dt><dd>Tap Enter at an open door or portal.</dd>
+      <dt>Attack</dt><dd>Hold your weapon to fire.</dd>
+      <dt>Switch</dt><dd>Tap the axe to pick a weapon. Hold to pin the belt.</dd>
+      <dt>Map</dt><dd>Tap Pause, then Map.</dd>
+    </dl>
+  </div>
+  <div class="option-actions">
+    <button id="show-controls" aria-controls="touch-guide">Touch controls</button>
+    <button id="options-done">Done</button>
+  </div>
+</section>
+<section id="phone-paper" role="dialog" aria-label="Paused" hidden>
+  <div class="parchment">
+    <div id="pause-actions">
+      <div class="pause-status">
+        <h2 id="roomTitle"></h2>
+        <p id="stats"></p>
+        <div id="timers" hidden></div>
+      </div>
+      <div class="choices"></div>
+    </div>
+    <div id="phone-note" hidden>
+      <p id="note-text"></p>
+      <button id="close-note" data-command="Enter">Continue</button>
+    </div>
+  </div>
+</section>
+<section id="phone-storage" role="dialog" aria-labelledby="storage-title" hidden>
+  <div class="map-scroll">
+    <div class="map-info">
+      <h2 id="storage-title"></h2>
+      <p id="storage-hint" role="status"></p>
+      <button id="storage-back" data-command="Escape">Back</button>
+    </div>
+    <div id="save-slots" tabindex="-1"></div>
+  </div>
+</section>
+<dialog id="overwrite-dialog" class="confirm-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-slot">
+  <h2 id="overwrite-title">Replace save?</h2>
+  <p id="overwrite-slot"></p>
+  <button id="cancel-overwrite" autofocus>Cancel</button>
+  <button id="confirm-overwrite">Replace</button>
+</dialog>
+<section id="room-map" role="dialog" aria-labelledby="map-title" hidden>
+  <div class="map-scroll">
+    <div class="map-info">
+      <h2 id="map-title"></h2>
+      <p id="map-room"></p>
+      <p id="map-progress"></p>
+      <button id="close-map" data-command="MapToggle">Back to game</button>
+    </div>
+    <div class="map-drawing">
+      <svg id="map-rooms" role="img" aria-label="Room map"></svg>
+      <div class="map-legend">
+        <span>You are here</span>
+        <span id="map-key" hidden>Key</span>
+        <span id="map-portal" hidden>Portal</span>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="shop-controls" class="store" aria-label="Shop" hidden>
+  <header><span>Vivarus the merchant</span><span id="shop-score"></span></header>
+  <div id="shop-stock"></div>
+  <div class="shop-actions">
+    <button id="play-slots">Slot machine</button>
+    <button id="swap-dwarf">Switch dwarf</button>
+    <button id="leave-shop">Leave shop</button>
+  </div>
+  <button id="shop-dwarf" aria-label="Tap dwarf to switch heroes"></button>
+</section>
+<dialog id="buy-dialog" class="confirm-dialog" aria-labelledby="buy-title">
+  <h2 id="buy-title"></h2>
+  <p id="buy-cost"></p>
+  <button id="cancel-buy" autofocus>Cancel</button>
+  <button id="confirm-buy">Buy</button>
+</dialog>
+<section id="slot-controls" class="store" aria-label="Slot machine" hidden>
+  <div class="slot-total">
+    <div>Score <span id="slot-score"></span></div>
+    <div>Bet <span id="slot-bet"></span></div>
+  </div>
+  <div id="slot-actions">
+    <div id="bet-amounts"></div>
+    <div>
+      <button id="clear-bet">Clear bet</button>
+      <button id="spin">Spin</button>
+      <button id="leave-slots">Back to shop</button>
+    </div>
+  </div>
+</section>
+<nav id="phone-tools" aria-label="Game controls" hidden>
+  <div class="directions">
+    <button data-command="ArrowUp" aria-label="Up">▲</button>
+    <button data-command="ArrowDown" aria-label="Down">▼</button>
+  </div>
+  <div class="commands">
+    <button data-command="Escape">Back</button>
+    <button data-command="Enter">Next</button>
+  </div>
+</nav>
+<section id="phone-menu" role="dialog" aria-label="Game settings" hidden>
+  <div id="weapon-picker" hidden>
+    <div id="armory" role="group" aria-label="Weapons"></div>
+    <button id="close-weapons" aria-label="Keep current weapon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19" /></svg>
+    </button>
+    <button id="pin-belt">Pin belt</button>
+  </div>
+  <div id="pause-book" class="book">
+    <h2>Mobile layout</h2>
+    <p>Full Screen follows your dwarf. Classic shows the whole room.</p>
+    <div class="row" id="modes" role="group" aria-label="Layout">
+      <button data-mode="classic">Classic</button>
+      <button data-mode="full">Full Screen</button>
+    </div>
+    <button id="expand">Hide browser bars</button>
+    <button id="continue">Done</button>
+  </div>
+</section>
+<dialog id="score-entry" aria-labelledby="score-heading">
+  <form class="book">
+    <h2 id="score-heading">New high score <span id="score-points"></span></h2>
+    <div class="row">
+      <input id="score-name" aria-label="Leaderboard name" placeholder="Player" autocomplete="off"
+             enterkeyhint="done" autocorrect="off" spellcheck="false" autofocus>
+      <button type="submit">Save score</button>
+    </div>
+  </form>
+</dialog>
+<section id="rotatePhone" hidden>
+  <div class="book">
+    <span id="equipped-icon"></span>
+    <h2>Brave Dwarves 2</h2>
+    <p>
+      Turn your phone sideways
+      <br />
+      to play in Full Screen.
+    </p>
+    <button id="vertical">Play Classic upright</button>
+  </div>
+</section>
 <script type="module" src="/main.ts"></script>
 </body>
 </html>

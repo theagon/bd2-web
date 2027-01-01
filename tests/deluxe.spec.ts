@@ -1,4 +1,5 @@
 import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
+import { baseSave } from './save-fixture'
 import {
   canBind,
   KEY_NAMES,
@@ -99,38 +100,6 @@ async function sampleRegionHashes(
     if (i < samples - 1) await page.waitForTimeout(interval)
   }
   return hashes
-}
-
-function baseSave(overrides: Record<string, unknown> = {}) {
-  return {
-    episode: 0,
-    episodePath: 'Forest2',
-    hero: 1,
-    levelX: 5,
-    levelY: 12,
-    heroX: 395,
-    heroY: 399,
-    score: 0,
-    lives: 1,
-    hp: 100,
-    defhp: 100,
-    keys: 0,
-    compass: false,
-    pendant: false,
-    map: false,
-    moneyBet: 0,
-    moneyWon: 0,
-    items: 0,
-    secretItems: 0,
-    belt: [
-      { name: 'bt_charge', level: 1, ammo: 500, item: false },
-      ...Array.from({ length: 5 }, () => ({ name: '', level: 0, ammo: 0, item: false })),
-    ],
-    visited: ['5_12'],
-    keysLeft: [],
-    taken: [],
-    ...overrides,
-  }
 }
 
 test('settings normalize bad input and persist defaults', () => {

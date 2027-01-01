@@ -1,3 +1,4 @@
+import { fetchGlobalStats, type GlobalStats } from './globalStats'
 import {
   DWARVES,
   formatDuration,
@@ -5,7 +6,7 @@ import {
   readStats,
   type PlayerStatsData,
 } from './playerStats'
-import { episodeTitle } from './titles'
+import { episodeTitle, episodeTitleAt } from './titles'
 
 function byId<T extends HTMLElement>(id: string) {
   const element = document.getElementById(id)
@@ -18,6 +19,12 @@ const dwarves = byId<HTMLDivElement>('dwarves')
 const episodesEmpty = byId<HTMLParagraphElement>('episodes-empty')
 const episodesWrap = byId<HTMLDivElement>('episodes-wrap')
 const episodesBody = byId<HTMLTableSectionElement>('episodes-body')
+const globalLoading = byId<HTMLParagraphElement>('global-loading')
+const globalUnavailable = byId<HTMLParagraphElement>('global-unavailable')
+const globalContent = byId<HTMLDivElement>('global-content')
+const globalEpisodesEmpty = byId<HTMLParagraphElement>('global-episodes-empty')
+const globalEpisodesWrap = byId<HTMLDivElement>('global-episodes-wrap')
+const globalEpisodesBody = byId<HTMLTableSectionElement>('global-episodes-body')
 
 function setText(id: string, text: string) {
   byId(id).textContent = text
@@ -117,4 +124,51 @@ function render(data: PlayerStatsData) {
   )
 }
 
+function globalEpisodeRow(entry: GlobalStats['episodes'][number]) {
+  const row = document.createElement('tr')
+  row.dataset.episode = String(entry.episode)
+  const title = document.createElement('td')
+  title.textContent = episodeTitleAt(entry.episode)
+  const submissions = document.createElement('td')
+  submissions.className = 'count'
+  submissions.textContent = formatNumber(entry.submissions)
+  const average = document.createElement('td')
+  average.className = 'count'
+  average.textContent = formatNumber(entry.averageScore)
+  const best = document.createElement('td')
+  best.className = 'count'
+  best.textContent = formatNumber(entry.bestScore)
+  row.append(title, submissions, average, best)
+  return row
+}
+
+function renderGlobal(data: GlobalStats) {
+  setText('global-players', formatNumber(data.players))
+  setText('global-submissions', formatNumber(data.submissions))
+  setText('global-total-score', formatNumber(data.totalScore))
+  setText('global-average-score', formatNumber(data.averageScore))
+  setText('global-best-score', formatNumber(data.bestScore))
+
+  globalEpisodesEmpty.hidden = data.episodes.length > 0
+  globalEpisodesWrap.hidden = data.episodes.length === 0
+  globalEpisodesBody.replaceChildren(...data.episodes.map(globalEpisodeRow))
+
+  const dates = []
+  if (data.firstSubmission) dates.push(`first posted ${data.firstSubmission.slice(0, 10)}`)
+  if (data.lastSubmission) dates.push(`latest ${data.lastSubmission.slice(0, 10)}`)
+  setText(
+    'global-updated',
+    `${dates.length ? `${dates.join(' · ')}. ` : ''}Live submissions only; the 2008 archive on the Hall of Fame is not included.`,
+  )
+  globalLoading.hidden = true
+  globalUnavailable.hidden = true
+  globalContent.hidden = false
+}
+
+function showGlobalUnavailable() {
+  globalLoading.hidden = true
+  globalUnavailable.hidden = false
+}
+
 render(readStats())
+fetchGlobalStats().then(renderGlobal).catch(showGlobalUnavailable)

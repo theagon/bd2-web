@@ -1,10 +1,23 @@
-import { test, expect } from './fixtures'
+import { captureGame, test, expect, type Page } from './fixtures'
 import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
 
+async function useClassicLayout(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('bd2.touch.layout', 'classic'))
+}
+
+test('portrait loading covers the viewport even when a download fails', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/game/Dwarf1.png*', (route) => route.abort())
+  await page.goto(url + '?episode=1')
+  await expect(page.locator('#retry')).toBeVisible()
+  expect(await page.locator('#loading').boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() })
+})
+
 test('phone controls stay outside the playfield in either orientation', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
@@ -34,6 +47,7 @@ test('phone controls stay outside the playfield in either orientation', async ({
 })
 
 test('phone viewport stays at 1x and resists pinch, double-tap and pan', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-room', '965')
@@ -94,6 +108,7 @@ test('phone viewport stays at 1x and resists pinch, double-tap and pan', async (
 })
 
 test('gesture guards keep ordinary button taps working', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   const button = page.locator('#fullscreen')
@@ -104,6 +119,7 @@ test('gesture guards keep ordinary button taps working', async ({ page }) => {
 })
 
 test('two fingers, independent release, room transition, cancel and menu', async ({ page }) => {
+  await useClassicLayout(page)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url + '?episode=1')
@@ -163,6 +179,7 @@ test('two fingers, independent release, room transition, cancel and menu', async
 })
 
 test('lost touch release events stop a held direction', async ({ page }) => {
+  await useClassicLayout(page)
   await page.addInitScript(() => {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
       window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
@@ -192,6 +209,7 @@ test('lost touch release events stop a held direction', async ({ page }) => {
 })
 
 test('a later touch clears a direction whose release events were all lost', async ({ page }) => {
+  await useClassicLayout(page)
   await page.addInitScript(() => {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'])
       window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
@@ -214,7 +232,8 @@ test('a later touch clears a direction whose release events were all lost', asyn
   await expect(page.locator('#dpad [data-code="ArrowRight"]')).toHaveClass(/pressed/)
 })
 
-test('canceling Load Game on a phone returns to the title menu', async ({ page }) => {
+test('canceling Load Game in Classic returns to the title menu', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url)
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
@@ -238,21 +257,50 @@ test('first phone visit opens the New Game menu and starts the chosen episode', 
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
-  await expect(page.locator('#attack')).toHaveText('OK')
-  await expect(page.locator('#map')).toBeHidden()
-  await page.locator('#attack').tap()
+  await expect(page.locator('#pad')).toBeHidden()
+  await expect(page.locator('#start-title')).toHaveAccessibleName('Tap to start')
+  await page.touchscreen.tap(35, 75)
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
-  await page.locator('#attack').tap()
-  await page.locator('[data-code="ArrowRight"]').tap()
-  await page.locator('#attack').tap()
-  await page.locator('#attack').tap()
+  await page.getByRole('button', { name: 'New game' }).tap()
+  await page.getByRole('button', { name: 'Warrior' }).tap()
+  await page.getByRole('button', { name: 'Moon walk' }).tap()
   await expect(page).toHaveURL(/[?]episode=1&hero=2&touch=1/)
   await expect(canvas).toHaveAttribute('data-episode', 'Forest2')
   await expect(canvas).not.toHaveAttribute('data-menu', 'new')
+  await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect(page.locator('#pad')).toBeHidden()
+})
+
+test.describe('desktop touch preview', () => {
+  test.use({ hasTouch: false, isMobile: false, deviceScaleFactor: 1 })
+
+  test('Layout and Full screen align in a tall Classic preview', async ({ page }) => {
+    await useClassicLayout(page)
+    await page.setViewportSize({ width: 1000, height: 1400 })
+    await page.goto(url + '?touch=1')
+    const layout = page.locator('#layout-button')
+    await expect(layout).toBeVisible()
+    const fullscreen = (await page.locator('#fullscreen').boundingBox())!
+    expect((await layout.boundingBox())!.y).toBe(fullscreen.y)
+  })
+
+  test('the title prompt and menu fit inside the simulated phone', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(url + '?touch=1')
+    const prompt = page.locator('#start-title span')
+    await expect(prompt).toBeVisible()
+    const phone = (await page.locator('#phone-start').boundingBox())!
+    const label = (await prompt.boundingBox())!
+    expect(label.y + label.height).toBeLessThanOrEqual(phone.y + phone.height)
+    await prompt.click()
+    await expect(page.getByRole('button', { name: 'New game' })).toBeVisible()
+    expect(await page.locator('#start-list').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
+  })
 })
 
 test('touch fullscreen button stays visible when the auto-hide timer fires', async ({ page }) => {
+  await useClassicLayout(page)
   await page.goto(url + '?episode=1')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   const button = page.locator('#fullscreen')
@@ -263,6 +311,7 @@ test('touch fullscreen button stays visible when the auto-hide timer fires', asy
 })
 
 test('touch full screen without Fullscreen API shows Home Screen help', async ({ page }) => {
+  await useClassicLayout(page)
   await page.addInitScript(() => {
     Object.defineProperties(document, {
       fullscreenEnabled: { configurable: true, get: () => false },
@@ -287,11 +336,21 @@ test('touch full screen without Fullscreen API shows Home Screen help', async ({
   await expect(help).toContainText('Add to Home Screen')
   await page.locator('#fullscreen-help-close').tap()
   await expect(help).toBeHidden()
+  await expect(button).toBeFocused()
+  await page.locator('#pause').tap()
+  await page.locator('#layout-button').tap()
+  const expand = page.locator('#expand')
+  await expand.tap()
+  await expect(help).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(help).toBeHidden()
+  await expect(expand).toBeFocused()
 })
 
 test('touch map button stays outside the playfield, hides in menus and toggles the map', async ({
   page,
 }) => {
+  await useClassicLayout(page)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url + '?touch=1')
@@ -343,33 +402,8 @@ async function holdTouch(page: import('@playwright/test').Page, selector: string
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await client.detach()
 }
-
-
-async function captureGame(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => {
-    let phaser: any
-    Object.defineProperty(window, 'Phaser', {
-      configurable: true,
-      get: () => phaser,
-      set: (value) => {
-        phaser = value
-        const Original = value?.Game
-        if (!Original || Original.__bd2Captured) return
-        function CapturedGame(...args: unknown[]) {
-          const game = new Original(...args)
-          ;(window as any).__bd2game = game
-          return game
-        }
-        CapturedGame.prototype = Original.prototype
-        Object.setPrototypeOf(CapturedGame, Original)
-        CapturedGame.__bd2Captured = true
-        value.Game = CapturedGame
-      },
-    })
-  })
-}
-
-test('holding a touch direction repeats in the main menu', async ({ page }) => {
+test('holding a Classic touch direction repeats in the main menu', async ({ page }) => {
+  await useClassicLayout(page)
   await captureGame(page)
   await page.goto(url + '?touch=1')
   const canvas = page.locator('canvas')
@@ -384,8 +418,9 @@ test('holding a touch direction repeats in the main menu', async ({ page }) => {
   expect(selection).toBeGreaterThan(1)
 })
 
-test('holding a touch direction repeats in the shop', async ({ page }) => {
+test('holding a Classic touch direction repeats in the shop', async ({ page }) => {
   test.setTimeout(45000)
+  await useClassicLayout(page)
   await captureGame(page)
   await page.route('**/game/episode0.json', async (route) => {
     const response = await route.fetch()

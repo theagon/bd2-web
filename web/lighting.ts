@@ -40,6 +40,8 @@ export {
 const PLAY_WIDTH = 800
 const PLAY_HEIGHT = 544
 const CORONA_CANVAS = 128
+const CORONA_FRAME_MS = 16
+const MAX_EFFECT_ELAPSED = 250
 const FIRE_HEIGHT = Math.round(FIRE_SIZE * FIRE_V_MAX)
 
 export class Lighting implements DynamicLights {
@@ -61,7 +63,9 @@ export class Lighting implements DynamicLights {
   private fireBuffer = new Uint8Array(FIRE_BUFFER_SIZE)
   private fireReady = false
   private lastFireUpdate = 0
-  private drawCounter = 0
+  private drawCounter = 1
+  private lastEffectTime = -1
+  private effectElapsed = 0
   private now = 0
   private extraLights = 0
   private fireCounts = new WeakMap<Room['lights'], number>()
@@ -121,7 +125,21 @@ export class Lighting implements DynamicLights {
   }
 
   private preRender() {
+    this.advanceDrawCounter(performance.now())
     this.drawEffects()
+  }
+
+  private advanceDrawCounter(now: number) {
+    if (this.lastEffectTime < 0) {
+      this.lastEffectTime = now
+      return
+    }
+    const elapsed = Math.min(Math.max(now - this.lastEffectTime, 0), MAX_EFFECT_ELAPSED)
+    this.lastEffectTime = now
+    this.effectElapsed += elapsed
+    if (this.effectElapsed < CORONA_FRAME_MS) return
+    this.drawCounter += Math.trunc(this.effectElapsed / CORONA_FRAME_MS)
+    this.effectElapsed %= CORONA_FRAME_MS
   }
 
   setRoom(room: Room) {
@@ -194,7 +212,6 @@ export class Lighting implements DynamicLights {
     const ctx = this.effectContext
     ctx.globalCompositeOperation = 'source-over'
     ctx.clearRect(0, 0, PLAY_WIDTH, PLAY_HEIGHT)
-    this.drawCounter++
     ctx.globalCompositeOperation = 'lighter'
     ctx.imageSmoothingEnabled = false
     this.drawCoronas(ctx)

@@ -1,104 +1,10 @@
-import { expect, openMenu, test, waitForInput, type Page } from './fixtures'
+import { addGamepad, captureGame, expect, openMenu, test, waitForInput, type Page } from './fixtures'
+import { baseSave } from './save-fixture'
 import type { Episode } from '../web/world'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const SETTINGS_KEY = 'bd2.settings'
 const SCORES_KEY = 'bd2.scores'
-
-function baseSave(overrides: Record<string, unknown> = {}) {
-  return {
-    episode: 0,
-    episodePath: 'Forest2',
-    hero: 1,
-    levelX: 5,
-    levelY: 12,
-    heroX: 395,
-    heroY: 399,
-    score: 0,
-    lives: 1,
-    hp: 100,
-    defhp: 100,
-    keys: 0,
-    compass: false,
-    pendant: false,
-    map: false,
-    moneyBet: 0,
-    moneyWon: 0,
-    items: 0,
-    secretItems: 0,
-    belt: [
-      { name: 'bt_charge', level: 1, ammo: 500, item: false },
-      ...Array.from({ length: 5 }, () => ({ name: '', level: 0, ammo: 0, item: false })),
-    ],
-    visited: ['5_12'],
-    keysLeft: [],
-    taken: [],
-    ...overrides,
-  }
-}
-
-async function captureGame(page: Page) {
-  await page.addInitScript(() => {
-    let phaser: any
-    Object.defineProperty(window, 'Phaser', {
-      configurable: true,
-      get: () => phaser,
-      set: (value) => {
-        phaser = value
-        if (value?.Game && !value.Game.__bd2Captured) {
-          const Original = value.Game
-          function CapturedGame(...args: unknown[]) {
-            const game = new Original(...args)
-            ;(window as any).__bd2game = game
-            return game
-          }
-          CapturedGame.prototype = Original.prototype
-          Object.setPrototypeOf(CapturedGame, Original)
-          CapturedGame.__bd2Captured = true
-          value.Game = CapturedGame
-        }
-      },
-    })
-  })
-}
-
-async function addGamepad(page: Page) {
-  await page.addInitScript((key) => {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        musicVolume: 20,
-        soundVolume: 40,
-        detail: 2,
-        parentMode: false,
-        gamepad: true,
-        keys: {
-          left: 'ArrowLeft',
-          right: 'ArrowRight',
-          up: 'ArrowUp',
-          down: 'ArrowDown',
-          jump: 'Space',
-          fire: 'ControlLeft',
-          next: 'KeyZ',
-          map: 'Tab',
-        },
-      }),
-    )
-    const pad = {
-      index: 0,
-      id: 'Playwright Pad',
-      connected: true,
-      mapping: 'standard',
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
-      axes: [0, 0, 0, 0],
-    }
-    ;(window as any).__pad = pad
-    Object.defineProperty(navigator, 'getGamepads', {
-      configurable: true,
-      value: () => [pad],
-    })
-  }, SETTINGS_KEY)
-}
 
 async function padTap(page: Page, button: number, ms = 70) {
   await page.evaluate((index) => {

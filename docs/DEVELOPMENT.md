@@ -35,6 +35,8 @@ docker compose run --rm --build tests
 
 The test service starts the Nginx build and runs Playwright in Chromium. To run just the lift regression, use `docker compose run --rm --build tests npm test -- tests/lift.spec.ts`. If port 8082 is busy, set `BD2_PORT` to an unused port. Stopping the test runner leaves the game available.
 
+To run the phone checks tagged `@webkit`, leave the built game running and run `npm ci`, `npx playwright install webkit` and `npm run test:webkit` on the host. Set `GAME_URL` if the game is served somewhere other than `http://127.0.0.1:8082/`. The default Chromium suite still runs these checks.
+
 ## Testing a local change
 
 1. Start a branch from the latest GitHub main. Keep the change focused on one behaviour.

@@ -35,9 +35,9 @@ const webkitRoot = root as HTMLElement & {
 const standalone =
   matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true
-const fullscreenElement = () =>
+export const fullscreenElement = () =>
   document.fullscreenElement || webkitDocument.webkitFullscreenElement || null
-const canFullscreen =
+export const canFullscreen =
   !!(document.fullscreenEnabled || webkitDocument.webkitFullscreenEnabled) &&
   !!(root.requestFullscreen || webkitRoot.webkitRequestFullscreen)
 overlay.style.backgroundImage = `url("${loadingArt}")`
@@ -73,9 +73,18 @@ function showControl() {
   if (fullscreenElement() || window.innerWidth < 918)
     timeout = window.setTimeout(() => button.classList.add('quiet'), 2200)
 }
-async function toggle() {
+let helpTrigger: HTMLElement = button
+export function dismissFullscreenHelp() {
+  if (!help || help.hidden) return false
+  help.hidden = true
+  helpTrigger.focus({ preventScroll: true })
+  return true
+}
+
+export async function toggleFullscreen(trigger: HTMLElement = button) {
   if (!canFullscreen) {
     if (!help) return
+    helpTrigger = trigger
     help.hidden = false
     closeHelp?.focus()
     return
@@ -106,20 +115,17 @@ function syncControl() {
     )
   showControl()
 }
-const showHelp = touchEnabled && !canFullscreen && !standalone
-if (canFullscreen || showHelp) {
+export const showFullscreenHelp = touchEnabled && !canFullscreen && !standalone
+if (canFullscreen || showFullscreenHelp) {
   button.hidden = false
-  button.onclick = toggle
-  if (showHelp) {
+  button.onclick = () => void toggleFullscreen()
+  if (showFullscreenHelp) {
     button.setAttribute('aria-label', 'Play full screen')
     button.title = 'Play full screen'
     if (help && closeHelp) {
-      closeHelp.onclick = () => {
-        help.hidden = true
-        button.focus()
-      }
+      closeHelp.onclick = dismissFullscreenHelp
       help.addEventListener('click', (event) => {
-        if (event.target === help) help.hidden = true
+        if (event.target === help) dismissFullscreenHelp()
       })
     }
   } else {
@@ -137,7 +143,7 @@ if (canFullscreen || showHelp) {
         event.code === 'F11' ||
         (event.code === 'Enter' && event.altKey) ||
         (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey)
-      if (toggleKey) void toggle()
+      if (toggleKey) void toggleFullscreen()
     })
     for (const name of ['pointermove', 'pointerdown', 'resize']) window.addEventListener(name, showControl)
     showControl()

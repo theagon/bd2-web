@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import {
   MAX_SCORE,
   formatBoard,
+  formatGlobalStats,
   isPlausibleScore,
   isPlausibleScoreRate,
   parseSubmission,
@@ -208,6 +209,39 @@ test('formatBoard hides hidden live scores and restores them unchanged', () => {
     'Visible high',
   ])
   expect(restored.stats).toMatchObject({ live: 3, recent: 3, updated: hidden.date })
+})
+
+test('formatGlobalStats aggregates visible live submissions by player and episode', () => {
+  const stats = formatGlobalStats([
+    { name: 'Grace', score: 500000, date: '2026-12-28T10:00:00.000Z', episode: 25 },
+    { name: 'grace', score: 10001, date: '2026-12-29T10:00:00.000Z', episode: 0 },
+    { name: 'Ada', score: 20000, date: '2026-12-27T10:00:00.000Z', episode: 0 },
+    { name: 'Hidden', score: 999999, date: '2026-12-30T10:00:00.000Z', episode: 25, hidden: true },
+    { name: 'Legacy', score: 5000, date: '2026-12-26T10:00:00.000Z' },
+  ])
+  expect(stats).toEqual({
+    players: 3,
+    submissions: 4,
+    totalScore: 535001,
+    averageScore: 133750,
+    bestScore: 500000,
+    firstSubmission: '2026-12-26T10:00:00.000Z',
+    lastSubmission: '2026-12-29T10:00:00.000Z',
+    episodes: [
+      { episode: 0, submissions: 2, totalScore: 30001, averageScore: 15001, bestScore: 20000 },
+      { episode: 25, submissions: 1, totalScore: 500000, averageScore: 500000, bestScore: 500000 },
+    ],
+  })
+  expect(formatGlobalStats([])).toEqual({
+    players: 0,
+    submissions: 0,
+    totalScore: 0,
+    averageScore: 0,
+    bestScore: 0,
+    firstSubmission: null,
+    lastSubmission: null,
+    episodes: [],
+  })
 })
 
 test('parseSubmission trims names and rejects invalid submissions', () => {
@@ -428,6 +462,58 @@ test('scores API serves the merged board, stores submissions and survives a rest
       rank: 38,
       source: 'live',
     })
+  } finally {
+    await server.stop()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('stats API aggregates visible live scores', async () => {
+  const dir = tempDir()
+  const server = await startScores({ SCORES_DATA_DIR: dir, SCORES_RATE_LIMIT: '100' })
+  try {
+    const empty = await (await fetch(`${server.base}/api/stats`)).json()
+    expect(empty).toEqual({
+      players: 0,
+      submissions: 0,
+      totalScore: 0,
+      averageScore: 0,
+      bestScore: 0,
+      firstSubmission: null,
+      lastSubmission: null,
+      episodes: [],
+    })
+    const wrongMethod = await fetch(`${server.base}/api/stats`, { method: 'POST' })
+    expect(wrongMethod.status).toBe(405)
+
+    for (const [name, score, episode] of [
+      ['Grace', 10000, 0],
+      ['Ada', 20000, 25],
+      ['Grace', 15000, 25],
+    ] as const) {
+      const response = await postScore(server.base, {
+        name,
+        score,
+        token: await startRun(server.base, episode, score),
+      })
+      expect(response.status).toBe(201)
+    }
+
+    const stats = await (await fetch(`${server.base}/api/stats`)).json()
+    expect(stats).toMatchObject({
+      players: 2,
+      submissions: 3,
+      totalScore: 45000,
+      averageScore: 15000,
+      bestScore: 20000,
+      episodes: [
+        { episode: 0, submissions: 1, totalScore: 10000, averageScore: 10000, bestScore: 10000 },
+        { episode: 25, submissions: 2, totalScore: 35000, averageScore: 17500, bestScore: 20000 },
+      ],
+    })
+    expect(Number.isNaN(Date.parse(stats.firstSubmission))).toBe(false)
+    expect(Number.isNaN(Date.parse(stats.lastSubmission))).toBe(false)
+    expect(Date.parse(stats.lastSubmission)).toBeGreaterThanOrEqual(Date.parse(stats.firstSubmission))
   } finally {
     await server.stop()
     rmSync(dir, { recursive: true, force: true })

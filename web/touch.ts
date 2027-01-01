@@ -23,7 +23,7 @@ function refresh() {
   for (const button of pad.querySelectorAll<HTMLElement>('[data-code]'))
     button.classList.toggle('pressed', codes.has(button.dataset.code!))
 }
-function clear() {
+export function clearTouch() {
   taps.clear()
   pointers.clear()
   refresh()
@@ -31,7 +31,7 @@ function clear() {
 export function touchMode(menu: boolean) {
   if (menu === select) return
   select = menu
-  clear()
+  clearTouch()
   pad.classList.toggle('selecting', menu)
   document.querySelector('#jump span')!.textContent = menu ? 'Back' : 'Jump'
   document.querySelector('#attack span')!.textContent = menu ? 'OK' : 'Attack'
@@ -93,7 +93,7 @@ function releaseLostTouches(event: TouchEvent) {
 }
 export function bindTouch(action: (code: string) => void) {
   dispatch = action
-  clear()
+  clearTouch()
 }
 if (touchEnabled) {
   pad.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -108,8 +108,10 @@ if (touchEnabled) {
     },
     { passive: false },
   )
+  // Prevent double-tap zoom on the playfield without swallowing the second
+  // click when a player opens a dialog and immediately chooses a button.
   const keepsClick = (target: EventTarget | null) =>
-    target instanceof Element && !!target.closest('a, #fullscreen, #loading, #fullscreen-help')
+    target instanceof Element && !!target.closest('a, button, input, select, textarea, dialog, #loading, #fullscreen-help')
   let multiTouch = false
   let lastTouchEnd = -1
   document.addEventListener(
@@ -165,11 +167,11 @@ if (touchEnabled) {
   const releasePointer = (e: PointerEvent) => release(e.pointerId, e.type === 'pointercancel')
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
     window.addEventListener(type, releasePointer, { capture: true })
-  window.addEventListener('blur', clear)
-  window.addEventListener('pagehide', clear)
-  document.addEventListener('visibilitychange', clear)
+  window.addEventListener('blur', clearTouch)
+  window.addEventListener('pagehide', clearTouch)
+  document.addEventListener('visibilitychange', clearTouch)
   window.addEventListener('orientationchange', () => {
-    clear()
+    clearTouch()
     window.scrollTo(0, 0)
   })
 }
