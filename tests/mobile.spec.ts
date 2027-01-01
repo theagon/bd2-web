@@ -14,6 +14,14 @@ async function play(page: Page) {
 
 type GameWindow = Window & { __bd2game: Phaser.Game }
 
+function heroHeight(page: Page) {
+  return page.evaluate(() => {
+    const game = (window as GameWindow).__bd2game
+    const scene = game.scene.scenes[0] as Phaser.Scene & { hero: { y: number } }
+    return scene.hero.y
+  })
+}
+
 function animationsPaused(page: Page) {
   return page.evaluate(() => (window as GameWindow).__bd2game.anims.paused)
 }
@@ -127,7 +135,7 @@ test('all pause choices fit on short landscape screens', async ({ page }) => {
   }
 })
 
-test('Classic persists until the player switches back through Layout', async ({ page }) => {
+test('Classic persists until the player switches back through Layout', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   await page.locator('[data-icon=pause]').tap()
   await page.locator('#phone-settings').tap()
@@ -138,12 +146,18 @@ test('Classic persists until the player switches back through Layout', async ({ 
   await page.reload()
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   await expect(page.locator('#controls-overlay')).toBeHidden()
+  const layout = page.locator('#layout-button')
   await page.locator('#pause').tap()
-  await page.locator('#layout-button').focus()
+  await expect(layout).toBeVisible()
+  await expect(page.locator('#phone-menu')).toBeHidden()
+  await layout.focus()
+  await expect(layout).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#pause')).toBeVisible()
   await page.locator('#pause').tap()
-  await page.locator('#layout-button').tap()
+  await expect(layout).toBeVisible()
+  await expect(page.locator('#phone-menu')).toBeHidden()
+  await layout.tap()
   await expect(page.locator('[data-mode=classic]')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('[data-mode=full]').tap()
   await page.locator('#continue').tap()
@@ -151,7 +165,7 @@ test('Classic persists until the player switches back through Layout', async ({ 
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
-test('portrait offers Classic and turning sideways restores Full Screen', async ({ page }) => {
+test('portrait offers Classic and turning sideways restores Full Screen', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   const portrait = { width: 390, height: 844 }
   await page.setViewportSize(portrait)
@@ -189,20 +203,19 @@ test('a running jump can roll into an attack without releasing the movement thum
 })
 
 test('a quick slide from Attack to Jump waits for the strike to finish', async ({ page }) => {
+  await captureGame(page)
   await play(page)
   const client = await page.context().newCDPSession(page)
   const jump = await point(page, 'jump', 1)
   const attack = await point(page, 'attack', 1)
-  const canvas = page.locator('canvas')
-  const floor = (await canvas.boundingBox())!.y
+  const floor = await heroHeight(page)
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [attack] })
   await expect(page.locator('[data-icon=attack]')).toHaveClass(/pushed/)
   await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [jump] })
   await expect(page.locator('[data-icon=jump]')).toHaveClass(/pushed/)
   await expect(page.locator('[data-icon=attack]')).not.toHaveClass(/pushed/)
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  // The camera follows the jump upward after the finger is off the screen.
-  await expect.poll(async () => (await canvas.boundingBox())!.y, { intervals: [50] }).toBeGreaterThan(floor + 50)
+  await expect.poll(() => heroHeight(page), { intervals: [50] }).toBeLessThan(floor - 50)
   await expect(page.locator('#controls-overlay .pushed')).toHaveCount(0)
 })
 
@@ -270,7 +283,19 @@ test('closing the picker restores focus without swallowing weapon and menu short
   await expect(page.locator('canvas')).toHaveAttribute('data-screen', 'exit')
 })
 
+test('the full screen camera follows a jump', async ({ page }) => {
+  await captureGame(page)
+  await play(page)
+  await expect.poll(() => heroHeight(page)).toBe(399)
+  const canvas = page.locator('canvas')
+  const initialY = (await canvas.boundingBox())!.y
+  await page.locator('[data-icon=jump]').tap()
+  await expect.poll(async () => (await canvas.boundingBox())!.y, { intervals: [50] })
+    .toBeGreaterThan(initialY + 40)
+})
+
 test('jump, movement, map and storage work after dismissing the focused weapon picker', async ({ page }) => {
+  await captureGame(page)
   await withWeapons(page)
   const switcher = page.locator('[data-icon=weapon]')
   const canvas = page.locator('canvas')
@@ -279,9 +304,9 @@ test('jump, movement, map and storage work after dismissing the focused weapon p
   await expect(page.locator('#weapon-picker')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(switcher).toBeFocused()
-  const floor = (await canvas.boundingBox())!.y
+  const floor = await heroHeight(page)
   await page.keyboard.down('Space')
-  await expect.poll(async () => (await canvas.boundingBox())!.y, { intervals: [50] }).toBeGreaterThan(floor + 40)
+  await expect.poll(() => heroHeight(page), { intervals: [50] }).toBeLessThan(floor - 40)
   await page.keyboard.up('Space')
   await expect(page.locator('#weapon-picker')).toBeHidden()
   await page.keyboard.down('ArrowRight')
@@ -388,6 +413,22 @@ for (const [offset, direction] of [[0, 'left'], [63, 'right']] as const) {
     await expect(page.locator('[data-icon=enter]')).toBeHidden()
   })
 }
+
+test('entering the shop still advances movement effects', async ({ page }) => {
+  await captureGame(page)
+  await startAtShop(page, 32)
+  await expect(page.locator('[data-icon=enter]')).toBeVisible()
+  const remaining = await page.evaluate(() => {
+    const game = (window as GameWindow).__bd2game
+    const scene = game.scene.scenes[0] as Phaser.Scene & { hero: { slow: number } }
+    scene.hero.slow = 10
+    document.querySelector<HTMLButtonElement>('[data-icon=enter]')!.click()
+    scene.update(0, 16)
+    return scene.hero.slow
+  })
+  expect(remaining).toBe(9)
+  await expect(page.locator('#shop-controls')).toBeVisible()
+})
 
 test('Enter stays hidden one pixel outside the shop', async ({ page }) => {
   await startAtShop(page, -1)
@@ -518,7 +559,7 @@ test('storage and options return to the same pause menu with a single tap', asyn
   }
 })
 
-test('full-screen slots survive rotation, confirm replacement and restore the saved room', async ({ page }) => {
+test('full-screen slots survive rotation, confirm replacement and restore the saved room', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   const pause = page.locator('[data-icon=pause]')
   const slots = page.locator('#save-slots button')
@@ -532,9 +573,18 @@ test('full-screen slots survive rotation, confirm replacement and restore the sa
   await expect(page.locator('#phone-tools')).toBeHidden()
   for (const [width, height] of [[568, 320], [740, 296], [844, 390]]) {
     await page.setViewportSize({ width, height })
-    await expect(slots.last()).toBeInViewport({ ratio: 1 })
-    const heights = await slots.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height))
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
+    // WebKit rounds the intersection rectangle to whole pixels. Compare the
+    // actual row and scroll bounds so a fractional-width row can still fit.
+    await expect.poll(() => slots.evaluateAll((rows) => {
+      if (rows.length !== 5) return false
+      const list = rows[0].parentElement!.getBoundingClientRect()
+      return rows.every((row) => {
+        const rect = row.getBoundingClientRect()
+        return rect.height >= 44 &&
+          rect.top >= Math.max(0, list.top) && rect.bottom <= Math.min(innerHeight, list.bottom) &&
+          rect.left >= Math.max(0, list.left) && rect.right <= Math.min(innerWidth, list.right)
+      })
+    })).toBe(true)
   }
   await slots.nth(2).tap()
   await expect(pause).toBeVisible()
@@ -639,20 +689,23 @@ test('walking arrows reverse and cancel while the other thumb jumps', async ({ p
   await expect(page.locator('#controls-overlay .pushed')).toHaveCount(0)
 })
 
-test('Enter uses a portal and respects its return cooldown', async ({ page }) => {
-  await editMoonWalk(page, (level) => {
-    level.portals = [
-      { id: 1, room: 965, x: 363, y: 337, kind: 0, dest: 2, disabled: false },
-      { id: 2, room: 966, x: 363, y: 337, kind: 0, dest: 1, disabled: false },
-    ]
+for (const activation of ['tap', 'click'] as const) {
+  test(activation + ' on Enter uses a portal and respects its return cooldown', async ({ page }) => {
+    await editMoonWalk(page, (level) => {
+      level.portals = [
+        { id: 1, room: 965, x: 363, y: 337, kind: 0, dest: 2, disabled: false },
+        { id: 2, room: 966, x: 363, y: 337, kind: 0, dest: 1, disabled: false },
+      ]
+    })
+    await play(page)
+    const enter = page.locator('[data-icon=enter]')
+    await expect(enter).toHaveText('Enter')
+    if (activation === 'tap') await enter.tap()
+    else await enter.evaluate((button: HTMLButtonElement) => button.click())
+    await expect(page.locator('canvas')).toHaveAttribute('data-room', '966')
+    await expect(enter).toBeHidden()
   })
-  await play(page)
-  const enter = page.locator('[data-icon=enter]')
-  await expect(enter).toHaveText('Enter')
-  await enter.tap()
-  await expect(page.locator('canvas')).toHaveAttribute('data-room', '966')
-  await expect(enter).toBeHidden()
-})
+}
 
 test('stair controls appear above and below the fixed walking arrows', async ({ page }) => {
   await startOnStairs(page)
@@ -688,7 +741,7 @@ test('stair controls appear above and below the fixed walking arrows', async ({ 
   expect(await point(page, 'right', 1)).toEqual(right)
 })
 
-test('a qualifying score focuses a real name field and returns to the menu by touch', async ({ page }) => {
+test('a qualifying score focuses a real name field and returns to the menu by touch', { tag: '@webkit' }, async ({ page }) => {
   await seedSave(page, baseSave({ score: 5000 }))
   await play(page)
   await page.locator('[data-icon=pause]').tap()
@@ -696,9 +749,12 @@ test('a qualifying score focuses a real name field and returns to the menu by to
   const name = page.getByRole('textbox', { name: 'Leaderboard name' })
   await expect(name).toBeFocused()
   await expect(name).toHaveAttribute('maxlength', '31')
+  const fullscreen = page.locator('#fullscreen')
+  const label = await fullscreen.getAttribute('aria-label')
   await name.pressSequentially('Fia Stone')
   await expect(name).toHaveValue('Fia Stone')
-  await expect(page.locator('#fullscreen')).toHaveAttribute('aria-label', 'Full screen')
+  await expect(fullscreen).toHaveAttribute('aria-label', label!)
+  await expect(page.locator('#fullscreen-help')).toBeHidden()
   await page.getByRole('button', { name: 'Save score' }).tap()
   await expect(name).toBeHidden()
   const scores = await page.evaluate(() => JSON.parse(localStorage.getItem('bd2.scores')!))

@@ -31,7 +31,7 @@ html.touch:is([data-phone-view='shop'], [data-phone-view='slots']) body {
   border-color: #ffda81;
   color: #ffe993;
 }
-.store button:focus-visible, .confirm-dialog button:focus-visible { outline: 2px solid #ffe7b2; }
+.store button:focus-visible, .confirm-dialog button:focus { outline: 2px solid #ffe7b2; }
 #shop-controls header {
   position: absolute;
   inset: 0 4% auto;

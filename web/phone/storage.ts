@@ -17,6 +17,13 @@ export function renderSlot(button: HTMLButtonElement, slot: number, host: PhoneH
   button.replaceChildren(label)
 }
 
+// Empty load slots are disabled. Move focus off the previous save when
+// navigating to one, so the browser cannot activate the wrong save.
+export function focusRow(list: HTMLElement, row: HTMLButtonElement) {
+  const target = row.disabled ? list : row
+  target.focus({ preventScroll: true })
+}
+
 export function bindStorage(host: PhoneHost, signal: AbortSignal) {
   const sheet = byId('phone-storage')
   const list = byId('save-slots')
@@ -29,6 +36,7 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
 
   const rows = Array.from({ length: SAVE_SLOTS }, (_, index) => {
     const button = document.createElement('button')
+    button.addEventListener('focus', () => host.selectSlot(index), { signal })
     button.addEventListener('click', () => host.chooseSlot(index), { signal })
     return button
   })
@@ -61,7 +69,7 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
     const row = rows[index]
     row.setAttribute('aria-current', 'true')
     row.scrollIntoView({ block: 'nearest' })
-    if (list.contains(document.activeElement)) row.focus({ preventScroll: true })
+    if (list.contains(document.activeElement)) focusRow(list, row)
   }
 
   function askOverwrite(slot: number, save: () => void) {
@@ -74,5 +82,5 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
     return true
   }
 
-  return { show, refresh, askOverwrite, confirming: () => dialog.open }
+  return { show, refresh, askOverwrite, dialog }
 }

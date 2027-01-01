@@ -234,6 +234,12 @@ html.touch #loading {
   width: 100%;
   font-size: 18px;
 }
+/* Programmatic controller focus may follow a touch, which suppresses :focus-visible. */
+#phone-menu button:focus,
+#rotatePhone button:focus {
+  outline: 2px solid #ffe7b2;
+  outline-offset: 2px;
+}
 #phone-menu .book {
   overscroll-behavior: contain;
   width: min(448px, 95%);

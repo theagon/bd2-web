@@ -1,4 +1,5 @@
-import { byId, roles, setHidden, type Buttons, type HeldAction, type PhoneHost, type Role } from './host'
+import type { HeldAction } from '../actions'
+import { byId, roles, setHidden, type Buttons, type PhoneHost, type Role } from './host'
 import { Touches } from './touches'
 
 const controls: Partial<Record<HeldAction, Role>> = {
@@ -107,6 +108,16 @@ export function bindInput(
     if (touches.active.get(id) === role) return
     touches.press(id, role, role !== 'left' && role !== 'right')
     paint()
+  }
+  // Pointer gestures already buffer their own taps. Native button activation
+  // (Enter, assistive technology) has no matching pointerdown or pointerup.
+  for (const role of roles) {
+    if (role === 'weapon' || role === 'pause') continue
+    const button = buttons[role]
+    button.addEventListener('click', (event) => {
+      if (event.detail !== 0 || overlay.hidden || overlay.inert || host.loading()) return
+      if (!button.hidden && !button.disabled) touches.tap(role)
+    }, { signal })
   }
   overlay.addEventListener('contextmenu', (event) => event.preventDefault(), { signal })
   overlay.addEventListener(

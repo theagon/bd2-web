@@ -87,7 +87,7 @@ export function createCamera(host: PhoneHost, buttons: Buttons) {
     if (!overlay.hidden) shadeArrows(zoom)
     stage.style.setProperty('--pan-x', (-cameraX * zoom).toFixed(2) + 'px')
     stage.style.setProperty('--pan-y', (-cameraY * zoom).toFixed(2) + 'px')
-    host.setBossBarY(cameraY + bossY)
+    host.setBossBar(cameraX + visibleWidth / 2, cameraY + bossY)
     const screenX = (hero.x - cameraX) / visibleWidth,
       screenY = (hero.y - cameraY) / visibleHeight
     byId('walk').classList.toggle('over-hero', screenX < 0.29 && screenY > 0.68)
@@ -97,7 +97,7 @@ export function createCamera(host: PhoneHost, buttons: Buttons) {
     for (const sprite of host.arrows.values()) sprite.setAlpha(1)
     targets = []
     previousRoom = undefined
-    host.setBossBarY()
+    host.setBossBar()
   }
   return { follow, reset }
 }

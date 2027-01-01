@@ -1,5 +1,5 @@
 import { SAVE_SLOTS } from '../saves'
-import { renderSlot } from './storage'
+import { focusRow, renderSlot } from './storage'
 import { episodeTitle } from '../titles'
 import { previewUrl, UI } from '../ui'
 import { byId, type PhoneHost, type PhoneView, type StartView } from './host'
@@ -103,9 +103,13 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
     }
     if (active !== back) active.scrollIntoView({ block: 'nearest' })
     if (list.contains(document.activeElement) || document.activeElement === back)
-      active.focus({ preventScroll: true })
+      focusRow(list, active)
   }
 
+  list.addEventListener('focusin', (event) => {
+    if (current !== 'saves' || !(event.target instanceof HTMLButtonElement)) return
+    host.selectSlot(Array.from(list.children).indexOf(event.target))
+  }, { signal })
   list.addEventListener('click', (event) => {
     const button = (event.target as Element).closest('button')
     if (!button || host.view() !== current || host.loading()) return

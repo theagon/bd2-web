@@ -111,5 +111,5 @@ export function bindStore(host: PhoneHost, signal: AbortSignal) {
     }
     rendered = [] // Redraw whichever screen opens.
   }
-  return { refresh, show, confirming: () => dialog.open }
+  return { refresh, show, dialog }
 }

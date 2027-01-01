@@ -4,7 +4,9 @@ import {
   byId, canChooseLayout, preference, remember, roles, setHidden,
   type Buttons, type PhoneHost, type PhoneView,
 } from './host'
-import { bindInput } from './input'
+import { bindInput, bindTool } from './input'
+import { ignoresKey, handleModalPad } from './navigation'
+import type { GamepadInput } from '../gamepad'
 import { bindStorage } from './storage'
 import { bindStore } from './store'
 import { bindStart, isStartView } from './start'
@@ -20,7 +22,8 @@ export function mountPhone(host: PhoneHost) {
   const listeners = new AbortController()
   const overlay = byId('controls-overlay')
   const rotate = byId('rotatePhone')
-  const layoutButton = byId('layout-button')
+  const layoutButton = byId('layout-button') as HTMLButtonElement
+  const fullscreenHelp = byId('fullscreen-help')
   const pauseMenu = byId('phone-menu')
   const buttons = Object.fromEntries(
     roles.map((role) => [role, overlay.querySelector('[data-icon="' + role + '"]')]),
@@ -103,7 +106,18 @@ export function mountPhone(host: PhoneHost) {
     const command = button.dataset.command!
     button.addEventListener('click', () => host.action(command), { signal: listeners.signal })
   }
-  layoutButton.addEventListener('click', () => menu.open(), { signal: listeners.signal })
+  // A Classic Pause tap can end over the newly visible Layout button.
+  bindTool(layoutButton, () => menu.open(), listeners.signal)
+
+  function activeModal() {
+    if (storage.dialog.open) return storage.dialog
+    if (store.dialog.open) return store.dialog
+    if (scoreEntry.dialog.open) return scoreEntry.dialog
+    if (!fullscreenHelp.hidden) return fullscreenHelp
+    if (!rotate.hidden) return rotate
+    if (!pauseMenu.hidden) return pauseMenu
+    return null
+  }
   updateLayoutButtons()
   return {
     enterScore: scoreEntry.open,
@@ -111,15 +125,14 @@ export function mountPhone(host: PhoneHost) {
     optionsKey: options.key,
     coversCanvas: () => isStartView(currentView) || currentView === 'options' || currentView === 'pause' || currentView === 'storage',
     refresh,
-    frozen: () => !pauseMenu.hidden || !rotate.hidden || scoreEntry.dialog.open || store.confirming() || storage.confirming(),
-    ignoresKey(target: HTMLButtonElement, code: string) {
-      if (target.closest('#phone-start, #phone-storage') && (code === 'Escape' || code.startsWith('Arrow'))) return false
-      if (target.closest('#phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls')) return code !== 'Escape'
-      // Enter activates the focused button. Space and the other gameplay keys
-      // still belong to the game when focus returns from the weapon picker.
-      if (target.closest('#controls-overlay')) return code === 'Enter'
-      return true
+    usesFullLayout: () => layout === 'full' && rotate.hidden,
+    openLayout: () => menu.open(),
+    frozen: () => activeModal() !== null,
+    handleModalPad(pad: GamepadInput) {
+      const modal = activeModal()
+      if (modal) handleModalPad(modal, pad, menu.dismiss)
     },
+    ignoresKey: (target: HTMLButtonElement, code: string) => ignoresKey(target, code, currentView),
     held: input.held,
     finishTick: input.finishTick,
     destroy() {

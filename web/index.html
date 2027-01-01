@@ -209,7 +209,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
   <button id="start-back" data-command="Escape">Back</button>
   <div id="start-content">
     <h2 id="start-heading"></h2>
-    <nav id="start-list" aria-labelledby="start-heading"></nav>
+    <nav id="start-list" tabindex="-1" aria-labelledby="start-heading"></nav>
     <p id="start-hint" role="status" hidden></p>
   </div>
 </section>
@@ -252,15 +252,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
         <p id="stats"></p>
         <div id="timers" hidden></div>
       </div>
-      <div class="choices">
-        <button data-pause="resume">Resume</button>
-        <button id="phone-map" data-command="MapToggle">Map</button>
-        <button data-pause="save">Save game</button>
-        <button data-pause="load">Load game</button>
-        <button data-pause="options">Options</button>
-        <button id="phone-settings">Layout</button>
-        <button data-pause="exit">Exit to main menu</button>
-      </div>
+      <div class="choices"></div>
     </div>
     <div id="phone-note" hidden>
       <p id="note-text"></p>
@@ -275,7 +267,7 @@ button:hover,button:focus-visible {border-color:#ffe2a1;color:#fff1cf}
       <p id="storage-hint" role="status"></p>
       <button id="storage-back" data-command="Escape">Back</button>
     </div>
-    <div id="save-slots"></div>
+    <div id="save-slots" tabindex="-1"></div>
   </div>
 </section>
 <dialog id="overwrite-dialog" class="confirm-dialog" aria-labelledby="overwrite-title" aria-describedby="overwrite-slot">

@@ -13,6 +13,10 @@ export class Touches<Action extends string> {
     this.pending.set(id, taps)
   }
 
+  tap(action: Action) {
+    this.completed.add(action)
+  }
+
   release(id: number, cancelled: boolean) {
     if (!cancelled) {
       for (const action of this.pending.get(id) ?? []) this.completed.add(action)

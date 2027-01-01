@@ -60,8 +60,9 @@ export class Combat {
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
 
-  setBossBarY(y = BOSS_BAR_Y) {
-    this.bossFrame.y = this.bossBar.y = y
+  setBossBar(centerX = 400, y = BOSS_BAR_Y) {
+    this.bossFrame.setPosition(centerX - 200, y)
+    this.bossBar.setPosition(centerX - 180, y)
   }
 
   private get now() {

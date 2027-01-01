@@ -1,4 +1,5 @@
-import { byId, canChooseLayout, type PhoneHost, type PauseAction, type PhoneView } from './host'
+import { byId, canChooseLayout, type PhoneHost, type PhoneView } from './host'
+import { FULL_PAUSE, type PauseAction } from '../actions'
 import type { Artwork } from './artwork'
 import { canFullscreen, dismissFullscreenHelp, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
 import { bindTool } from './input'
@@ -78,7 +79,18 @@ export function bindMenu(
   const picker = byId('weapon-picker')
   const paper = byId('phone-paper')
   const tools = byId('phone-tools')
-  const pauseButtons = paper.querySelectorAll<HTMLButtonElement>('[data-pause]')
+  const choices = paper.querySelector('.choices')!
+  const pauseButtons = FULL_PAUSE.map(([action, label]) => {
+    const button = document.createElement('button')
+    button.dataset.pause = action
+    button.textContent = label
+    if (action === 'map') button.id = 'phone-map'
+    if (action === 'layout') button.id = 'phone-settings'
+    button.addEventListener('focus', () => host.selectPause(action), { signal })
+    button.addEventListener('click', () => host.choosePause(action), { signal })
+    return button
+  })
+  choices.replaceChildren(...pauseButtons)
   let selected: PauseAction | undefined
   function showView(view: PhoneView) {
     const reading = view === 'note'
@@ -111,13 +123,12 @@ export function bindMenu(
     const current = host.pauseSelection()
     if (selected === current) return
     selected = current
-    for (const button of pauseButtons) button.classList.toggle('selected', button.dataset.pause === current)
+    for (const button of pauseButtons) {
+      const active = button.dataset.pause === current
+      button.classList.toggle('selected', active)
+      if (active && choices.contains(document.activeElement)) button.focus({ preventScroll: true })
+    }
   }
-
-  for (const button of pauseButtons) {
-    button.addEventListener('click', () => host.choosePause(button.dataset.pause as PauseAction), { signal })
-  }
-  byId('phone-settings').addEventListener('click', () => open(), { signal })
   let pickerListeners: AbortController | undefined
   let keyboardTrigger: HTMLElement | null = null
   // Everything behind the open menu, which must not take focus or taps.
