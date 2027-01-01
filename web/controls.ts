@@ -18,6 +18,9 @@ export function bindControls(
   const timers = new Map<string, number>()
   const staleMs = options.staleMs ?? 1500
   const held = (code: string) => pressed.has(code) || touchHeld(code)
+  // Browsers repeat only the most recent key, so held modifiers stop repeating while another key is down.
+  const isModifier = (code: string) =>
+    /^(Control|Shift|Alt|Meta)(Left|Right)$/.test(code) || code === 'AltGraph'
 
   function disarm(code: string) {
     const timer = timers.get(code)
@@ -72,10 +75,10 @@ export function bindControls(
       const keypad = event.code.startsWith('Numpad') && !event.key.startsWith('Arrow')
       if (!keypad || options.isBound?.(event.code)) {
         pressed.add(event.code)
-        arm(event.code)
+        if (!isModifier(event.code)) arm(event.code)
         highlight?.(pressed)
       }
-    } else if (event.repeat && pressed.has(event.code)) {
+    } else if (event.repeat && pressed.has(event.code) && !isModifier(event.code)) {
       arm(event.code)
     }
     options.onKeyDown?.(event, fresh)

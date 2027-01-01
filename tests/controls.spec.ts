@@ -112,3 +112,28 @@ test('a key whose keyup is lost recovers while OS key repeat keeps a held key ac
   await page.waitForTimeout(250)
   expect(await input.evaluate((controls) => controls.right)).toBe(false)
 })
+
+test('a held modifier stays active while another key receives OS key repeats', async ({ page }) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  const repeatArrow = () =>
+    input.evaluate((controls) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', repeat: true, ctrlKey: true }))
+      return [controls.attack, controls.right]
+    })
+  await page.keyboard.down('Control')
+  await page.keyboard.down('ArrowRight')
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await repeatArrow()).toEqual([true, true])
+  }
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => [controls.attack, controls.right])).toEqual([true, false])
+  await page.keyboard.up('Control')
+  expect(await input.evaluate((controls) => controls.active)).toBe(false)
+})
