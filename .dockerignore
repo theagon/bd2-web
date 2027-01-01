@@ -4,6 +4,7 @@
 !package-lock.json
 !tsconfig.json
 !web/*.ts
+!web/phone/**
 !web/*.css
 !web/ui
 !web/ui/**

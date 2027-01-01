@@ -1,3 +1,4 @@
+import { bindTool } from './input'
 import { readSave, SAVE_SLOTS } from '../saves'
 import { episodeTitle } from '../titles'
 import { bindDialog, byId, type PhoneHost } from './host'
@@ -41,10 +42,19 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
     return button
   })
   list.replaceChildren(...rows)
-  byId('confirm-overwrite').addEventListener('click', () => {
-    dialog.close()
-    replace?.()
-  }, { signal })
+  // WebKit can retarget the click to the dialog after rotation. Match the
+  // press and release on Replace, and keep keyboard activation via bindTool.
+  bindTool(
+    byId('confirm-overwrite') as HTMLButtonElement,
+    () => {
+      if (!dialog.open || !replace) return
+      const save = replace
+      replace = undefined
+      dialog.close()
+      save()
+    },
+    signal,
+  )
 
   function show(visible: boolean) {
     sheet.hidden = !visible

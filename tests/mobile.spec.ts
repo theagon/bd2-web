@@ -613,8 +613,19 @@ test('full-screen slots survive rotation, confirm replacement and restore the sa
   await pause.tap()
   await page.locator('[data-pause=save]').tap()
   await slots.nth(2).tap()
+  const writes = await page.evaluateHandle(() => {
+    const writes: string[] = []
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      setItem.call(this, key, value)
+      if (key === 'bd2.save.3') writes.push(value)
+    }
+    return writes
+  })
   await page.locator('#confirm-overwrite').tap()
+  await expect(page.locator('#overwrite-dialog')).toBeHidden()
   await expect(pause).toBeVisible()
+  expect(await writes.jsonValue()).toEqual([await saved()])
 })
 
 test('main menu shows the saved dwarf and room, reports a blocked load and can retry', async ({ page }) => {
