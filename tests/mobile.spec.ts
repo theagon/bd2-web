@@ -165,17 +165,22 @@ test('Classic persists until the player switches back through Layout', { tag: '@
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
-test('portrait offers Classic and turning sideways restores Full Screen', { tag: '@webkit' }, async ({ page }) => {
+test('portrait asks for landscape without leaving Full Screen', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
-  const portrait = { width: 390, height: 844 }
-  await page.setViewportSize(portrait)
-  await expect(page.locator('#rotatePhone')).toBeVisible()
-  await page.setViewportSize(landscape)
+  const rotate = page.locator('#rotatePhone')
+  for (let turn = 0; turn < 2; turn++) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(rotate).toBeVisible()
+    await expect(rotate).toContainText('Turn your phone sideways')
+    // A button here once switched to Classic for good, even after turning back.
+    await expect(rotate.locator('button, a')).toHaveCount(0)
+    await rotate.tap()
+    await page.setViewportSize(landscape)
+    await expect(rotate).toBeHidden()
+    await expect(page.locator('#controls-overlay')).toBeVisible()
+  }
+  await page.reload()
   await expect(page.locator('#controls-overlay')).toBeVisible()
-  await page.setViewportSize(portrait)
-  await page.locator('#vertical').tap()
-  await expect(page.locator('#rotatePhone')).toBeHidden()
-  await expect(page.locator('#attack')).toBeVisible()
 })
 
 async function point(page: Page, icon: string, id: number) {

@@ -218,8 +218,7 @@ html.touch #loading {
 }
 #score-entry button,
 .book button[aria-pressed='true'],
-.book #continue,
-.book #vertical {
+.book #continue {
   background: linear-gradient(#9b4520, #621a0a 85%);
   color: #ffe9b3;
   border-color: #ffda77;
@@ -229,14 +228,12 @@ html.touch #loading {
   display: flex;
   gap: 5px;
 }
-.book #continue,
-.book #vertical {
+.book #continue {
   width: 100%;
   font-size: 18px;
 }
 /* Programmatic controller focus may follow a touch, which suppresses :focus-visible. */
-#phone-menu button:focus,
-#rotatePhone button:focus {
+#phone-menu button:focus {
   outline: 2px solid #ffe7b2;
   outline-offset: 2px;
 }

@@ -203,14 +203,6 @@ export function bindMenu(
   for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
     document.addEventListener(type, updateFullscreenLabel, { signal })
   byId('continue').addEventListener('click', dismiss, { signal })
-  byId('vertical').addEventListener(
-    'click',
-    () => {
-      setLayout('classic')
-      dismiss()
-    },
-    { signal },
-  )
   window.addEventListener(
     'keydown',
     (event) => {
