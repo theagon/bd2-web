@@ -42,3 +42,4 @@ umami-host.txt
 /tools/backup.ps1
 /tools/backup-excludes.txt
 /.local-dist/
+creeping-web-original/

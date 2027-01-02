@@ -171,8 +171,7 @@ export function parseJoint(buf) {
 // ---------- CLI ----------
 export function worldMatrices2(xml) { return worldMatrices(xml); }
 function main() {
-  const [exportDir, level, outDir] = process.argv.slice(2);
-  if (!exportDir || !level || !outDir) { console.error('usage: node tools/convert.mjs <export-dir> <level> <out-dir>'); process.exit(2); }
+  const [exportDir = '.local-dist/export', level = 'level00', outDir = 'public/game'] = process.argv.slice(2);
   const zoneFile = path.join(exportDir, 'scenario', level, 'zone01', 'zone01.xml');
   const jointFile = path.join(exportDir, 'geometry', level, 'meshes', 'models.joint');
   const xml = fs.readFileSync(zoneFile, 'latin1');

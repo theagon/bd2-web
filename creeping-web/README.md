@@ -23,6 +23,32 @@ npm run dev        # http://localhost:5176/
 npm run build      # tsc --noEmit && vite build
 ```
 
+## Original game data
+
+The retail game files are not in Git (~2.6 GB, and they belong to GameOver-Games, Ltd.). Keep the
+extracted retail `PackedData` folder — the six `*.dat` archives plus `bin/` and `dbg/` — in a
+sibling folder next to this repository (it is git-ignored, like `bd2-web-original/` for Brave
+Dwarves 2):
+
+```text
+bd2-web/
+  creeping-web/
+  creeping-web-original/    main.dat scenario.dat texture.dat geometry.dat sound.dat speech.dat bin/ dbg/
+```
+
+The same files sit inside the original `BDCS_DVD` disc image (`DATA2.CAB`, extract with unshield).
+With that folder in place, from `creeping-web/`:
+
+```sh
+npm run export     # node tools/export.mjs ../creeping-web-original .local-dist/export
+npm run convert    # node tools/convert.mjs .local-dist/export level00 public/game
+npm run convert -- .local-dist/export level01 public/game   # another level
+```
+
+`npm run export` unpacks all six archives into `.local-dist/export/`; `npm run convert` turns one
+level into `public/game/<level>.json` + PNG textures. To continue on another computer, copy
+`creeping-web-original/` beside the cloned repository.
+
 ## Tools
 
 - `tools/rf.mjs` — reader for the game's `*.dat` resource archives ("GameOverGames' Resource File").
@@ -32,8 +58,8 @@ npm run build      # tsc --noEmit && vite build
 - `tools/convert.mjs` — converts an exported level into `public/game/<level>.json` + PNG textures:
   `node tools/convert.mjs <export-dir> level00 public/game`
 
-The original disc data is not stored in this repository; the converted `level00` output under
-`public/game/` is.
+The converted `level00` output under `public/game/` is committed, so the viewer runs without the
+retail files.
 
 ## Data formats (reverse engineered)
 
