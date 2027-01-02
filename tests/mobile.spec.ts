@@ -280,6 +280,27 @@ test('a later touch clears a Full Screen direction whose release events were all
   await expect(active).toHaveAttribute('data-icon', 'right')
 })
 
+test('an unrelated Full Screen touch clears a stale direction at the same touch count', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await play(page)
+  const client = await page.context().newCDPSession(page)
+  const left = await point(page, 'left', 1)
+  const canvas = (await page.locator('canvas').boundingBox())!
+  const active = page.locator('#controls-overlay .pushed')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] })
+  await expect(active).toHaveAttribute('data-icon', 'left')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(active).toHaveCount(1)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 2, x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 3 }],
+  })
+  await expect(active).toHaveCount(0)
+})
+
 test('the picker and rotate prompt pause sprite animations until play resumes', async ({ page }) => {
   await captureGame(page)
   await withWeapons(page)

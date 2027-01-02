@@ -186,6 +186,7 @@ test('lost touch release events stop a held direction', async ({ page }) => {
   })
   await page.goto(url + '?touch=1')
   await expect(page.locator('#pad')).toBeVisible()
+  await expect(page.locator('#loading')).toBeHidden()
   const client = await page.context().newCDPSession(page)
   const point = async (selector: string, id: number) => {
     const box = (await page.locator(selector).boundingBox())!
@@ -216,6 +217,7 @@ test('a later touch clears a direction whose release events were all lost', asyn
   })
   await page.goto(url + '?touch=1')
   await expect(page.locator('#pad')).toBeVisible()
+  await expect(page.locator('#loading')).toBeHidden()
   const client = await page.context().newCDPSession(page)
   const point = async (selector: string, id: number) => {
     const box = (await page.locator(selector).boundingBox())!
@@ -230,6 +232,54 @@ test('a later touch clears a direction whose release events were all lost', asyn
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] })
   await expect(page.locator('#pad .pressed')).toHaveCount(1)
   await expect(page.locator('#dpad [data-code="ArrowRight"]')).toHaveClass(/pressed/)
+})
+
+test('an unrelated touch clears a stale direction even at the same touch count', async ({ page }) => {
+  await useClassicLayout(page)
+  await page.addInitScript(() => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await page.goto(url + '?touch=1')
+  await expect(page.locator('#pad')).toBeVisible()
+  await expect(page.locator('#loading')).toBeHidden()
+  const client = await page.context().newCDPSession(page)
+  const left = (await page.locator('#dpad [data-code="ArrowLeft"]').boundingBox())!
+  const canvas = (await page.locator('canvas').boundingBox())!
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 1, x: left.x + left.width / 2, y: left.y + left.height / 2 }],
+  })
+  await expect(page.locator('#pad .pressed')).toHaveCount(1)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(page.locator('#pad .pressed')).toHaveCount(1)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 2, x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 }],
+  })
+  await expect(page.locator('#pad .pressed')).toHaveCount(0)
+})
+
+test('sliding a held button keeps it matched when another finger touches', async ({ page }) => {
+  await useClassicLayout(page)
+  await page.goto(url + '?touch=1')
+  await expect(page.locator('#pad')).toBeVisible()
+  await expect(page.locator('#loading')).toBeHidden()
+  const client = await page.context().newCDPSession(page)
+  const attack = (await page.locator('#attack').boundingBox())!
+  const jump = (await page.locator('#jump').boundingBox())!
+  const start = { id: 1, x: attack.x + attack.width / 2, y: attack.y + attack.height / 2 }
+  const moved = { id: 1, x: start.x - 70, y: start.y }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+  await expect(page.locator('#attack')).toHaveClass(/pressed/)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [moved] })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [moved, { id: 2, x: jump.x + jump.width / 2, y: jump.y + jump.height / 2 }],
+  })
+  await expect(page.locator('#pad .pressed')).toHaveCount(2)
+  await expect(page.locator('#attack')).toHaveClass(/pressed/)
+  await expect(page.locator('#jump')).toHaveClass(/pressed/)
 })
 
 test('canceling Load Game in Classic returns to the title menu', async ({ page }) => {

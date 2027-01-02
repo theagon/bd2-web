@@ -1,4 +1,5 @@
 import type { HeldAction } from '../actions'
+import { lostTouchIds } from '../lost-touches'
 import { byId, roles, setHidden, type Buttons, type PhoneHost, type Role } from './host'
 import { Touches } from './touches'
 
@@ -114,24 +115,10 @@ export function bindInput(
   }
   function releaseLostTouches(event: TouchEvent) {
     const touched = [...points].filter(([id, point]) => point.touch && touches.active.has(id))
-    if (touched.length <= event.touches.length) return
-    const keep = new Set<number>()
-    for (const touch of [...event.touches]) {
-      let match: number | undefined
-      let nearest = Infinity
-      for (const [id, point] of touched) {
-        if (keep.has(id)) continue
-        const distance = Math.hypot(point.x - touch.clientX, point.y - touch.clientY)
-        if (distance < nearest) {
-          nearest = distance
-          match = id
-        }
-      }
-      if (match !== undefined) keep.add(match)
-    }
+    const lost = lostTouchIds(touched, event.touches)
+    if (!lost.length) return
     let changed = false
-    for (const [id] of touched) {
-      if (keep.has(id)) continue
+    for (const id of lost) {
       if (releasePointer(id, event.type === 'touchcancel')) changed = true
     }
     if (changed) paint()

@@ -1,3 +1,5 @@
+import { lostTouchIds } from './lost-touches'
+
 const pad = document.getElementById('pad')!
 const dpad = document.getElementById('dpad')!
 type HeldPointer = { code: string; touch: boolean; x: number; y: number }
@@ -67,29 +69,14 @@ function release(id: number, cancelled = false) {
 }
 function releaseLostTouches(event: TouchEvent) {
   const touched = [...pointers].filter(([, pointer]) => pointer.touch)
-  if (touched.length <= event.touches.length) return
-  const keep = new Set<number>()
-  for (const touch of [...event.touches]) {
-    let match: number | undefined
-    let nearest = Infinity
-    for (const [id, pointer] of touched) {
-      if (keep.has(id)) continue
-      const distance = Math.hypot(pointer.x - touch.clientX, pointer.y - touch.clientY)
-      if (distance < nearest) {
-        nearest = distance
-        match = id
-      }
-    }
-    if (match !== undefined) keep.add(match)
-  }
-  let changed = false
-  for (const [id, pointer] of touched) {
-    if (keep.has(id)) continue
+  const lost = lostTouchIds(touched, event.touches)
+  if (!lost.length) return
+  for (const id of lost) {
+    const pointer = pointers.get(id)!
     if (event.type === 'touchcancel') taps.delete(pointer.code)
     pointers.delete(id)
-    changed = true
   }
-  if (changed) refresh()
+  refresh()
 }
 export function bindTouch(action: (code: string) => void) {
   dispatch = action
@@ -156,12 +143,13 @@ if (touchEnabled) {
       touch: e.pointerType === 'touch',
     })
   })
-  dpad.addEventListener('pointermove', (e) => {
-    if (!pointers.has(e.pointerId)) return
-    press(e.pointerId, direction(e), {
+  pad.addEventListener('pointermove', (e) => {
+    const current = pointers.get(e.pointerId)
+    if (!current) return
+    press(e.pointerId, dpad.contains(e.target as Node) ? direction(e) : current.code, {
       x: e.clientX,
       y: e.clientY,
-      touch: e.pointerType === 'touch',
+      touch: current.touch,
     })
   })
   const releasePointer = (e: PointerEvent) => release(e.pointerId, e.type === 'pointercancel')
