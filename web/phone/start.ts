@@ -18,7 +18,7 @@ export function isStartView(view: PhoneView): view is StartView {
 
 // The game owns selection, unlocks and navigation for touch, keyboard and gamepad.
 // Rebuild only on a screen change so scrolling never loses its place between frames.
-export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () => void) {
+export function bindStart(host: PhoneHost, signal: AbortSignal) {
   const start = byId('phone-start')
   const list = byId('start-list')
   const back = byId('start-back')
@@ -115,6 +115,5 @@ export function bindStart(host: PhoneHost, signal: AbortSignal, openLayout: () =
     if (!button || host.view() !== current || host.loading()) return
     host.chooseStart(Array.from(list.children).indexOf(button))
   }, { signal })
-  byId('start-layout').addEventListener('click', openLayout, { signal })
   return { show, updateSelection }
 }

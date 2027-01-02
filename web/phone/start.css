@@ -68,8 +68,7 @@
 }
 #start-footer {
   display: grid;
-  grid-template-columns: auto auto;
-  gap: 4px 10px;
+  gap: 4px;
 }
 #phone-start #attribution {
   grid-column: 1 / -1;
@@ -82,9 +81,9 @@
   text-underline-offset: 3px;
   text-decoration-color: #ffe3a580;
 }
+#rotatePhone button,
 #phone-options .option-actions button,
 #phone-start #start-back,
-#phone-start #start-layout,
 #phone-start #start-footer .support {
   box-sizing: border-box;
   border: 1px solid #bd9050;
@@ -273,7 +272,7 @@
   touch-action: pan-y;
   overscroll-behavior: contain;
 }
-#game-options > * {
+#game-options > *, .switches > button {
   box-sizing: border-box;
   display: grid;
   align-items: center;
@@ -285,6 +284,12 @@
   padding: 0 3px;
   border: 0;
   border-bottom: 1px solid #d6ba782f;
+}
+#game-options > .switches {
+  grid-template-columns: 1.1fr 1fr;
+  column-gap: 5%;
+  padding: 0;
+  border: 0;
 }
 #game-options > label { grid-template-columns: 32% 1fr 3em; }
 #game-options output { text-align: right; font: bold 0.77em Georgia, serif; }
@@ -306,18 +311,18 @@
   background: radial-gradient(circle at 35% 25%, #ffe286, #b76b26 36%, #481903 70%);
   box-shadow: inset 0 0 0 2px #f0c476, 0 0 0 2px #4c2609, 0 2px 4px #000;
 }
-#detail-level {
+#detail-level, #view-mode {
   display: flex;
   align-items: center;
   font-size: 0.86em;
 }
-#detail-level button {
+#detail-level button, #view-mode button {
   flex: 1;
   padding: 0 5px;
   background: transparent;
   border-color: transparent;
 }
-#detail-level [aria-pressed='true'] {
+#detail-level [aria-pressed='true'], #view-mode [aria-pressed='true'] {
   color: #ffdf89;
   background: linear-gradient(#563015, #200f05);
   box-shadow: inset 0 0 0 1px #c38c4d, inset 0 0 0 3px #2d1709;
@@ -348,7 +353,7 @@
   color: #fff0a8;
   border-color: #f3c76b;
 }
-#touch-guide {
+#touch-guide dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.45em 0.85em;
@@ -368,7 +373,78 @@
 }
 #phone-options .option-actions button { flex: auto; padding: 0 8px; }
 #phone-options.upright .option-page {
-  inset: min(30%, calc(var(--vw) * 0.45)) 6% calc(var(--bottom) + 58px);
+  inset: min(30%, calc(var(--vw) * 0.45)) 6% calc(var(--bottom) + 108px);
   font-size: clamp(18px, calc(var(--vw) * 0.054), 28px);
 }
+#phone-options.upright #game-options > *,
+#phone-options.upright .switches > button {
+  min-height: clamp(44px, calc(var(--vh) * 0.09), 80px);
+}
 #phone-options.upright .option-actions { width: 90%; }
+
+/* The turn prompt continues the painted forest from Options. */
+#rotatePhone {
+  --bottom: max(4%, env(safe-area-inset-bottom));
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #ffdf98;
+  font: clamp(20px, min(calc(var(--vw) * 0.06), calc(var(--vh) * 0.062)), 32px) / 1.1 Zepplin, Georgia, serif;
+  text-align: center;
+  text-shadow: 0 2px 2px #120705, 0 0 5px #010d13;
+}
+#rotatePhone h2 {
+  margin: 0;
+  font: inherit;
+  font-size: 1.2em;
+  color: #ffdc88;
+}
+#rotatePhone button {
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  touch-action: manipulation;
+}
+#rotatePhone {
+  z-index: 7;
+  --phone: min(calc(var(--vw) * 0.56), calc(var(--vh) * 0.3), 300px);
+  justify-content: flex-end;
+  gap: clamp(14px, calc(var(--vh) * 0.035), 36px);
+  padding: 0 6% calc(var(--bottom) + calc(var(--vh) * 0.06));
+  background:
+    linear-gradient(transparent 12%, #031d29 54%),
+    url('../ui/menu1.jpg') left 5% top calc(var(--vw) * -0.02) / 160% auto no-repeat #031d29;
+}
+#rotatePhone button {
+  min-width: min(52%, 230px);
+  padding: 0 1em;
+  font-size: 0.9em;
+}
+/* The picture comes upright as the phone turns sideways. */
+.turning {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--phone);
+  height: var(--phone);
+}
+.turning img {
+  box-sizing: border-box;
+  width: 100%;
+  border: solid #10100f;
+  border-width: 5px 10px;
+  border-radius: 15px;
+  box-shadow: 0 0 0 2px #c3995a, 0 6px 18px #000b;
+  animation: turn-phone 3.2s ease-in-out 4 both;
+}
+@keyframes turn-phone {
+  0%, 22% { transform: rotate(90deg); }
+  52%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turning img { animation: none; }
+}

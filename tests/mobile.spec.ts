@@ -1,10 +1,11 @@
-import { captureGame, editMoonWalk, expect, test, startOnStairs, type Page } from './fixtures'
+import { captureGame, editMoonWalk, expect, test, startOnStairs, waitForInput, type Page } from './fixtures'
 import { baseSave, seedSave } from './save-fixture'
 import { Touches } from '../web/phone/touches'
 import { productDescription } from '../web/shopDescriptions'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 const landscape = { width: 844, height: 390 }
+const portrait = { width: 390, height: 844 }
 test.use({ viewport: landscape, hasTouch: true, isMobile: true })
 
 async function play(page: Page) {
@@ -136,47 +137,77 @@ test('all pause choices fit on short landscape screens', async ({ page }) => {
   }
 })
 
-test('Classic persists until the player switches back through Layout', { tag: '@webkit' }, async ({ page }) => {
+test('Classic view persists until Options switches it back', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   await page.locator('[data-icon=pause]').tap()
-  await page.locator('#phone-settings').tap()
-  await page.locator('[data-mode=classic]').tap()
-  await page.locator('#continue').tap()
+  await page.locator('[data-pause=options]').tap()
+  const view = page.getByRole('group', { name: 'View' })
+  await expect(view.getByRole('button', { name: 'Full screen' })).toHaveAttribute('aria-pressed', 'true')
+  await view.getByRole('button', { name: 'Classic' }).tap()
+  await expect(view.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#options-done').tap()
   await page.locator('#jump').tap()
   await expect(page.locator('#pause')).toBeVisible()
   await page.reload()
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '965')
   await expect(page.locator('#controls-overlay')).toBeHidden()
-  const layout = page.locator('#layout-button')
+  // The Classic pause menu opens the same Options page.
   await page.locator('#pause').tap()
-  await expect(layout).toBeVisible()
-  await expect(page.locator('#phone-menu')).toBeHidden()
-  await layout.focus()
-  await expect(layout).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#pause')).toBeVisible()
-  await page.locator('#pause').tap()
-  await expect(layout).toBeVisible()
-  await expect(page.locator('#phone-menu')).toBeHidden()
-  await layout.tap()
-  await expect(page.locator('[data-mode=classic]')).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('[data-mode=full]').tap()
-  await page.locator('#continue').tap()
+  await waitForInput(page)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await view.getByRole('button', { name: 'Full screen' }).tap()
+  await page.locator('#options-done').tap()
   await page.locator('[data-pause=resume]').tap()
   await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
-test('portrait offers Classic and turning sideways restores Full Screen', { tag: '@webkit' }, async ({ page }) => {
+test('playing upright lasts until the phone turns sideways', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
-  const portrait = { width: 390, height: 844 }
+  const rotate = page.locator('#rotatePhone')
+  const fullScreen = page.locator('#controls-overlay')
   await page.setViewportSize(portrait)
-  await expect(page.locator('#rotatePhone')).toBeVisible()
+  await expect(rotate).toBeVisible()
   await page.setViewportSize(landscape)
-  await expect(page.locator('#controls-overlay')).toBeVisible()
+  await expect(fullScreen).toBeVisible()
   await page.setViewportSize(portrait)
   await page.locator('#vertical').tap()
-  await expect(page.locator('#rotatePhone')).toBeHidden()
+  await expect(rotate).toBeHidden()
   await expect(page.locator('#attack')).toBeVisible()
+  // Upright play uses the Classic pause menu, then resumes upright.
+  await page.locator('#pause').tap()
+  await expect(page.locator('#pad')).toHaveClass(/selecting/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pause')).toBeVisible()
+  await expect(rotate).toBeHidden()
+  await page.setViewportSize(landscape)
+  await expect(fullScreen).toBeVisible()
+  // Nothing is saved, so a later turn or visit asks again.
+  await page.setViewportSize(portrait)
+  await expect(rotate).toBeVisible()
+  await page.setViewportSize(landscape)
+  await page.reload()
+  await expect(fullScreen).toBeVisible()
+})
+
+test('turning upright closes the weapon picker before asking to turn back', async ({ page }) => {
+  await withWeapons(page)
+  await page.locator('[data-icon=weapon]').tap()
+  await expect(page.locator('#weapon-picker')).toBeVisible()
+  await page.setViewportSize(portrait)
+  await expect(page.locator('#rotatePhone')).toBeVisible()
+  await expect(page.locator('#phone-menu')).toBeHidden()
+  await page.locator('#vertical').tap()
+  await expect(page.locator('#attack')).toBeVisible()
+})
+
+test('the turn prompt fits small and large phones', async ({ page }) => {
+  await play(page)
+  for (const size of [{ width: 320, height: 568 }, portrait]) {
+    await page.setViewportSize(size)
+    for (const part of ['.turning', '#rotate-title', '#vertical'])
+      await expect(page.locator(part)).toBeInViewport({ ratio: 1 })
+  }
 })
 
 async function point(page: Page, icon: string, id: number) {
@@ -525,14 +556,18 @@ test('touch options persist from the title and preserve keyboard bindings', asyn
   await page.getByRole('button', { name: 'Options' }).tap()
   await expect(page.locator('#phone-tools')).toBeHidden()
   const options = page.locator('#game-options')
-  for (const [width, height] of [[568, 320], [740, 296], [390, 844], [844, 390]]) {
+  for (const [width, height] of [[568, 320], [740, 296], [320, 568], [390, 844], [844, 390]]) {
     await page.setViewportSize({ width, height })
     await expect(page.locator('#options-done')).toBeInViewport({ ratio: 1 })
     await expect(page.locator('#gamepad-mode')).toBeInViewport({ ratio: 1 })
     expect(await options.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+    const settings = (await options.boundingBox())!
+    const actions = (await page.locator('.option-actions').boundingBox())!
+    expect(settings.y + settings.height <= actions.y || settings.x >= actions.x + actions.width).toBe(true)
   }
   await page.locator('#show-controls').tap()
-  await expect(page.locator('#touch-guide')).toContainText('Tap Enter')
+  await expect(page.locator('#full-guide')).toContainText('Tap Enter')
+  await expect(page.locator('#classic-guide')).toBeHidden()
   await page.locator('#show-controls').tap()
   await page.locator('#music-volume').tap()
   await page.getByRole('button', { name: 'Medium' }).tap()
@@ -769,11 +804,9 @@ test('a qualifying score focuses a real name field and returns to the menu by to
   const name = page.getByRole('textbox', { name: 'Leaderboard name' })
   await expect(name).toBeFocused()
   await expect(name).toHaveAttribute('maxlength', '31')
-  const fullscreen = page.locator('#fullscreen')
-  const label = await fullscreen.getAttribute('aria-label')
   await name.pressSequentially('Fia Stone')
   await expect(name).toHaveValue('Fia Stone')
-  await expect(fullscreen).toHaveAttribute('aria-label', label!)
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
   await expect(page.locator('#fullscreen-help')).toBeHidden()
   await page.getByRole('button', { name: 'Save score' }).tap()
   await expect(name).toBeHidden()

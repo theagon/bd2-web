@@ -17,7 +17,6 @@ export const FULL_PAUSE = [
   ['save', 'Save game'],
   ['load', 'Load game'],
   ['options', 'Options'],
-  ['layout', 'Layout'],
   ['exit', 'Exit to main menu'],
 ] as const
 

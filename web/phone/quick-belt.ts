@@ -81,7 +81,7 @@ export function bindQuickBelt(
   }
   function tap() {
     if (pinned) pin(false)
-    else menu.open(true)
+    else menu.open()
   }
   function cancelPress() {
     window.clearTimeout(timer)

@@ -83,7 +83,7 @@ Lifts cap routes at 32 points, snap only when both axes are within 2 px, export 
 
 ## Touch viewport
 
-Full Screen is the default phone layout. The scene in [main.ts](../web/main.ts) supplies a [PhoneHost](../web/phone/host.ts). Each frame [mountPhone](../web/phone/index.ts) selects the current view and updates the camera or the active controls. A layout change releases held inputs. The browser fullscreen setting is independent of this choice.
+Full Screen is the default phone layout. The scene in [main.ts](../web/main.ts) supplies a [PhoneHost](../web/phone/host.ts). Each frame [mountPhone](../web/phone/index.ts) selects the current view and updates the camera or the active controls. Options switches between Full screen and Classic and opens from both. Changing the view releases held inputs. Hiding the browser bars is separate from this choice.
 
 [Pause actions](../web/actions.ts) define the display and navigation order for each layout. Both save lists route Enter through the selected slot. The [phone input policy](../web/phone/navigation.ts) keeps the gamepad active while an overlay pauses simulation. Only the top overlay receives controller presses. The controller must return to neutral after closing it because Confirm also maps to Jump.
 

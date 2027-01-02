@@ -15,10 +15,6 @@ export type PhoneView =
   | 'shop' | 'slots' | 'storage' | 'options' | 'help'
   | 'scores' | 'credits' | 'completed' | 'ending' | 'gameover'
 
-export function canChooseLayout(view: PhoneView) {
-  return view === 'title' || view === 'menu' || view === 'saves' || view === 'pause'
-}
-
 export interface PhoneHost {
   hero: Hero
   inventory: Inventory

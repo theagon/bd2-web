@@ -68,7 +68,7 @@ async function pressPad(page: Page, button: keyof typeof padButtons) {
   }, padButtons[button])
 }
 
-test('controller navigation follows the visible pause menu and stays inside Layout', { tag: '@webkit' }, async ({ page }) => {
+test('controller navigation follows the visible pause menu into Options and back', { tag: '@webkit' }, async ({ page }) => {
   await addGamepad(page)
   await play(page)
   await waitForInput(page)
@@ -76,18 +76,18 @@ test('controller navigation follows the visible pause menu and stays inside Layo
   const selected = page.locator('#pause-actions .selected')
   await expect(selected).toHaveText('Resume')
   await waitForInput(page)
-  for (const name of ['Map', 'Save game', 'Load game', 'Options', 'Layout', 'Exit to main menu', 'Resume']) {
+  for (const name of ['Map', 'Save game', 'Load game', 'Options', 'Exit to main menu', 'Resume']) {
     await pressPad(page, 'down')
     await expect(selected).toHaveText(name)
   }
   await pressPad(page, 'up')
   await pressPad(page, 'up')
   await pressPad(page, 'confirm')
-  await expect(page.locator('#pause-book')).toBeVisible()
-  await pressPad(page, 'down')
+  await expect(page.locator('#phone-options')).toBeVisible()
+  await waitForInput(page)
   await pressPad(page, 'back')
-  await expect(page.locator('#phone-menu')).toBeHidden()
-  await expect(selected).toHaveText('Layout')
+  await expect(page.locator('#phone-options')).toBeHidden()
+  await expect(selected).toHaveText('Options')
 })
 
 test('the controller can cancel and replace an occupied save without leaking input', { tag: '@webkit' }, async ({ page }) => {
@@ -129,22 +129,6 @@ test('Escape closes the map when its Back button has focus', { tag: '@webkit' },
   await expect(back).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#controls-overlay')).toBeVisible()
-})
-
-test('a long Classic Pause tap cannot click through to Layout', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('bd2.touch.layout', 'classic'))
-  await page.goto(url + '?episode=1')
-  const pause = page.locator('#pause')
-  await pause.tap({ trial: true })
-  const box = (await pause.boundingBox())!
-  const client = await page.context().newCDPSession(page)
-  const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }]
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
-  await expect(page.locator('#layout-button')).toBeVisible()
-  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await expect(page.locator('#phone-menu')).toBeHidden()
-  await page.locator('#layout-button').tap()
-  await expect(page.locator('#pause-book')).toBeVisible()
 })
 
 test('native Jump and Attack activation reaches the hero', { tag: '@webkit' }, async ({ page }) => {

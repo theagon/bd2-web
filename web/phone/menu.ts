@@ -1,11 +1,9 @@
-import { byId, canChooseLayout, type PhoneHost, type PhoneView } from './host'
+import { byId, type PhoneHost, type PhoneView } from './host'
 import { FULL_PAUSE, type PauseAction } from '../actions'
 import type { Artwork } from './artwork'
-import { canFullscreen, dismissFullscreenHelp, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
+import { dismissFullscreenHelp } from '../screen'
 import { bindTool } from './input'
 import { renderMap } from './map'
-
-export type Layout = 'classic' | 'full'
 
 // Keep a six-weapon belt on one line. Screen readers retain the full shop names.
 const shortNames: Record<string, string> = {
@@ -72,7 +70,6 @@ export function bindMenu(
   host: PhoneHost,
   artwork: Artwork,
   signal: AbortSignal,
-  setLayout: (mode: Layout) => void,
   clear: () => void,
 ) {
   const menu = byId('phone-menu')
@@ -85,7 +82,6 @@ export function bindMenu(
     button.dataset.pause = action
     button.textContent = label
     if (action === 'map') button.id = 'phone-map'
-    if (action === 'layout') button.id = 'phone-settings'
     button.addEventListener('focus', () => host.selectPause(action), { signal })
     button.addEventListener('click', () => host.choosePause(action), { signal })
     return button
@@ -136,13 +132,6 @@ export function bindMenu(
   function setInert(inert: boolean) {
     for (const element of behind) element.inert = inert
   }
-  const expand = byId('expand')
-  function updateFullscreenLabel() {
-    expand.hidden = !canFullscreen && !showFullscreenHelp
-    expand.textContent = showFullscreenHelp
-      ? 'How to hide browser bars'
-      : fullscreenElement() ? 'Show browser bars' : 'Hide browser bars'
-  }
   function dismiss() {
     pickerListeners?.abort()
     pickerListeners = undefined
@@ -154,30 +143,17 @@ export function bindMenu(
     keyboardTrigger = null
     clear()
   }
-  function open(weapons = false) {
-    if (!menu.hidden || !byId('rotatePhone').hidden || host.loading()) return
-    const view = host.view()
-    if (weapons ? view !== 'play' : !canChooseLayout(view)) return
-    keyboardTrigger = document.querySelector<HTMLElement>(
-      '#controls-overlay button:focus-visible, #layout-button:focus-visible, #start-layout:focus-visible, #phone-settings:focus-visible',
-    )
+  function open() {
+    if (!menu.hidden || !byId('rotatePhone').hidden || host.loading() || host.view() !== 'play') return
+    keyboardTrigger = document.querySelector<HTMLElement>('#controls-overlay button:focus-visible')
     clear()
     setInert(true)
-    byId('controls-overlay').classList.toggle('choosing-weapon', weapons)
-    byId('pause-book').hidden = weapons
-    picker.hidden = !weapons
-    menu.setAttribute('aria-label', weapons ? 'Switch weapon' : 'Game settings')
-    menu.hidden = false
-    if (weapons) {
-      pickerListeners = new AbortController()
-      renderWeapons(host, artwork, dismiss, pickerListeners.signal)
-      if (keyboardTrigger)
-        picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
-    } else {
-      updateFullscreenLabel()
-      byId('pause-book').scrollTop = 0
-      if (keyboardTrigger) byId('continue').focus({ preventScroll: true })
-    }
+    byId('controls-overlay').classList.add('choosing-weapon')
+    picker.hidden = menu.hidden = false
+    pickerListeners = new AbortController()
+    renderWeapons(host, artwork, dismiss, pickerListeners.signal)
+    if (keyboardTrigger)
+      picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
   }
   menu.addEventListener(
     'pointerdown',
@@ -188,36 +164,11 @@ export function bindMenu(
     },
     { signal },
   )
-  for (const button of byId('modes').querySelectorAll('button')) {
-    button.addEventListener(
-      'click',
-      () => {
-        const mode = button.dataset.mode === 'full' ? 'full' : 'classic'
-        setLayout(mode)
-        if (!byId('rotatePhone').hidden) dismiss()
-      },
-      { signal },
-    )
-  }
-  expand.addEventListener('click', () => void toggleFullscreen(expand), { signal })
-  for (const type of ['fullscreenchange', 'webkitfullscreenchange'])
-    document.addEventListener(type, updateFullscreenLabel, { signal })
-  byId('continue').addEventListener('click', dismiss, { signal })
-  byId('vertical').addEventListener(
-    'click',
-    () => {
-      setLayout('classic')
-      dismiss()
-    },
-    { signal },
-  )
   window.addEventListener(
     'keydown',
     (event) => {
-      if (menu.hidden && byId('rotatePhone').hidden) return
-      if (event.code === 'Escape' && !menu.hidden) {
-        if (!dismissFullscreenHelp()) dismiss()
-      }
+      if (menu.hidden && byId('rotatePhone').hidden && byId('fullscreen-help').hidden) return
+      if (event.code === 'Escape' && !dismissFullscreenHelp() && !menu.hidden) dismiss()
       // Keep the browser's default Tab, Space and Enter behavior inside the dialog.
       event.stopImmediatePropagation()
     },

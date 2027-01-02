@@ -9,7 +9,7 @@ export function ignoresKey(target: HTMLButtonElement, code: string, view: PhoneV
   if (target.closest('#pause-actions') && (direction || code === 'Enter')) return false
   if (code === 'Enter' && (view === 'storage' || view === 'saves') && target.closest('#save-slots, #start-list'))
     return false
-  if (target.closest('#room-map, #phone-tools, #phone-paper, #layout-button, #shop-controls, #slot-controls'))
+  if (target.closest('#room-map, #phone-tools, #phone-paper, #shop-controls, #slot-controls'))
     return code !== 'Escape'
   // Keep gameplay shortcuts after focus returns from the weapon picker.
   if (target.closest('#controls-overlay')) return code === 'Enter'
