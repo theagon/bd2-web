@@ -19,5 +19,5 @@ body:
   - type: textarea
     id: fidelity
     attributes:
-      label: How does this relate to Deluxe 1.32?
+      label: How does this relate to the original Deluxe release?
       description: Mention any change to the original controls, rules or difficulty.

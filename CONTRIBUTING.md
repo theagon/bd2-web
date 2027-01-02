@@ -1,6 +1,6 @@
 # Contributing to Brave Dwarves 2
 
-The reference for gameplay is the English Deluxe 1.32 release. Pull requests are closed for now. We welcome bug reports, browser compatibility findings and accessibility feedback. Use [Discussions](https://github.com/theagon/bd2-web/discussions) for questions and ideas.
+The reference for gameplay is the original English Deluxe release. Pull requests are closed for now. We welcome bug reports, browser compatibility findings and accessibility feedback. Use [Discussions](https://github.com/theagon/bd2-web/discussions) for questions and ideas.
 
 ## Report a problem
 
