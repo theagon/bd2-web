@@ -16,3 +16,10 @@ The assets under `bd1-web/web/public/` come from Brave Dwarves (2001) and
 Brave Dwarves: Back for Treasures (2004), original game © GameOver-Games, Ltd.
 They are included for this preservation port under the same permission terms
 above and are not covered by the MIT license.
+
+## Brave Dwarves: Creeping Shadows
+
+The converted level data under `creeping-web/public/game/` comes from Brave Dwarves:
+Creeping Shadows (2006), original game (c) GameOver-Games, Ltd. / Nival Interactive.
+It is included for this preservation port under the same permission terms above and is not
+covered by the MIT license.

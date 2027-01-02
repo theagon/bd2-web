@@ -44,6 +44,8 @@ Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down
 
 ### Brave Dwarves 1 and Back for Treasures on the same site
 
+### Brave Dwarves 1 and Back for Treasures on the same site
+
 The combined site includes Brave Dwarves 1 at `/bd1/` and Back for Treasures at `/treasures/` from the `bd1-web/` project in this repository. A **Switch game** dropdown in the guide beside **Player stats** switches between all three games. The normal build serves all of them:
 
 ```sh
@@ -51,6 +53,16 @@ docker compose up -d --build --wait game
 ```
 
 Open [localhost:8082/](http://127.0.0.1:8082/), [localhost:8082/bd1/](http://127.0.0.1:8082/bd1/) or [localhost:8082/treasures/](http://127.0.0.1:8082/treasures/). The `bd1` service builds `bd1-web/` and Nginx proxies both paths to it. For development, run `npm run dev:site` and `npm run dev:treasures` in `bd1-web/`, then start this project's Vite server; `/bd1/` and `/treasures/` are proxied automatically to ports 5174 and 5175.
+
+### Creeping Shadows on the same site (in progress)
+
+Brave Dwarves: Creeping Shadows is served at `/creeping/` from the `creeping-web/` project in this repository, and the **Switch game** dropdown lists it beside the other games. The normal build serves all of them:
+
+```sh
+docker compose up -d --build --wait game
+```
+
+Open [localhost:8082/creeping/](http://127.0.0.1:8082/creeping/). The `creeping` service builds `creeping-web/` and Nginx proxies the path to it. The port is in progress: the browser build currently renders the original level 00 town from the game's own geometry and textures (`models.joint` and `texture.dat`); heroes, monsters, physics and the remaining levels are still being ported. For development, run `npm run dev` in `creeping-web/` (port 5176); this project's Vite server proxies `/creeping/` to it.
 
 ## How to play
 
