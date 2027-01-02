@@ -1,57 +1,67 @@
 # Brave Dwarves: Creeping Shadows — web port (work in progress)
 
-This folder is the start of an in-repo browser port for **Brave Dwarves: Creeping Shadows**
-(GameOver-Games / Nival Interactive, 2006). It is not playable yet: the game is a compiled
-32-bit Direct3D 9 title, so the web edition has to be rebuilt from its data files, and only
-the first steps exist so far.
+Browser port of **Brave Dwarves: Creeping Shadows** (GameOver-Games / Nival Interactive, 2006),
+built from the game's own data files. It is served at `/creeping/` beside the other Brave
+Dwarves games.
 
-## What is here
+## Status
 
-- `tools/rf.mjs` — reader for the game's `*.dat` resource archives
-  ("GameOverGames' Resource File"). All six archives parse completely:
-  `scenario.dat` (20,666 records: 20,300 XML + 366 Lua), `texture.dat` (1,471: DDS/TGA),
-  `geometry.dat` (1,508: 1,492 `.cls` collision meshes + 16 `models.joint`),
-  `main.dat` (2,092: `.x`/`.baf` models and animations, `.sef`/`.fx` effects, `.mot` motion paths,
-  `.movie` scenes, fonts, textures), `sound.dat` (750 WAV) and `speech.dat` (115 WAV).
-- `tools/export.mjs` — unpacks the archives into a plain folder for inspection and conversion:
+- The browser build renders the original **level 00 town** (the game's hub level): 21 meshes,
+  31 placed instances, textured terrain, mountains, houses, trees, fences, the well and the mill,
+  converted from `level00` of the retail game data.
+- Not yet ported: playable heroes, monsters, physics/collision, Lua scenario logic, UI dialogs,
+  other levels. The page is currently a free-camera viewer of the level.
+
+## Run
+
+With the site stack: `docker compose up -d --build --wait game` from the repository root, then
+open `/creeping/`. Standalone development:
+
+```sh
+npm install
+npm run dev        # http://localhost:5176/
+npm run build      # tsc --noEmit && vite build
+```
+
+## Tools
+
+- `tools/rf.mjs` — reader for the game's `*.dat` resource archives ("GameOverGames' Resource File").
+- `tools/export.mjs` — unpacks the archives into a plain folder:
   `node tools/export.mjs <installed-app-dir> <out-dir> [archive.dat ...]`
+  (verified on the retail data: 6 archives, 26,000+ records).
+- `tools/convert.mjs` — converts an exported level into `public/game/<level>.json` + PNG textures:
+  `node tools/convert.mjs <export-dir> level00 public/game`
 
-The original disc data is not stored in this repository.
+The original disc data is not stored in this repository; the converted `level00` output under
+`public/game/` is.
 
-## Game data notes (for the next steps)
+## Data formats (reverse engineered)
 
-- `scenario.dat` holds the whole data-driven game: zone scene graphs (`levelXX/zone01/zone01.xml`,
-  object hierarchy with 3x3 transform + translation per object), per-object properties
-  (`levelXX/properties/*.xml`: geometry, collision, item, Barrier, seffect, Path, ...), Lua
-  scripts (`levelXX/scripts/*.lua`, `common/scenario/*.lua`) and UI dialogs
-  (`common/ui/**/*.xml`, a `*Dialog { ... }` text format with `*INCLUDE` sprites and text ids).
-  Levels: 00 (menu/town) and 01–10 plus extra 87/95/99.
-- `geometry.dat`: `levelXX/meshes/<object name>.cls` are collision triangle sets
-  (u32 0, u32 count, `count` triangles of three `(x, y, z, 1)` vertices).
-  `levelXX/meshes/models.joint` holds the visible level geometry:
-  - u32 mesh count, then per vertex buffer: u32 id, u32 vertexCount and arrays of
-    `[u32 bytes][u32 stride][u32 semantic]` + data. Semantics seen: `1` position (s12),
-    `16` normal (s12), `32` 4-byte attribute, `256` 16-byte tangent (s16), `1024` float4 (s32).
-    Ids share a low word and differ in the top two bits (e.g. `0x40000031`).
-  - after the buffers: per-object records (u32 stringLen, name such as `Derevo1_1_new.Layer1`,
-    u32 mesh id, 6-float bounding box, u32 vertex count, ... index count, u16 triangle indices
-    into the matching vertex buffer, then the material/texture names for that object, e.g.
-    `default`, `Listya_derevev1_3`, `Derevya_LM2`, `Kora2`, `tree_crown2`, `tree_trunk`).
-  Remaining work: exact field order of the object record and how texture names bind to index ranges.
-- `main.dat`: `common/skin/*.xml` map characters/objects to DirectX `.x` models, `.baf`
-  animations and `texture0..3` names. The `.x` files are binary DirectX models with the
-  `bzip` compression flag (not plain bzip2). `common/shaders` has the `.fx` shaders.
-- `texture.dat`: `common/textures/**` DDS (DXT) and TGA, including `ui/` menu art,
-  `particles/`, characters, levels and `maps/`.
-- Lua gameplay code expects the original engine API (`dlg_load`, `gm_run`, `object_get_pos`,
-  `scene_*`, ...), which the browser engine would have to provide.
+- **Resource archives** (`*.dat`): 32-byte magic `GameOverGames' Resource File`, u32 version,
+  u16 record count, cp1251 title, then chained records: 30-byte header (record tag, name offset,
+  next-record offset, content size), NUL-terminated backslash path, raw content.
+  `scenario.dat` (20,666 XML/Lua), `texture.dat` (1,471 DDS/TGA), `geometry.dat` (1,492 `.cls`
+  collision triangle sets + 16 `models.joint`), `main.dat` (2,092: `.x`/`.baf` models/animation,
+  `.sef` effects, `.mot` paths, `.movie` scenes, fonts, textures), `sound.dat` (750 WAV),
+  `speech.dat` (115 WAV).
+- **Scene** (`scenario/<level>/zone01/zone01.xml`): nested `<object name>` with
+  `<transform>` = row-major 3x3 rotation + translation; world = parent * local. Object names map
+  to mesh records case-insensitively (trailing `(n)` duplicates share a mesh).
+- **Level geometry** (`geometry/<level>/meshes/models.joint`): u32 mesh count, then per vertex
+  buffer: id, vertex count, arrays `[u32 bytes][u32 stride][u32 semantic]` + data —
+  `1` position (s12), `16` normal (s12), `32` packed colour, `256` UV (s16: u,v,u,v),
+  `1024` room mesh (s32: 6 floats + u,v at +24,+28). After the buffers: u32 object count, then per
+  object: name, mesh id, 6-float local bbox, vertex count, base vertex offset in the buffer
+  (+ base*12 twice, flags, index offset), u16 index count, triangle indices relative to base,
+  a numeric block, and material/texture names (e.g. `default`, `Kora2`, `Derevya_LM2`,
+  `tree_crown2`). Texture names resolve to `common/textures/level1/<name>.dds`.
+- **Textures**: DDS (DXT1/3/5, uncompressed) and TGA, decoded to PNG by `convert.mjs`.
+- **Characters/items** (`main.dat` `common/skin/*.xml`): map to DirectX `.x` models (binary with
+  the `bzip` flag, not plain bzip2), `.baf` animations and `texture0..3` names — still to decode.
 
-## Plan
+## Next steps
 
-1. Decode `models.joint` (indices, materials, texture binding) and convert level scenes to glTF or
-   a compact JSON mesh format; decode textures to PNG/WebP.
-2. Bring up a Three.js scene that renders a real level (`level00` town) with its textures.
-3. Move characters/items from `.x`/`.baf`, add movement, collision from `.cls` and a Lua layer for
-   the existing scenario scripts; then menus and dialogs from `common/ui`.
-4. Add `Dockerfile`, `nginx.conf` (serving under `/creeping/`), tests, and wire the `creeping`
-   service into the root `compose.yaml` once a playable build exists.
+1. Check texture assignment per material group (the numeric block after the indices) so each
+   object uses its right texture instead of one per object.
+2. Decode `.x`/`.baf` for the heroes and monsters, add movement, camera and collision from `.cls`.
+3. Bring in the Lua scenario scripts and UI dialogs; convert the remaining levels.
