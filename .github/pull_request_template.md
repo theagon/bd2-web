@@ -8,7 +8,7 @@
 
 ## Checks
 
-- [ ] I described any differences from Deluxe 1.32.
+- [ ] I described any differences from Deluxe 1.40.
 - [ ] I listed the tests I ran and anything I could not verify.
 - [ ] I included screenshots for visual changes.
 - [ ] I kept original data, private settings and generated archives out of the commit.

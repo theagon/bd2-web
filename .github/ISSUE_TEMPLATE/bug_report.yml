@@ -13,7 +13,7 @@ body:
     id: result
     attributes:
       label: What happened and what did you expect?
-      description: If you know how Deluxe 1.32 behaves here, tell us.
+      description: If you know how Deluxe 1.40 behaves here, tell us.
     validations:
       required: true
   - type: input

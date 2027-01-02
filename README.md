@@ -17,7 +17,7 @@
 
 Pick **Fafnir** or **Thorvald**, hunt for keys and gems, and spend your treasure at the shop. The first adventure begins outside a little house under a very big moon.
 
-More than twenty years after GameOver-Games released Brave Dwarves 2, its original creator is bringing the English Deluxe 1.32 edition back to the browser. The port uses the original artwork, maps, sounds and music, with the gameplay rebuilt in TypeScript and Phaser 3. The Deluxe menu, options, nine-page illustrated help, credits, local top scores, map overlay, completion summary and final ending are included. Names and scores entered on the Top scores screen are also submitted to the live global Top 100 on the Hall of Fame page, which merges new entries with the final 2008 online ranking.
+More than twenty years after GameOver-Games released Brave Dwarves 2, its original creator is bringing the English Deluxe 1.40 edition back to the browser. The port uses the original artwork, maps, sounds and music, with the gameplay rebuilt in TypeScript and Phaser 3. The Deluxe menu, options, nine-page illustrated help, credits, local top scores, map overlay, completion summary and final ending are included. Names and scores entered on the Top scores screen are also submitted to the live global Top 100 on the Hall of Fame page, which merges new entries with the final 2008 online ranking.
 
 **26 episodes** · **2,738 rooms** · **20 music tracks** · **800 × 600** · **Keyboard and touch**
 

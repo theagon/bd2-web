@@ -29,7 +29,7 @@ Open [localhost:8082](http://127.0.0.1:8082/). The first command checks for a ma
 
 ## Maintainer workflow
 
-Only maintainers with the original 1.32 data and private conversion modules can regenerate the archive. Keep `bd2-web-original/Data/` and `bd2-web-original/tools/bd2/` out of Git. The normal Docker build excludes them.
+Only maintainers with the original Deluxe 1.40 data and private conversion modules can regenerate the archive. Keep `bd2-web-original/Data/` and `bd2-web-original/tools/bd2/` out of Git. The normal Docker build excludes them.
 
 - [export.py](../tools/export.py) converts maps, animation data, images and sounds. It writes resource sizes and content hashes into the manifest.
 - [music.py](../tools/music.py) renders 18 MO3 and two IT modules to stereo Ogg Vorbis using libopenmpt.
