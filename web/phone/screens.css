@@ -106,10 +106,10 @@ html.touch[data-phone-view]:not(.phone-wide) #main canvas {
   grid-template-columns: 1fr 1fr;
   margin: 5px 0 auto;
 }
-html.touch #phone-paper .choices {
+html.touch #phone-paper .choices:has(button.pressed) {
   gap: clamp(4px, calc(var(--vh) * 0.014), 8px);
 }
-html.touch #phone-paper .choices button {
+html.touch #phone-paper .choices button.pressed {
   border: 1px solid #a6632c99;
   border-radius: 1.5em;
   background: #ab5a121c;
