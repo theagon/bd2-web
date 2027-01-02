@@ -6,11 +6,25 @@ Dwarves games.
 
 ## Status
 
-- The browser build renders the original **level 00 town** (the game's hub level): 21 meshes,
-  31 placed instances, textured terrain, mountains, houses, trees, fences, the well and the mill,
-  converted from `level00` of the retail game data.
-- Not yet ported: playable heroes, monsters, physics/collision, Lua scenario logic, UI dialogs,
-  other levels. The page is currently a free-camera viewer of the level.
+Level 1 is playable from the main menu to the Spider Queen:
+
+- The full original **level01** geometry, textures, props, items, chests, levers, save gates,
+  regions, barriers, patrol paths and collision triangles (99,496 triangles) are loaded in 3D.
+- Heroes **Thorvald** (warrior with axe) and **Fafnir** (mage with staff) use the original skinned
+  models, textures and BAF/GLB animations. Tab switches the active hero; the other follows and
+  fights as a companion.
+- All 26 enemy respawn groups (spiders, triton warriors, triton shamans and the Spider Queen)
+  use the original spawn points and patrol paths.
+- The original Russian interface, quest texts, Sly dialogue lines and quest chain are read from
+  `text_ru.json`: the tutorial (coin, axe, tunnel light, spiders, coins, swamp chest, staff,
+  training spiders, return home) followed by the level quests and the Spider Queen boss.
+- Original music (`level1`, `action`, `action_boss`, `main_theme`) and sound effects are streamed
+  in Ogg Vorbis. Pause menu, saving/loading in `localStorage`, minimap from `level1_map.tga`,
+  health potions and chest loot are implemented.
+- The main menu, pause menu and controls use Russian labels from the original `interface.xml`.
+- Still to port for a 100% match: in-engine cutscene movies, the remaining level01 puzzle
+  mechanics (crate pushing, platform levers, Fafnir's stealth button, burning the web, shop),
+  the hub level 00, levels 2-9, options/help/credits screens and profile selection.
 
 ## Run
 
@@ -44,14 +58,17 @@ inside the original `BDCS_DVD` disc image (`DATA2.CAB`, extract with unshield).
 With that folder in place, from `creeping-web/`:
 
 ```sh
-npm run export     # node tools/export.mjs ../creeping-web-original .local-dist/export
-npm run convert    # node tools/convert.mjs .local-dist/export level00 public/game
-npm run convert -- .local-dist/export level01 public/game   # another level
+npm run export
+node tools/convert-level.mjs .local-dist/export level01 public/game
+node tools/convert-skins.mjs .local-dist/export public/game gnome_warrior,gnome_mage,spider,spider_boss,triton_warrior,triton_shaman,sly
+node tools/convert-ui.mjs .local-dist/export public/game
+node tools/convert-text.mjs .local-dist/export public/game
 ```
 
-`npm run export` unpacks all six archives into `.local-dist/export/`; `npm run convert` turns one
-level into `public/game/<level>.json` + PNG textures. To continue on another computer, copy
-`creeping-web-original/` beside the cloned repository.
+`npm run export` unpacks all six archives into `.local-dist/export/`; the converters write
+`public/game/level01.gzdata` + PNG textures, `skins/` (GLB + BAF `anim.gzdata`), `ui/` PNGs,
+`audio/*.ogg` and `text_ru.json`. `assimp` and `ffmpeg` are needed for skins and audio.
+To continue on another computer, copy `creeping-web-original/` beside the cloned repository.
 
 ## Tools
 
@@ -89,9 +106,17 @@ retail files.
 - **Characters/items** (`main.dat` `common/skin/*.xml`): map to DirectX `.x` models (binary with
   the `bzip` flag, not plain bzip2), `.baf` animations and `texture0..3` names — still to decode.
 
+## Port tools
+
+- `tools/convert-level.mjs` - level geometry, textures, props, regions, barriers, collision.
+- `tools/convert-skins.mjs` - `.x`/`.baf` skin models and animations to GLB/BAF.
+- `tools/convert-ui.mjs` - UI art and music/SFX conversion.
+- `tools/convert-text.mjs` - Russian interface, quest and Sly dialogue texts.
+
 ## Next steps
 
-1. Check texture assignment per material group (the numeric block after the indices) so each
-   object uses its right texture instead of one per object.
-2. Decode `.x`/`.baf` for the heroes and monsters, add movement, camera and collision from `.cls`.
-3. Bring in the Lua scenario scripts and UI dialogs; convert the remaining levels.
+1. Port the scenario Lua mechanics and cutscenes (movie player, crate pushing, platform
+   switches, Fafnir's button, web burning, Vahur rescue, boss sequence).
+2. Add the remaining levels 2-9 with the same conversion pipeline and scenario scripts.
+3. Rebuild the original main menu, options, help, credits, shop and save/load dialogs from the
+   original UI layouts and textures.

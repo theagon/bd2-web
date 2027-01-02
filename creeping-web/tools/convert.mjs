@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // Converts an exported Creeping Shadows level (from tools/export.mjs) into a browser-friendly scene:
 //   node tools/convert.mjs <export-dir> <level> <out-dir>
 // Reads  <export>/scenario/<level>/zone01/zone01.xml
@@ -56,9 +56,22 @@ export function decodeDDS(buf) {
     }
     return { width, height, rgba: out };
   }
-  if (fourCC === '') { // uncompressed RGB/RGBA via masks
+  if (fourCC === '\0\0\0\0') {
     const bpp = buf.readUInt32LE(88) / 8;
-    for (let i = 0, n = width * height; i < n; i++) { const s = p + i * bpp; out[i * 4] = buf[s + 2]; out[i * 4 + 1] = buf[s + 1]; out[i * 4 + 2] = buf[s]; out[i * 4 + 3] = bpp === 4 ? buf[s + 3] : 255; }
+    const rMask = buf.readUInt32LE(92), gMask = buf.readUInt32LE(96), bMask = buf.readUInt32LE(100), aMask = buf.readUInt32LE(104);
+    const maskShift = (m) => { let s = 0; while (m && !(m & 1)) { m >>>= 1; s++; } return s; };
+    const maskMax = (m) => { let v = m >>> maskShift(m); return v || 1; };
+    const rs = maskShift(rMask), gs = maskShift(gMask), bs = maskShift(bMask), as = maskShift(aMask);
+    const rm = maskMax(rMask), gm = maskMax(gMask), bm = maskMax(bMask), am = maskMax(aMask);
+    for (let i = 0, n = width * height; i < n; i++) {
+      const s = p + i * bpp;
+      let val = 0;
+      for (let k = 0; k < bpp; k++) val |= buf[s + k] << (8 * k);
+      out[i * 4] = Math.round(((val & rMask) >>> rs) * 255 / rm);
+      out[i * 4 + 1] = Math.round(((val & gMask) >>> gs) * 255 / gm);
+      out[i * 4 + 2] = Math.round(((val & bMask) >>> bs) * 255 / bm);
+      out[i * 4 + 3] = aMask ? Math.round(((val & aMask) >>> as) * 255 / am) : 255;
+    }
     return { width, height, rgba: out };
   }
   throw new Error('unsupported DDS fourCC ' + JSON.stringify(fourCC));
@@ -227,4 +240,4 @@ function main() {
   console.log('meshes', Object.keys(meshOut).length, 'instances', instances.length, 'placed', found, 'without zone match', missing, missingNames.slice(0, 6).join(', '));
   console.log('textures decoded', decoded.size, 'failed', [...decoded.values()].filter(v => !v).length);
 }
-main();
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main();

@@ -5,16 +5,200 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brave Dwarves: Creeping Shadows</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #050403; overflow: hidden; font: 14px/1.3 Georgia, serif; color: #e7bc70; }
+  :root { --gold: #f0c56a; --gold2: #b98a3f; --dark: #140c06; --panel: rgba(20, 12, 6, 0.82); --line: rgba(240, 197, 106, 0.45); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050403; color: #f3e2c0; font: 15px/1.4 Georgia, "Times New Roman", serif; user-select: none; }
   #app { position: fixed; inset: 0; }
-  #hud { position: fixed; left: 12px; top: 10px; text-shadow: 0 1px 2px #000; pointer-events: none; }
-  #hud h1 { margin: 0; font-size: 18px; color: #ffe0a3; }
-  #hud p { margin: 2px 0 0; color: #ba9b70; font-size: 12px; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  button { font-family: inherit; }
+  .btn { display: block; width: 270px; height: 54px; margin: 8px auto; border: 0; cursor: pointer; color: #2b1608; font-size: 21px; font-weight: bold; letter-spacing: 0.5px; text-shadow: 0 1px 0 rgba(255, 235, 190, 0.55); background-size: 100% 100%; background-repeat: no-repeat; transition: transform 0.1s, filter 0.15s; }
+  .btn:hover { transform: scale(1.04); filter: brightness(1.12); }
+  .btn:disabled { filter: grayscale(0.8) brightness(0.7); cursor: default; transform: none; }
+  .btn.small { width: 210px; height: 44px; font-size: 17px; margin: 6px auto; }
+  #loading { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #2a1a0e, #070403 75%); }
+  #loading img { width: 320px; filter: drop-shadow(0 6px 18px #000); }
+  #loading-text { margin-top: 22px; color: var(--gold); letter-spacing: 1px; font-size: 16px; }
+  .bar { width: 320px; height: 10px; margin-top: 12px; border: 1px solid var(--line); background: #1a1009; border-radius: 5px; overflow: hidden; }
+  #loading-bar { height: 100%; width: 0; background: linear-gradient(90deg, #9a6a25, #f0c56a); transition: width 0.25s; }
+  #title { position: fixed; inset: 0; z-index: 40; background-size: cover; background-position: center; }
+  #title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 3, 2, 0.86) 0%, rgba(5, 3, 2, 0.45) 45%, rgba(5, 3, 2, 0.75) 100%); }
+  .title-inner { position: relative; height: 100%; display: flex; align-items: center; justify-content: center; gap: 50px; padding: 30px; }
+  .title-left { text-align: center; }
+  .title-left img { width: 390px; max-width: 42vw; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.9)); }
+  .title-tag { margin-top: 8px; font-size: 19px; color: #ffe0a3; text-shadow: 0 2px 4px #000; font-style: italic; }
+  .title-right { width: 330px; padding: 22px 20px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7); }
+  .title-right h2 { margin: 0 0 12px; text-align: center; color: var(--gold); font-size: 18px; letter-spacing: 2px; text-transform: uppercase; }
+  .controls { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; color: #d8c39e; }
+  .controls div { display: flex; justify-content: space-between; margin: 3px 0; }
+  .controls kbd { background: #2c1c0e; border: 1px solid #73552a; border-radius: 4px; padding: 0 6px; color: #ffe5b0; font: 12px/1.5 monospace; }
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #heroes { position: absolute; left: 14px; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .hero-card { display: flex; align-items: center; gap: 9px; width: 250px; padding: 6px 10px 6px 6px; background: var(--panel); border: 1px solid rgba(240, 197, 106, 0.25); border-radius: 10px; opacity: 0.82; transition: all 0.15s; }
+  .hero-card.active { opacity: 1; border-color: var(--gold); box-shadow: 0 0 16px rgba(240, 197, 106, 0.35); transform: translateX(4px); }
+  .hero-card.dead { filter: grayscale(1) brightness(0.6); }
+  .portrait { width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--gold2); background: #241408; object-fit: cover; }
+  .hero-info { flex: 1; min-width: 0; }
+  .hero-name { display: flex; justify-content: space-between; font-size: 14px; color: #ffe5b0; font-weight: bold; }
+  .hero-name span { color: #c7a56a; font-weight: normal; font-size: 12px; }
+  .hpbar { height: 10px; margin-top: 4px; background: #2a160e; border: 1px solid #6d4a25; border-radius: 5px; overflow: hidden; }
+  .hpfill { height: 100%; width: 100%; background: linear-gradient(90deg, #a8231c, #ef5b3e); transition: width 0.15s; }
+  .hero-weapon { margin-top: 3px; font-size: 11px; color: #c9ad7c; }
+  #top-right { position: absolute; right: 14px; top: 12px; width: 320px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .stats { display: flex; gap: 14px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; font-weight: bold; }
+  .stat { display: flex; align-items: center; gap: 6px; }
+  .coin-dot { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #e2a72e 55%, #8b5a12); box-shadow: 0 0 4px rgba(255, 220, 120, 0.6); }
+  .crys-dot { width: 14px; height: 14px; background: linear-gradient(135deg, #b3f0ff, #3d8cff 60%, #203c9e); transform: rotate(45deg); box-shadow: 0 0 5px rgba(100, 180, 255, 0.7); }
+  #objective { width: 320px; padding: 9px 11px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 8px; }
+  #obj-head { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #c7a56a; }
+  #obj-text { margin-top: 3px; font-size: 15px; color: #fff0cf; font-weight: bold; }
+  #obj-extra { margin-top: 4px; font-size: 12px; line-height: 1.35; color: #d9be8f; }
+  #boss-wrap { width: 320px; padding: 8px 11px; background: var(--panel); border: 1px solid #a52a2a; border-radius: 8px; }
+  #boss-name { font-size: 13px; color: #ffb0a0; letter-spacing: 1px; text-transform: uppercase; text-align: center; }
+  #boss-bar { height: 12px; margin-top: 5px; background: #260b0b; border: 1px solid #7a2a2a; border-radius: 6px; overflow: hidden; }
+  #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #7a0d0d, #e23b3b 60%, #ff8a5a); }
+  #minimap-wrap { position: absolute; right: 14px; bottom: 14px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; transition: all 0.2s; }
+  #minimap { display: block; width: 230px; height: 158px; border-radius: 6px; background: #1a120b; }
+  #minimap-wrap.big { right: 50%; bottom: 50%; transform: translate(50%, 50%); padding: 12px; border-width: 2px; }
+  #minimap-wrap.big #minimap { width: min(74vw, 960px); height: min(55vw, 660px); }
+  #map-label { margin-top: 4px; text-align: center; font-size: 11px; color: #c7a56a; letter-spacing: 0.5px; }
+  #prompt { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); padding: 7px 18px; background: rgba(20, 12, 6, 0.86); border: 1px solid var(--gold); border-radius: 20px; color: #ffe7b8; font-size: 16px; white-space: nowrap; opacity: 0; transition: opacity 0.12s; }
+  #prompt.on { opacity: 1; }
+  #prompt kbd { display: inline-block; min-width: 22px; padding: 0 6px; margin-right: 6px; background: #f0c56a; color: #2b1608; border-radius: 5px; font: bold 14px/20px monospace; text-align: center; }
+  #toasts { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .toast { padding: 6px 18px; background: rgba(20, 12, 6, 0.88); border: 1px solid var(--line); border-radius: 16px; font-size: 15px; color: #fff0cf; text-shadow: 0 1px 2px #000; animation: toast-in 0.2s ease-out; transition: opacity 0.4s, transform 0.4s; }
+  .toast.out { opacity: 0; transform: translateY(-8px); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+  #dialog { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(720px, 92vw); display: flex; gap: 14px; padding: 14px 16px; background: rgba(16, 9, 4, 0.94); border: 1px solid var(--gold); border-radius: 14px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.7); pointer-events: none; }
+  #dlg-portrait { width: 74px; height: 74px; border-radius: 50%; border: 2px solid var(--gold); background: #241408; }
+  #dlg-name { font-size: 15px; color: var(--gold); font-weight: bold; letter-spacing: 0.5px; }
+  #dlg-text { margin-top: 4px; font-size: 16px; line-height: 1.45; color: #f6ead2; }
+  #dlg-hint { margin-top: 6px; font-size: 12px; color: #b39565; text-align: right; }
+  #controls-hint { position: absolute; left: 14px; bottom: 14px; padding: 7px 11px; background: rgba(20, 12, 6, 0.66); border: 1px solid rgba(240, 197, 106, 0.22); border-radius: 8px; font-size: 12px; color: #d3bd92; line-height: 1.6; }
+  #controls-hint b { color: #ffe5b0; }
+  #damage-flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; background: radial-gradient(circle, transparent 45%, rgba(200, 20, 10, 0.65) 100%); opacity: 0; transition: opacity 0.18s; }
+  #fade { position: fixed; inset: 0; z-index: 35; pointer-events: none; background: #000; opacity: 0; transition: opacity 0.45s; }
+  .overlay { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: rgba(4, 2, 1, 0.72); backdrop-filter: blur(3px); }
+  .panel { width: min(480px, 92vw); padding: 24px 26px; background: #1b1008; border: 1px solid var(--gold); border-radius: 14px; box-shadow: 0 20px 60px #000; text-align: center; }
+  .panel h2 { margin: 0 0 8px; color: var(--gold); font-size: 26px; letter-spacing: 1px; }
+  .panel p { margin: 6px 0; color: #dcc7a2; }
+  #pause-controls { margin: 12px 0 4px; font-size: 13px; color: #c7b08a; text-align: left; }
+  #pause-controls div { display: flex; justify-content: space-between; margin: 2px 0; }
+  #end-stats { margin: 12px 0; display: flex; justify-content: center; gap: 24px; font-size: 17px; color: #ffe5b0; }
 </style>
 </head>
 <body>
 <div id="app"></div>
-<div id="hud"><h1>Brave Dwarves: Creeping Shadows</h1><p>Level 00 · original models.joint geometry and textures</p></div>
+<div id="loading">
+  <img id="loading-logo" alt="">
+  <div id="loading-text">Загрузка...</div>
+  <div class="bar"><div id="loading-bar"></div></div>
+</div>
+<div id="title" class="hidden">
+  <div class="title-inner">
+    <div class="title-left">
+      <img id="title-logo" alt="Creeping Shadows">
+      <div class="title-tag">Крепкие Орешки: Ползучие Тени</div>
+    </div>
+    <div class="title-right">
+      <h2>Главное меню</h2>
+      <button id="btn-new" class="btn">Новая игра</button>
+      <button id="btn-continue" class="btn">Загрузить игру</button>
+      <div class="controls">
+        <div><span>Движение</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
+        <div><span>Атака</span><span><kbd>ЛКМ</kbd> / <kbd>J</kbd></span></div>
+        <div><span>Прыжок</span><span><kbd>Пробел</kbd></span></div>
+        <div><span>Действие</span><span><kbd>E</kbd></span></div>
+        <div><span>Сменить героя</span><span><kbd>Tab</kbd></span></div>
+        <div><span>Камера</span><span><kbd>Мышь</kbd> / <kbd>Q</kbd> <kbd>R</kbd></span></div>
+        <div><span>Карта / Пауза</span><span><kbd>M</kbd> / <kbd>Esc</kbd></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="hud" class="hidden">
+  <div id="heroes">
+    <div id="card-thorvald" class="hero-card active">
+      <img class="portrait" id="portrait-thorvald" alt="">
+      <div class="hero-info">
+        <div class="hero-name">Торвальд <span>Воин</span></div>
+        <div class="hpbar"><div class="hpfill" id="hp-thorvald"></div></div>
+        <div class="hero-weapon" id="weapon-thorvald">Без оружия</div>
+      </div>
+    </div>
+    <div id="card-fafnir" class="hero-card">
+      <img class="portrait" id="portrait-fafnir" alt="">
+      <div class="hero-info">
+        <div class="hero-name">Фафнир <span>Маг</span></div>
+        <div class="hpbar"><div class="hpfill" id="hp-fafnir"></div></div>
+        <div class="hero-weapon" id="weapon-fafnir">Без оружия</div>
+      </div>
+    </div>
+  </div>
+  <div id="top-right">
+    <div class="stats">
+      <div class="stat"><span class="coin-dot"></span><span id="gold">0</span></div>
+      <div class="stat"><span class="crys-dot"></span><span id="crystals">0</span></div>
+      <div class="stat" title="Potions"><span id="potions">0</span> <span style="font-size:13px;color:#d9be8f">зелья</span></div>
+    </div>
+    <div id="boss-wrap" class="hidden">
+      <div id="boss-name">Королева пауков</div>
+      <div id="boss-bar"><div id="boss-fill"></div></div>
+    </div>
+    <div id="objective">
+      <div id="obj-head">Задание</div>
+      <div id="obj-text"></div>
+      <div id="obj-extra"></div>
+    </div>
+  </div>
+  <div id="toasts"></div>
+  <div id="prompt"><kbd>E</kbd><span id="prompt-text"></span></div>
+  <div id="dialog" class="hidden">
+    <img id="dlg-portrait" alt="">
+    <div style="flex:1">
+      <div id="dlg-name"></div>
+      <div id="dlg-text"></div>
+      <div id="dlg-hint">E или клик - продолжить</div>
+    </div>
+  </div>
+  <div id="controls-hint"><b>WASD</b> ходить · <b>ЛКМ/J</b> атака · <b>Пробел</b> прыжок · <b>E</b> действие · <b>Tab</b> герой · <b>M</b> карта</div>
+  <div id="minimap-wrap">
+    <canvas id="minimap" width="460" height="316"></canvas>
+    <div id="map-label">Уровень 1 · Ползучие тени · [M]</div>
+  </div>
+</div>
+<div id="damage-flash"></div>
+<div id="fade"></div>
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>Пауза</h2>
+    <p id="pause-info"></p>
+    <button id="btn-resume" class="btn small">Продолжить</button>
+    <button id="btn-save" class="btn small">Сохранить игру</button>
+    <button id="btn-load" class="btn small">Загрузить игру</button>
+    <button id="btn-restart" class="btn small">Переиграть уровень</button>
+    <button id="btn-quit" class="btn small">Главное меню</button>
+    <div id="pause-controls">
+      <div><span>Движение</span><span>W A S D / стрелки</span></div>
+      <div><span>Атака</span><span>ЛКМ / J</span></div>
+      <div><span>Прыжок</span><span>Пробел</span></div>
+      <div><span>Действие</span><span>E</span></div>
+      <div><span>Сменить героя</span><span>Tab</span></div>
+      <div><span>Камера</span><span>Мышь / Q R</span></div>
+      <div><span>Приближение</span><span>Колесо мыши</span></div>
+      <div><span>Карта</span><span>M</span></div>
+    </div>
+  </div>
+</div>
+<div id="end" class="overlay hidden">
+  <div class="panel">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <div id="end-stats"></div>
+    <button id="btn-end-title" class="btn small">В главное меню</button>
+    <button id="btn-end-retry" class="btn small">Попробовать снова</button>
+  </div>
+</div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
