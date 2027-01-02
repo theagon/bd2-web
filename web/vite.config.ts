@@ -4,6 +4,7 @@ const page = (file: string) => new URL(file, import.meta.url).pathname
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
 const bd1 = env?.BD1_URL || 'http://127.0.0.1:5174'
 const treasures = env?.TREASURES_URL || 'http://127.0.0.1:5175'
+const creeping = env?.CREEPING_URL || 'http://127.0.0.1:5176'
 
 export default defineConfig({
   base: './',
@@ -34,6 +35,7 @@ export default defineConfig({
       '/api': env?.SCORES_URL || 'http://127.0.0.1:8081',
       '/bd1': { target: bd1 },
       '/treasures': { target: treasures },
+      '/creeping': { target: creeping },
     },
     // Docker Desktop may not forward native file events from Windows.
     watch: { usePolling: true, interval: 250, ignored: ['**/web/public/**', '**/web/dist/**'] },
