@@ -88,6 +88,15 @@ export function bindMenu(
     if (action === 'layout') button.id = 'phone-settings'
     button.addEventListener('focus', () => host.selectPause(action), { signal })
     button.addEventListener('click', () => host.choosePause(action), { signal })
+    button.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.pointerType !== 'mouse') button.classList.add('pressed')
+      },
+      { signal },
+    )
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'])
+      button.addEventListener(type, () => button.classList.remove('pressed'), { signal })
     return button
   })
   choices.replaceChildren(...pauseButtons)

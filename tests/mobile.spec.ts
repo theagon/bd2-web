@@ -136,6 +136,33 @@ test('all pause choices fit on short landscape screens', async ({ page }) => {
   }
 })
 
+test('pause menu choices round only while touched on touch layouts', async ({ page }) => {
+  await play(page)
+  await page.locator('[data-icon=pause]').tap()
+  const buttons = page.locator('#phone-paper .choices button')
+  const radii = () =>
+    buttons.evaluateAll((nodes) =>
+      nodes.map((node) => Number.parseFloat(getComputedStyle(node).borderTopLeftRadius)),
+    )
+  const idle = await radii()
+  expect(idle).toHaveLength(7)
+  expect(idle.every((radius) => radius === 0)).toBe(true)
+  const box = (await buttons.first().boundingBox())!
+  const client = await page.context().newCDPSession(page)
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await expect.poll(async () => (await radii())[0]).toBeGreaterThan(0)
+  expect((await radii()).slice(1).every((radius) => radius === 0)).toBe(true)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+  await expect.poll(async () => (await radii()).every((radius) => radius === 0)).toBe(true)
+  await page.evaluate(() => document.documentElement.classList.remove('touch'))
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await page.waitForTimeout(100)
+  expect((await radii()).every((radius) => radius === 0)).toBe(true)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+  await client.detach()
+})
+
 test('Classic persists until the player switches back through Layout', { tag: '@webkit' }, async ({ page }) => {
   await play(page)
   await page.locator('[data-icon=pause]').tap()
