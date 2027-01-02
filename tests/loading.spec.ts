@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { holdKey, releaseKey, test, expect } from './fixtures'
 import { ResourcePlan } from '../web/plan'
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 
@@ -49,13 +49,13 @@ test('slow adjacent room holds the transition until ready', async ({ page }) => 
   await page.goto(url + '?episode=1')
   const game = page.locator('canvas')
   await expect(game).toHaveAttribute('data-room', '965')
-  await page.keyboard.down('ArrowRight')
+  await holdKey(page, 'ArrowRight')
   try {
     await expect(page.locator('#status')).toContainText('Loading room', { timeout: 6000 })
     await expect(game).toHaveAttribute('data-room', '965')
   } finally {
     release()
-    await page.keyboard.up('ArrowRight')
+    await releaseKey(page, 'ArrowRight')
   }
   await expect(game).toHaveAttribute('data-room', '966')
   await expect(page.locator('#loading')).toBeHidden()

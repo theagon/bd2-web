@@ -1,5 +1,5 @@
 import {
-  addGamepad, captureGame, editMoonWalk, expect, openMenu, startOnStairs, test, waitForInput, type Page,
+  addGamepad, captureGame, editMoonWalk, expect, holdKey, openMenu, releaseKey, startOnStairs, test, waitForInput, type Page,
 } from './fixtures'
 
 const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
@@ -210,9 +210,9 @@ test('Escape leaves the shop during the entrance walk', async ({ page }) => {
   await expect(canvas).toHaveAttribute('data-room', '805')
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven\.ogg/)
-  await page.keyboard.down('ArrowDown')
+  await holdKey(page, 'ArrowDown')
   await expect(page.locator('body')).toHaveAttribute('data-track', /shop\.ogg/, { timeout: 40000 })
-  await page.keyboard.up('ArrowDown')
+  await releaseKey(page, 'ArrowDown')
   await page.waitForTimeout(350)
   const hero = await canvas.getAttribute('data-hero')
   await page.keyboard.press('Escape')
