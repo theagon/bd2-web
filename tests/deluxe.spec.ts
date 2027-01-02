@@ -342,6 +342,30 @@ test('menu screens render help pages, credits, episode previews and loading art'
   expect(errors).toEqual([])
 })
 
+test('main menu keeps the original artwork at the bottom without a credit band', async ({ page }) => {
+  await page.goto(url)
+  await openMenu(page)
+  const result = await page.locator('canvas').evaluate(async (canvas) => {
+    const source = performance
+      .getEntriesByType('resource')
+      .map((entry) => entry.name)
+      .filter((name) => !name.includes('?import'))
+      .find((name) => /\/menu1(?:[.-][^/?]+)?\.jpg(?:\?|$)/.test(name))
+    if (!source) return null
+    const image = await createImageBitmap(await (await fetch(source)).blob())
+    const reference = new OffscreenCanvas(800, 600).getContext('2d')!
+    reference.drawImage(image, 0, 0, 800, 600)
+    const actual = (canvas as HTMLCanvasElement).getContext('2d')!
+    const region = { x: 144, y: 582, width: 512, height: 18 }
+    const expected = reference.getImageData(region.x, region.y, region.width, region.height).data
+    const drawn = actual.getImageData(region.x, region.y, region.width, region.height).data
+    let difference = 0
+    for (let i = 0; i < expected.length; i++) if (expected[i] !== drawn[i]) difference++
+    return { difference }
+  })
+  expect(result).toEqual({ difference: 0 })
+})
+
 test('help pages animate characters, teleport, keys and ambient sounds', async ({ page }) => {
   test.setTimeout(45000)
   const errors: string[] = []

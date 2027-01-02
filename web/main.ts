@@ -2432,20 +2432,6 @@ class Game extends Phaser.Scene {
     this.drawGameFrame(ctx, key, player.frame, x, bottom - clip.height, clip.width, clip.height)
   }
 
-  private drawMenuFooter(ctx: CanvasRenderingContext2D) {
-    const credit = document.querySelector<HTMLAnchorElement>('#copyright')
-    if (!credit) return
-    ctx.fillStyle = '#000000'
-    ctx.fillRect(144, 582, 512, 18)
-    ctx.fillStyle = '#ffffff'
-    ctx.font = `bold 12px "${UI_FONT}", Arial, sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(credit.textContent ?? '', 400, 591)
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'alphabetic'
-  }
-
   private redrawOverlay() {
     document.documentElement.dataset.textEntry = String(
       (this.screen === 'scores' && this.scoreState === 'entering') ||
@@ -2579,7 +2565,6 @@ class Game extends Phaser.Scene {
       80,
       64,
     )
-    this.drawMenuFooter(ctx)
   }
 
   private episodeStatus(index: number) {
