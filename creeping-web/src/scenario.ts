@@ -88,6 +88,8 @@ export class Scenario {
   private itemCounter = 1;
   private deletedObjects = new Set<string>();
   private pendingRespawnAdd = new Map<string, string>();
+  private movables = new Map<string, { vy: number; grounded: boolean }>();
+  private lastHeroPos = new Map<string, THREE.Vector3>();
   private dlgCounter = 1;
   private dialogSpeaker = 'Thorvald';
   private lastDialogText = '';
@@ -135,6 +137,12 @@ export class Scenario {
     this.respawnKilledPos.clear();
     this.deletedObjects.clear();
     this.pendingRespawnAdd.clear();
+    this.movables.clear();
+    this.lastHeroPos.clear();
+    for (const [pname, prop] of Object.entries<any>(this.game.world.data.props)) {
+      if (prop.movable !== undefined) this.movables.set(pname.toLowerCase(), { vy: 0, grounded: true });
+    }
+    for (const h of ['thorvald', 'fafnir']) this.lastHeroPos.set(h, this.game.heroes[h].pos.clone());
     this.timers.length = 0;
     this.objectiveShown = [];
     this.objectiveDone.clear();
@@ -529,9 +537,80 @@ export class Scenario {
         this.callEvent(st, ev, [dt]);
       }
     }
+    this.updateMovables(dt);
     this.updateTriggers();
     this.updatePrompt();
     if (this.movie) this.game.ui.setPrompt(null);
+  }
+
+
+  private updateMovables(dt: number) {
+    if (!this.movables.size || this.movie) return;
+    const g = this.game;
+    const hasCol = g.world.collision.trisCount > 0;
+    for (const [name, st] of this.movables) {
+      const base = this.posOf(name);
+      if (!base) continue;
+      const freeze = this.localVars.get(this.objKey(name, 'lv:freeze'));
+      const frozen = freeze === 'ok' || freeze === '1';
+      let px = base.x, py = base.y, pz = base.z;
+      if (!frozen) {
+        let gy = -Infinity;
+        if (hasCol) {
+          const floor = g.groundAt(px, pz, py + 0.6, 0.45);
+          gy = floor;
+        }
+        if (py > gy + 0.03) {
+          st.vy -= 20 * dt;
+          py += st.vy * dt;
+          if (py <= gy) { py = gy; st.vy = 0; st.grounded = true; }
+          else st.grounded = false;
+          this.setAttrRaw(name, 'origin.x', px);
+          this.setAttrRaw(name, 'origin.y', py);
+          this.setAttrRaw(name, 'origin.z', pz);
+          g.world.moveObjectTo(name, px, py, pz);
+        } else if (!st.grounded) {
+          py = gy; st.vy = 0; st.grounded = true;
+          this.setAttrRaw(name, 'origin.y', py);
+          g.world.moveObjectTo(name, px, py, pz);
+        }
+        const usableVal = this.usable.get(name);
+        if (usableVal === true || (usableVal === undefined && !frozen)) {
+          for (const hk of ['thorvald', 'fafnir']) {
+            const h = g.heroes[hk];
+            if (!h.alive) continue;
+            const last = this.lastHeroPos.get(hk);
+            const mdx = h.pos.x - (last?.x ?? h.pos.x), mdz = h.pos.z - (last?.z ?? h.pos.z);
+            const mlen = Math.hypot(mdx, mdz);
+            if (mlen < 0.002) continue;
+            const ox = h.pos.x - px, oz = h.pos.z - pz;
+            const od = Math.hypot(ox, oz);
+            if (od > 2.0 || od < 0.01) continue;
+            if (Math.abs(h.pos.y - py) > 1.8) continue;
+            const dot = (-mdx * ox - mdz * oz) / (mlen * od);
+            if (dot < 0.45) continue;
+            const sp = Math.min(3.2, Math.max(1.5, mlen / Math.max(dt, 0.001) * 0.6));
+            const posObj = { x: px, y: py, z: pz };
+            if (hasCol) {
+              g.world.collision.move(posObj, (-ox / od) * sp, 0, (-oz / od) * sp, dt, 0.55, 1.4, true, false, 0, 0);
+            } else {
+              posObj.x += (-ox / od) * sp * dt;
+              posObj.z += (-oz / od) * sp * dt;
+            }
+            px = posObj.x; pz = posObj.z;
+            this.setAttrRaw(name, 'origin.x', px);
+            this.setAttrRaw(name, 'origin.y', py);
+            this.setAttrRaw(name, 'origin.z', pz);
+            g.world.moveObjectTo(name, px, py, pz);
+            break;
+          }
+        }
+      }
+    }
+    for (const hk of ['thorvald', 'fafnir']) {
+      const h = g.heroes[hk];
+      this.lastHeroPos.get(hk)?.copy(h.pos);
+    }
   }
 
   private updateTriggers() {
@@ -1364,6 +1443,7 @@ export class Scenario {
       this.setAttrRaw(name, 'origin.x', x);
       this.setAttrRaw(name, 'origin.y', y);
       this.setAttrRaw(name, 'origin.z', z);
+      g.world.moveObjectTo(name, x, y, z);
       return 0;
     });
     h('object_set_pos_L6', (a) => 0);

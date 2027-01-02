@@ -18,6 +18,7 @@ export class World {
   private texLoader = new THREE.TextureLoader();
   private level = 'level01';
   private labelCache = new Map<string, string>();
+  private baseMats = new Map<THREE.Object3D, THREE.Matrix4>();
 
   async load(level: string) {
     this.level = level;
@@ -65,6 +66,7 @@ export class World {
       mesh.matrixAutoUpdate = false;
       mesh.matrix.fromArray(inst.matrix);
       mesh.matrixWorldNeedsUpdate = true;
+      this.baseMats.set(mesh, mesh.matrix.clone());
       scene.add(mesh);
       const key = inst.name.toLowerCase();
       let arr = this.objectMeshes.get(key);
@@ -165,6 +167,28 @@ export class World {
   respawn(name: string): RespawnData | undefined {
     const k = this.respawnLower.get(name.toLowerCase());
     return k ? this.data.respawns[k] : undefined;
+  }
+
+
+  moveObjectTo(name: string, x: number, y: number, z: number) {
+    const names = [name.toLowerCase()];
+    if (name.toLowerCase().endsWith('_collision')) names.push(name.toLowerCase().slice(0, -10));
+    for (const nm of names) {
+      const np = this.nodePos(nm);
+      if (!np) continue;
+      const dx = x - np.x, dy = y - np.y, dz = z - np.z;
+      const arr = this.objectMeshes.get(nm);
+      if (!arr) continue;
+      for (const mesh of arr) {
+        const base = this.baseMats.get(mesh);
+        if (!base) continue;
+        mesh.matrix.copy(base);
+        mesh.matrix.elements[12] += dx;
+        mesh.matrix.elements[13] += dy;
+        mesh.matrix.elements[14] += dz;
+        mesh.matrixWorldNeedsUpdate = true;
+      }
+    }
   }
 
   removeObject(name: string) {
