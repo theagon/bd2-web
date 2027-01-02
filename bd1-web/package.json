@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "name": "bd1-web",
+  "type": "module",
+  "scripts": {
+    "assets": "python3 tools/export.py",
+    "assets:bfrt": "python3 tools/export_bfrt.py",
+    "dev": "vite web",
+    "dev:site": "vite web --base /bd1/ --port 5174",
+    "dev:treasures": "vite web --base /treasures/ --port 5175",
+    "build": "tsc && vite build web",
+    "preview": "vite preview web",
+    "test": "playwright test"
+  },
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.56",
+    "typescript": "5.9",
+    "vite": "6.4"
+  }
+}

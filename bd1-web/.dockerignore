@@ -1,0 +1,14 @@
+node_modules
+web/dist
+tests
+test-results
+playwright-report
+playwright.config.ts
+tools
+README.md
+.env
+.env.*
+compose.yaml
+Dockerfile
+.dockerignore
+.gitignore

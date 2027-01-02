@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Brave Dwarves - Web Edition</title>
+<style>
+@font-face { font-family: 'Viking'; src: url('./game/fonts/vikingn.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Avgard'; src: url('./game/fonts/avgardm.ttf') format('truetype'); font-display: swap; }
+html { min-height: 100%; background: #050403; }
+body { --w: min(800px, 100vw, 133.33333vh); --h: min(600px, 75vw, 100vh); margin: 0; min-height: 100vh; background: radial-gradient(ellipse at center, #21190e 0%, #0e0b08 58%, #050403 92%) fixed; color: #e0d4c2; font: 16px/1.3 Georgia, 'Times New Roman', serif; touch-action: none; }
+.stage { box-sizing: border-box; min-height: 100vh; display: grid; grid-template-columns: 252px auto 252px; gap: 48px; align-items: center; justify-content: center; padding: 28px 16px 64px; }
+.guide { display: flex; flex-direction: column; }
+.keys { width: 252px; }
+.keys .hero { display: block; width: 96px; height: 96px; margin: auto; background: url('./game/img/panel.png') -96px -96px / 960px 192px no-repeat; filter: drop-shadow(0 0 16px #db953b36); }
+.keys .hero.warrior { background-position: 0 -96px; }
+.keys h2 { display: flex; align-items: center; gap: 12px; margin: 8px 0 16px; font: bold 22px/1.25 Georgia, 'Times New Roman', serif; color: #e7bc70; text-shadow: 0 2px 3px #000; }
+.keys h2::before, .keys h2::after { content: ''; height: 8px; flex: 1; background: linear-gradient(90deg, transparent, #9d7138) left center / calc(100% - 5px) 1px no-repeat, linear-gradient(#be9254, #be9254) right center / 6px 6px no-repeat; clip-path: polygon(0 43%, calc(100% - 7px) 43%, calc(100% - 3px) 0, 100% 50%, calc(100% - 3px) 100%, calc(100% - 7px) 57%, 0 57%); }
+.keys h2::after { transform: scaleX(-1); }
+.keys dl { margin: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 12px; }
+.keys dl + h2 { margin-top: 30px; }
+.keys dt { color: #e0d4c2; }
+.keys dd { display: flex; justify-content: end; gap: 5px; margin: 0; }
+.keys kbd { display: grid; place-items: center; box-sizing: border-box; min-width: 31px; height: 28px; padding: 0 7px; border: 1px solid #806342; border-radius: 5px; background: linear-gradient(#352a1e, #211a12); box-shadow: inset 0 1px #ffffff12, 0 2px #4f3924, 0 3px 4px #000; color: #f8e6bf; font: 600 14px/1 Arial, sans-serif; }
+.keys kbd.arrow { font: bold 19px/1 Arial, sans-serif; }
+#main { line-height: 0; }
+#game { position: relative; width: var(--w); height: var(--h); background: #000; overflow: hidden; box-shadow: 0 0 0 1px #20130a, 0 0 0 2px #cba565, 0 0 0 4px #624126, 0 0 0 5px #926c3d, 0 0 0 6px #302013, 0 0 32px #b2773226; }
+canvas { display: block; image-rendering: pixelated; }
+.support { display: flex; justify-content: center; align-items: center; gap: 6px; pointer-events: auto; box-sizing: border-box; margin: 20px auto 0; padding: 10px 5px; border: 1px solid #bc8745; border-radius: 7px; background: linear-gradient(#4b2d15, #221307); box-shadow: inset 0 0 0 2px #1a0e06, 0 3px 6px #0009; color: #ffda92; font: bold 15px/1.2 Georgia, serif; text-align: center; text-decoration: none; }
+.support::before { content: ''; flex: 0 0 24px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg stroke='%23ffc662' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M16 9h4q2 0 2 2v4q0 2-2 2h-4' fill='none'/%3E%3Cpath fill='%23b85b18' d='M3 7h14v14H3z'/%3E%3Cpath d='M7 10v8m5-8v8M3 19h14'/%3E%3Cpath fill='%23fff2cc' d='M3 8a3 3 0 0 1 3-5 4 4 0 0 1 7 0 3 3 0 0 1 4 5h-3v4a1.5 1.5 0 0 1-3 0V8z'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat; }
+.support:hover, .support:focus-visible { border-color: #ffdf97; color: #fff0c1; }
+.credit { display: block; margin-top: 16px; color: #d3b994; text-align: center; font-size: 13px; text-decoration: none; }
+.credit:hover, .credit:focus-visible { color: #ffe8b7; text-decoration: underline; }
+.game-switch { position: relative; width: fit-content; margin: 14px auto 2px; }
+.game-switch summary { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 14px; pointer-events: auto; cursor: pointer; list-style: none; border: 1px solid #806342; border-radius: 6px; background: linear-gradient(#2d2218, #1b140d); box-shadow: inset 0 1px #ffffff12, 0 2px 5px #0008; color: #ffe0a3; font: bold 15px/1.15 Georgia, serif; text-align: center; }
+.game-switch summary::-webkit-details-marker { display: none; }
+.game-switch summary::after { content: '▾'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: #ba9b70; font-size: 12px; }
+.game-switch summary span { color: #ba9b70; font: 10px/1 Georgia, serif; letter-spacing: .09em; text-transform: uppercase; }
+.game-switch[open] summary, .game-switch summary:hover, .game-switch summary:focus-visible { border-color: #ffdf97; color: #fff1cf; }
+.game-menu { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; min-width: 210px; padding: 6px; border: 1px solid #806342; border-radius: 7px; background: #17110b; box-shadow: 0 8px 24px #000c; }
+.game-menu a { display: block; padding: 8px 12px; border-radius: 4px; color: #e7bc70; font: 14px/1.2 Georgia, serif; text-align: left; text-decoration: none; }
+.game-menu a:hover, .game-menu a:focus-visible { background: #2d2218; color: #fff1cf; }
+.game-menu a[aria-current="page"] { color: #8f7d61; }
+.game-menu a[aria-current="page"]::after { content: ' ✓'; }
+.page-link { display: block; width: fit-content; margin: 10px auto 0; color: #e7bc70; font: 14px/1.2 Georgia, serif; text-decoration: underline; text-underline-offset: 3px; }
+.page-link:hover, .page-link:focus-visible { color: #ffe8b7; }
+[hidden] { display: none !important; }
+@media (max-width: 1399px), (max-height: 699px) {
+  .stage { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 56px; }
+  .guide { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 16px 48px; }
+  .keys { width: min(280px, 100%); }
+}
+@media (max-width: 560px) {
+  .stage { padding-top: 12px; }
+  .guide { gap: 12px; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="guide">
+    <section class="keys" aria-label="Movement and combat">
+      <span class="hero" role="img" aria-label="Magician"></span>
+      <h2>Movement</h2>
+      <dl>
+        <dt>Walk</dt><dd><kbd class="arrow">←</kbd><kbd class="arrow">→</kbd></dd>
+        <dt>Jump</dt><dd><kbd>Space</kbd></dd>
+        <dt>Climb</dt><dd><kbd class="arrow">↑</kbd><kbd class="arrow">↓</kbd></dd>
+      </dl>
+      <h2>Magic &amp; weapons</h2>
+      <dl>
+        <dt>Attack</dt><dd><kbd>Ctrl</kbd></dd>
+        <dt>Next orb or weapon</dt><dd><kbd>X</kbd></dd>
+        <dt>Previous</dt><dd><kbd>Z</kbd></dd>
+      </dl>
+      <a class="support" href="https://bravedwarves.com/support/" target="_blank" rel="noopener noreferrer">Buy the dwarves a beer</a>
+    </section>
+  </div>
+  <main id="main" aria-label="Brave Dwarves. Arrow keys to walk, Space to jump, Left Ctrl to attack.">
+    <div id="game"></div>
+  </main>
+  <div class="guide">
+    <section class="keys" aria-label="Menu and site links">
+      <span class="hero warrior" role="img" aria-label="Warrior"></span>
+      <h2>Menu</h2>
+      <dl>
+        <dt>Pause / resume</dt><dd><kbd>Esc</kbd></dd>
+        <dt>Start / confirm</dt><dd><kbd>Enter</kbd></dd>
+        <dt>Choose hero</dt><dd><kbd class="arrow">←</kbd><kbd class="arrow">→</kbd></dd>
+        <dt>Back to menu</dt><dd><kbd>Esc</kbd></dd>
+      </dl>
+      <h2>Adventure</h2>
+      <dl>
+        <dt>Levels</dt><dd id="adv-levels">50 + 5 bonus</dd>
+        <dt>Heroes</dt><dd>2</dd>
+        <dt>Orbs</dt><dd>4</dd>
+      </dl>
+      <a class="credit" href="https://bravedwarves.com/" target="_blank" rel="noopener noreferrer">GameOver-Games, Ltd.<br>bravedwarves.com</a>
+      <details class="game-switch" id="game-switch">
+        <summary><span>Switch game</span><b data-current-game>Brave Dwarves 1</b></summary>
+        <div class="game-menu">
+          <a href="../" data-game-link="bd2">Brave Dwarves 2</a>
+          <a href="./" data-game-link="bd1">Brave Dwarves 1</a>
+          <a href="../treasures/" data-game-link="bfrt">Back for Treasures</a>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
