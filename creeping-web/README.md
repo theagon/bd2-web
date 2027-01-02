@@ -27,9 +27,17 @@ The original disc data is not stored in this repository.
   (`common/ui/**/*.xml`, a `*Dialog { ... }` text format with `*INCLUDE` sprites and text ids).
   Levels: 00 (menu/town) and 01–10 plus extra 87/95/99.
 - `geometry.dat`: `levelXX/meshes/<object name>.cls` are collision triangle sets
-  (u32 0, u32 count, `count` triangles of three `(x, y, z, 1)` vertices). `models.joint` files
-  hold vertex arrays (positions, normals, extra 16-byte attributes) for the visible level geometry
-  and still need index/material decoding.
+  (u32 0, u32 count, `count` triangles of three `(x, y, z, 1)` vertices).
+  `levelXX/meshes/models.joint` holds the visible level geometry:
+  - u32 mesh count, then per vertex buffer: u32 id, u32 vertexCount and arrays of
+    `[u32 bytes][u32 stride][u32 semantic]` + data. Semantics seen: `1` position (s12),
+    `16` normal (s12), `32` 4-byte attribute, `256` 16-byte tangent (s16), `1024` float4 (s32).
+    Ids share a low word and differ in the top two bits (e.g. `0x40000031`).
+  - after the buffers: per-object records (u32 stringLen, name such as `Derevo1_1_new.Layer1`,
+    u32 mesh id, 6-float bounding box, u32 vertex count, ... index count, u16 triangle indices
+    into the matching vertex buffer, then the material/texture names for that object, e.g.
+    `default`, `Listya_derevev1_3`, `Derevya_LM2`, `Kora2`, `tree_crown2`, `tree_trunk`).
+  Remaining work: exact field order of the object record and how texture names bind to index ranges.
 - `main.dat`: `common/skin/*.xml` map characters/objects to DirectX `.x` models, `.baf`
   animations and `texture0..3` names. The `.x` files are binary DirectX models with the
   `bzip` compression flag (not plain bzip2). `common/shaders` has the `.fx` shaders.
