@@ -2446,7 +2446,8 @@ class Game extends Phaser.Scene {
       return
     }
     if (
-      (touchEnabled && (this.screen === 'title' || this.screen === 'gameover')) ||
+      this.screen === 'title' ||
+      (touchEnabled && this.screen === 'gameover') ||
       this.screen === 'scores' || this.screen === 'completed' ||
       this.screen === 'ending' || this.screen === 'credits'
     ) {
