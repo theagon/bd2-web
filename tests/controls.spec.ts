@@ -81,3 +81,158 @@ test('keypad arrows respect Num Lock and release independently of the arrow keys
   })
   expect(await input.evaluate((controls) => controls.right)).toBe(false)
 })
+
+test('a key whose keyup is lost recovers while OS key repeat keeps a held key active', async ({
+  page,
+}) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  const dispatch = (type: 'keydown' | 'keyup', repeat = false) =>
+    input.evaluate(
+      (controls, args) => {
+        window.dispatchEvent(
+          new KeyboardEvent(args.type, { code: 'ArrowRight', repeat: args.repeat }),
+        )
+        return controls.right
+      },
+      { type, repeat },
+    )
+  expect(await dispatch('keydown')).toBe(true)
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await dispatch('keydown', true)).toBe(true)
+  }
+  await page.waitForTimeout(250)
+  expect(await input.evaluate((controls) => controls.right)).toBe(true)
+  await page.waitForTimeout(250)
+  expect(await input.evaluate((controls) => controls.right)).toBe(false)
+})
+
+test('a held key without key repeats expires after the stale timeout', async ({ page }) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  await page.keyboard.down('ArrowRight')
+  expect(await input.evaluate((controls) => controls.right)).toBe(true)
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => controls.right)).toBe(false)
+  await page.keyboard.up('ArrowRight')
+})
+
+test('a held modifier stays active while another key receives OS key repeats', async ({ page }) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  const repeatArrow = () =>
+    input.evaluate((controls) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', repeat: true, ctrlKey: true }))
+      return [controls.attack, controls.right]
+    })
+  await page.keyboard.down('Control')
+  await page.keyboard.down('ArrowRight')
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await repeatArrow()).toEqual([true, true])
+  }
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => [controls.attack, controls.right])).toEqual([true, false])
+  await page.keyboard.up('Control')
+  expect(await input.evaluate((controls) => controls.active)).toBe(false)
+})
+
+test('a held direction stays active while another key receives OS key repeats', async ({ page }) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('Space')
+  const repeatSpace = () =>
+    input.evaluate((controls) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', repeat: true }))
+      return [controls.right, controls.jump]
+    })
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await repeatSpace()).toEqual([true, true])
+  }
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => [controls.right, controls.jump])).toEqual([false, false])
+  await page.keyboard.up('Space')
+  await page.keyboard.up('ArrowRight')
+})
+
+for (const key of ['Control', 'Shift']) {
+  test('a held direction stays active while a later ' + key + ' stays held', async ({ page }) => {
+    const input = await page.evaluateHandle(
+      ({ source, options }) => {
+        const bind = (0, eval)(`(${source})`)
+        return bind(undefined, undefined, options)
+      },
+      { source: bindControls.toString(), options: { staleMs: 400 } },
+    )
+    const modifier = key + 'Left'
+    await page.keyboard.down('ArrowRight')
+    await page.keyboard.down(key)
+    await page.waitForTimeout(500)
+    expect(
+      await input.evaluate((controls, code) => [controls.isPressed(code), controls.right], modifier),
+    ).toEqual([true, true])
+    await page.keyboard.up(key)
+    expect(await input.evaluate((controls) => controls.right)).toBe(true)
+    await page.waitForTimeout(500)
+    expect(await input.evaluate((controls) => controls.right)).toBe(false)
+    await page.keyboard.up('ArrowRight')
+  })
+}
+
+test('a later trusted mouse move recovers a missed Shift release', async ({ page }) => {
+  await page.evaluate(() => {
+    window.addEventListener(
+      'keyup',
+      (event) => {
+        if (event.code === 'ShiftLeft') event.stopImmediatePropagation()
+      },
+      { capture: true },
+    )
+  })
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('Shift')
+  await page.keyboard.up('Shift')
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => [controls.isPressed('ShiftLeft'), controls.right])).toEqual([
+    true,
+    true,
+  ])
+  await page.mouse.move(10, 10)
+  expect(await input.evaluate((controls) => [controls.isPressed('ShiftLeft'), controls.right])).toEqual([
+    false,
+    true,
+  ])
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => controls.right)).toBe(false)
+  await page.keyboard.up('ArrowRight')
+})

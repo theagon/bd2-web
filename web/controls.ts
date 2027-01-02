@@ -6,6 +6,7 @@ export interface ControlOptions {
   ignore?: (event: KeyboardEvent) => boolean
   // Called for every non-ignored keydown; fresh is false for repeats or unfocused input.
   onKeyDown?: (event: KeyboardEvent, fresh: boolean) => void
+  staleMs?: number
 }
 
 export function bindControls(
@@ -14,27 +15,107 @@ export function bindControls(
   options: ControlOptions = {},
 ) {
   const pressed = new Set<string>()
+  const timers = new Map<string, number>()
+  const deferred = new Set<string>()
+  const staleMs = options.staleMs ?? 1500
   const held = (code: string) => pressed.has(code) || touchHeld(code)
+  // Browsers repeat only the most recent key, so held modifiers and earlier held keys stop repeating while another key is down.
+  const isModifier = (code: string) =>
+    /^(Control|Shift|Alt|Meta)(Left|Right)$/.test(code) || code === 'AltGraph'
+
+  function disarm(code: string) {
+    const timer = timers.get(code)
+    if (timer === undefined) return
+    window.clearTimeout(timer)
+    timers.delete(code)
+  }
+
+  function arm(code: string) {
+    disarm(code)
+    timers.set(
+      code,
+      window.setTimeout(() => {
+        timers.delete(code)
+        if (!pressed.delete(code)) return
+        highlight?.(pressed)
+      }, staleMs),
+    )
+  }
+
+  function refreshHeld(except?: string) {
+    for (const code of [...timers.keys()]) if (code !== except) arm(code)
+  }
+
+  function heldModifier() {
+    for (const code of pressed) if (isModifier(code)) return true
+    return false
+  }
+
+  function deferHeld() {
+    for (const code of [...timers.keys()]) {
+      disarm(code)
+      deferred.add(code)
+    }
+  }
+
+  function releaseDeferred() {
+    if (heldModifier()) return
+    for (const code of deferred) if (pressed.has(code)) arm(code)
+    deferred.clear()
+  }
 
   function clear() {
+    for (const timer of timers.values()) window.clearTimeout(timer)
+    timers.clear()
+    deferred.clear()
     pressed.clear()
     highlight?.(pressed)
   }
 
-  // A shortcut can swallow Ctrl's keyup. Touch events may omit the keyboard modifiers.
-  function releaseStaleCtrl(event: KeyboardEvent | PointerEvent) {
-    if (event.ctrlKey || !event.isTrusted) return
+  function modifierHeld(code: string, event: KeyboardEvent | PointerEvent) {
+    switch (code) {
+      case 'ControlLeft':
+      case 'ControlRight':
+        return event.ctrlKey
+      case 'ShiftLeft':
+      case 'ShiftRight':
+        return event.shiftKey
+      case 'AltLeft':
+      case 'AltRight':
+        return event.altKey
+      case 'MetaLeft':
+      case 'MetaRight':
+        return event.metaKey
+      case 'AltGraph':
+        return event.getModifierState('AltGraph')
+      default:
+        return true
+    }
+  }
+
+  // A shortcut can swallow a modifier's keyup. Touch events may omit the keyboard modifiers.
+  function releaseStaleModifiers(event: KeyboardEvent | PointerEvent) {
+    if (!event.isTrusted) return
     if (event instanceof PointerEvent && event.pointerType !== 'mouse') return
-    if (!pressed.has('ControlLeft') && !pressed.has('ControlRight')) return
-    pressed.delete('ControlLeft')
-    pressed.delete('ControlRight')
+    let changed = false
+    for (const code of [...pressed]) {
+      if (!isModifier(code) || modifierHeld(code, event)) continue
+      disarm(code)
+      pressed.delete(code)
+      changed = true
+    }
+    if (!changed) return
+    releaseDeferred()
     highlight?.(pressed)
   }
 
   function onKey(event: KeyboardEvent) {
-    releaseStaleCtrl(event)
+    releaseStaleModifiers(event)
     if (event.type === 'keyup') {
+      disarm(event.code)
+      deferred.delete(event.code)
       if (!pressed.delete(event.code)) return
+      if (isModifier(event.code)) releaseDeferred()
       highlight?.(pressed)
       return
     }
@@ -45,8 +126,17 @@ export function bindControls(
       const keypad = event.code.startsWith('Numpad') && !event.key.startsWith('Arrow')
       if (!keypad || options.isBound?.(event.code)) {
         pressed.add(event.code)
+        if (isModifier(event.code)) {
+          deferHeld()
+        } else {
+          deferred.delete(event.code)
+          arm(event.code)
+          refreshHeld(event.code)
+        }
         highlight?.(pressed)
       }
+    } else if (event.repeat && pressed.has(event.code) && !isModifier(event.code)) {
+      refreshHeld()
     }
     options.onKeyDown?.(event, fresh)
   }
@@ -56,8 +146,8 @@ export function bindControls(
   window.addEventListener('keydown', onKey, { signal })
   // See releases even when a focused control stops propagation.
   window.addEventListener('keyup', onKey, { signal, capture: true })
-  window.addEventListener('pointerdown', releaseStaleCtrl, { signal })
-  window.addEventListener('pointermove', releaseStaleCtrl, { signal })
+  window.addEventListener('pointerdown', releaseStaleModifiers, { signal })
+  window.addEventListener('pointermove', releaseStaleModifiers, { signal })
   window.addEventListener('blur', clear, { signal })
   window.addEventListener('pagehide', clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })

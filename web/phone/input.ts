@@ -1,4 +1,5 @@
 import type { HeldAction } from '../actions'
+import { lostTouchIds } from '../lost-touches'
 import { byId, roles, setHidden, type Buttons, type PhoneHost, type Role } from './host'
 import { Touches } from './touches'
 
@@ -89,6 +90,7 @@ export function bindInput(
 ) {
   const overlay = byId('controls-overlay')
   const touches = new Touches<Role>()
+  const points = new Map<number, { touch: boolean; x: number; y: number }>()
   // A strike temporarily locks a grounded dwarf. Keep a slide to Jump until
   // the first free simulation step, even if the thumb already lifted.
   let queuedJump: number | undefined
@@ -102,7 +104,24 @@ export function bindInput(
     cancelWeapons()
     queuedJump = undefined
     touches.clear()
+    points.clear()
     paint()
+  }
+  function releasePointer(id: number, cancelled: boolean) {
+    points.delete(id)
+    if (!touches.release(id, cancelled)) return false
+    if (cancelled && id === queuedJump) queuedJump = undefined
+    return true
+  }
+  function releaseLostTouches(event: TouchEvent) {
+    const touched = [...points].filter(([id, point]) => point.touch && touches.active.has(id))
+    const lost = lostTouchIds(touched, event.touches)
+    if (!lost.length) return
+    let changed = false
+    for (const id of lost) {
+      if (releasePointer(id, event.type === 'touchcancel')) changed = true
+    }
+    if (changed) paint()
   }
   function press(id: number, role: Role) {
     if (touches.active.get(id) === role) return
@@ -133,6 +152,7 @@ export function bindInput(
       if (!role || role === 'weapon' || role === 'pause' || button?.disabled || button?.hidden) return
       event.preventDefault()
       overlay.setPointerCapture(event.pointerId)
+      points.set(event.pointerId, { touch: event.pointerType === 'touch', x: event.clientX, y: event.clientY })
       press(event.pointerId, role)
     },
     { signal },
@@ -140,6 +160,11 @@ export function bindInput(
   overlay.addEventListener(
     'pointermove',
     (event) => {
+      const point = points.get(event.pointerId)
+      if (point) {
+        point.x = event.clientX
+        point.y = event.clientY
+      }
       const role = touches.active.get(event.pointerId)
       if (role === 'left' || role === 'right') press(event.pointerId, walkDirection(event.clientX, role))
       if (role !== 'jump' && role !== 'attack') return
@@ -157,16 +182,16 @@ export function bindInput(
     { signal },
   )
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    overlay.addEventListener(
+    window.addEventListener(
       type,
       (event) => {
-        if (!touches.release(event.pointerId, event.type !== 'pointerup')) return
-        if (event.type !== 'pointerup' && event.pointerId === queuedJump) queuedJump = undefined
-        paint()
+        if (releasePointer(event.pointerId, event.type !== 'pointerup')) paint()
       },
-      { signal },
+      { signal, capture: true },
     )
   }
+  for (const type of ['touchstart', 'touchend', 'touchcancel'] as const)
+    document.addEventListener(type, releaseLostTouches, { signal, passive: true })
   for (const type of ['blur', 'pagehide', 'orientationchange', 'resize'])
     window.addEventListener(type, clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })
@@ -179,7 +204,7 @@ export function bindInput(
     if (buttons.jump.disabled) queuedJump = undefined
     for (const [id, role] of touches.active) {
       if (buttons[role].hidden || buttons[role].disabled) {
-        touches.release(id, true)
+        releasePointer(id, true)
         paint()
       }
     }

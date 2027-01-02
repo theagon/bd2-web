@@ -1,4 +1,4 @@
-import { captureGame, editMoonWalk, expect, test, startOnStairs, type Page } from './fixtures'
+import { captureGame, editMoonWalk, expect, test, startOnStairs, holdKey, releaseKey, type Page } from './fixtures'
 import { baseSave, seedSave } from './save-fixture'
 import { Touches } from '../web/phone/touches'
 import { productDescription } from '../web/shopDescriptions'
@@ -236,6 +236,72 @@ test('jump and walk release independently across rooms', async ({ page }) => {
   await expect(active).toHaveCount(0)
 })
 
+test('lost touch release events stop a held Full Screen direction', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await play(page)
+  const client = await page.context().newCDPSession(page)
+  const left = await point(page, 'left', 1)
+  const jump = await point(page, 'jump', 2)
+  const active = page.locator('#controls-overlay .pushed')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] })
+  await expect(active).toHaveCount(1)
+  await expect(active).toHaveAttribute('data-icon', 'left')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(active).toHaveCount(0)
+
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left, jump] })
+  await expect(active).toHaveCount(2)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [left] })
+  await expect(active).toHaveCount(1)
+  await expect(active).toHaveAttribute('data-icon', 'jump')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(active).toHaveCount(0)
+})
+
+test('a later touch clears a Full Screen direction whose release events were all lost', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await play(page)
+  const client = await page.context().newCDPSession(page)
+  const left = await point(page, 'left', 1)
+  const right = await point(page, 'right', 2)
+  const active = page.locator('#controls-overlay .pushed')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] })
+  await expect(active).toHaveAttribute('data-icon', 'left')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(active).toHaveCount(1)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] })
+  await expect(active).toHaveCount(1)
+  await expect(active).toHaveAttribute('data-icon', 'right')
+})
+
+test('an unrelated Full Screen touch clears a stale direction at the same touch count', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel'])
+      window.addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await play(page)
+  const client = await page.context().newCDPSession(page)
+  const left = await point(page, 'left', 1)
+  const canvas = (await page.locator('canvas').boundingBox())!
+  const active = page.locator('#controls-overlay .pushed')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] })
+  await expect(active).toHaveAttribute('data-icon', 'left')
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(active).toHaveCount(1)
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 2, x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 3 }],
+  })
+  await expect(active).toHaveCount(0)
+})
+
 test('the picker and rotate prompt pause sprite animations until play resumes', async ({ page }) => {
   await captureGame(page)
   await withWeapons(page)
@@ -310,9 +376,9 @@ test('jump, movement, map and storage work after dismissing the focused weapon p
   await expect.poll(() => heroHeight(page), { intervals: [50] }).toBeLessThan(floor - 40)
   await page.keyboard.up('Space')
   await expect(page.locator('#weapon-picker')).toBeHidden()
-  await page.keyboard.down('ArrowRight')
+  await holdKey(page, 'ArrowRight')
   await expect(canvas).toHaveAttribute('data-room', '966', { timeout: 6000 })
-  await page.keyboard.up('ArrowRight')
+  await releaseKey(page, 'ArrowRight')
   await switcher.focus()
   await page.keyboard.press('Tab')
   await expect(page.locator('#room-map')).toBeVisible()
@@ -599,9 +665,9 @@ test('full-screen slots survive rotation, confirm replacement and restore the sa
   await expect(pause).toBeVisible()
   const original = await saved()
   expect(JSON.parse(original!)).toMatchObject({ levelX: 5, levelY: 12 })
-  await page.keyboard.down('ArrowRight')
+  await holdKey(page, 'ArrowRight')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '966', { timeout: 6000 })
-  await page.keyboard.up('ArrowRight')
+  await releaseKey(page, 'ArrowRight')
   await pause.tap()
   await page.locator('[data-pause=save]').tap()
   await slots.nth(2).tap()

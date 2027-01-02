@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { holdKey, releaseKey, test, expect } from './fixtures'
 import { Inventory } from '../web/shop'
 import { Projectiles } from '../web/weapons'
 import type { World, Episode } from '../web/world'
@@ -152,9 +152,9 @@ test('shop portal fades out the shop theme and restarts the episode playlist', a
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '805')
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('body')).toHaveAttribute('data-track', /heaven.ogg/)
-  await page.keyboard.down('ArrowDown')
+  await holdKey(page, 'ArrowDown')
   await expect(page.locator('body')).toHaveAttribute('data-track', /shop.ogg/, { timeout: 40000 })
-  await page.keyboard.up('ArrowDown')
+  await releaseKey(page, 'ArrowDown')
   await page.waitForTimeout(2100)
   await page.screenshot({ path: info.outputPath('shop.png') })
   await page.keyboard.press('Escape')

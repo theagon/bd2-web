@@ -7,6 +7,32 @@ export async function waitForInput(page: Page, ms = 400) {
   await page.waitForTimeout(ms)
 }
 
+type KeyRepeatWindow = Window & { __keyRepeats?: Map<string, number> }
+
+export async function holdKey(page: Page, code: string) {
+  await page.keyboard.down(code)
+  await page.evaluate((code) => {
+    const repeatWindow = window as KeyRepeatWindow
+    const repeats = (repeatWindow.__keyRepeats ??= new Map())
+    window.clearInterval(repeats.get(code))
+    repeats.set(
+      code,
+      window.setInterval(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code, repeat: true }))
+      }, 50),
+    )
+  }, code)
+}
+
+export async function releaseKey(page: Page, code: string) {
+  await page.evaluate((code) => {
+    const repeatWindow = window as KeyRepeatWindow
+    window.clearInterval(repeatWindow.__keyRepeats?.get(code))
+    repeatWindow.__keyRepeats?.delete(code)
+  }, code)
+  await page.keyboard.up(code)
+}
+
 export async function captureGame(page: Page) {
   await page.addInitScript(() => {
     let phaser: typeof Phaser | undefined
