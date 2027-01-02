@@ -136,16 +136,19 @@ test('all pause choices fit on short landscape screens', async ({ page }) => {
   }
 })
 
-test('pause menu choices use rounded touch buttons', async ({ page }) => {
+test('pause menu choices use rounded buttons only on touch', async ({ page }) => {
   await play(page)
   await page.locator('[data-icon=pause]').tap()
-  const radii = await page
-    .locator('#phone-paper .choices button')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => Number.parseFloat(getComputedStyle(button).borderTopLeftRadius)),
+  const buttons = page.locator('#phone-paper .choices button')
+  const radii = () =>
+    buttons.evaluateAll((nodes) =>
+      nodes.map((node) => Number.parseFloat(getComputedStyle(node).borderTopLeftRadius)),
     )
-  expect(radii).toHaveLength(7)
-  expect(radii.every((radius) => radius > 0)).toBe(true)
+  const touchRadii = await radii()
+  expect(touchRadii).toHaveLength(7)
+  expect(touchRadii.every((radius) => radius > 0)).toBe(true)
+  await page.evaluate(() => document.documentElement.classList.remove('touch'))
+  expect((await radii()).every((radius) => radius === 0)).toBe(true)
 })
 
 test('Classic persists until the player switches back through Layout', { tag: '@webkit' }, async ({ page }) => {
