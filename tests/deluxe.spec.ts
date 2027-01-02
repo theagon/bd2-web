@@ -342,9 +342,26 @@ test('menu screens render help pages, credits, episode previews and loading art'
   expect(errors).toEqual([])
 })
 
-test('main menu keeps the original artwork at the bottom without a credit band', async ({ page }) => {
+test('main menu draws the original copyright line over the artwork without a black band', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const texts: string[] = []
+    ;(window as unknown as { __menuTexts: string[] }).__menuTexts = texts
+    for (const name of ['fillText', 'strokeText'] as const) {
+      const original = CanvasRenderingContext2D.prototype[name]
+      CanvasRenderingContext2D.prototype[name] = function (text: string, ...args: unknown[]) {
+        texts.push(String(text))
+        return (original as (...values: unknown[]) => void).call(this, text, ...args)
+      } as typeof original
+    }
+  })
   await page.goto(url)
   await openMenu(page)
+  const credit = 'Copyrights (c) 2002-2004, GameOver-Games, Ltd. www.gameover-games.com'
+  expect(
+    await page.evaluate(() => (window as unknown as { __menuTexts: string[] }).__menuTexts),
+  ).toContain(credit)
   const result = await page.locator('canvas').evaluate(async (canvas) => {
     const source = performance
       .getEntriesByType('resource')
@@ -356,14 +373,52 @@ test('main menu keeps the original artwork at the bottom without a credit band',
     const reference = new OffscreenCanvas(800, 600).getContext('2d')!
     reference.drawImage(image, 0, 0, 800, 600)
     const actual = (canvas as HTMLCanvasElement).getContext('2d')!
-    const region = { x: 144, y: 582, width: 512, height: 18 }
+    const region = { x: 140, y: 575, width: 520, height: 25 }
     const expected = reference.getImageData(region.x, region.y, region.width, region.height).data
     const drawn = actual.getImageData(region.x, region.y, region.width, region.height).data
-    let difference = 0
-    for (let i = 0; i < expected.length; i++) if (expected[i] !== drawn[i]) difference++
-    return { difference }
+    let changed = 0
+    let dark = 0
+    let white = 0
+    let left = region.width
+    let right = -1
+    let top = region.height
+    let bottom = -1
+    for (let y = 0; y < region.height; y++) {
+      for (let x = 0; x < region.width; x++) {
+        const i = (y * region.width + x) * 4
+        if (
+          expected[i] !== drawn[i] ||
+          expected[i + 1] !== drawn[i + 1] ||
+          expected[i + 2] !== drawn[i + 2]
+        ) {
+          changed++
+          left = Math.min(left, x)
+          right = Math.max(right, x)
+          top = Math.min(top, y)
+          bottom = Math.max(bottom, y)
+        }
+        if (drawn[i] < 12 && drawn[i + 1] < 12 && drawn[i + 2] < 12) dark++
+        if (drawn[i] > 220 && drawn[i + 1] > 220 && drawn[i + 2] > 220) white++
+      }
+    }
+    return {
+      changed,
+      dark,
+      white,
+      total: region.width * region.height,
+      box: { left: region.x + left, right: region.x + right, top: region.y + top, bottom: region.y + bottom },
+    }
   })
-  expect(result).toEqual({ difference: 0 })
+  expect(result).not.toBeNull()
+  expect(result!.changed).toBeGreaterThan(3000)
+  expect(result!.changed).toBeLessThan(result!.total / 2)
+  expect(result!.white).toBeGreaterThan(800)
+  expect(result!.dark).toBeLessThan(2500)
+  expect(result!.box.left).toBeLessThan(180)
+  expect(result!.box.right).toBeGreaterThan(620)
+  expect(result!.box.top).toBeGreaterThanOrEqual(575)
+  expect(result!.box.bottom).toBeLessThanOrEqual(600)
+  expect(Math.abs((result!.box.left + result!.box.right) / 2 - 400)).toBeLessThan(10)
 })
 
 test('help pages animate characters, teleport, keys and ambient sounds', async ({ page }) => {
