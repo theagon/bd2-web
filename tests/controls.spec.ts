@@ -137,3 +137,28 @@ test('a held modifier stays active while another key receives OS key repeats', a
   await page.keyboard.up('Control')
   expect(await input.evaluate((controls) => controls.active)).toBe(false)
 })
+
+test('a held direction stays active while another key receives OS key repeats', async ({ page }) => {
+  const input = await page.evaluateHandle(
+    ({ source, options }) => {
+      const bind = (0, eval)(`(${source})`)
+      return bind(undefined, undefined, options)
+    },
+    { source: bindControls.toString(), options: { staleMs: 400 } },
+  )
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('Space')
+  const repeatSpace = () =>
+    input.evaluate((controls) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', repeat: true }))
+      return [controls.right, controls.jump]
+    })
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(40)
+    expect(await repeatSpace()).toEqual([true, true])
+  }
+  await page.waitForTimeout(500)
+  expect(await input.evaluate((controls) => [controls.right, controls.jump])).toEqual([false, false])
+  await page.keyboard.up('Space')
+  await page.keyboard.up('ArrowRight')
+})

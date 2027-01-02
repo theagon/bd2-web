@@ -1,4 +1,4 @@
-import { captureGame, editMoonWalk, expect, test, startOnStairs, type Page } from './fixtures'
+import { captureGame, editMoonWalk, expect, test, startOnStairs, holdKey, releaseKey, type Page } from './fixtures'
 import { baseSave, seedSave } from './save-fixture'
 import { Touches } from '../web/phone/touches'
 
@@ -354,9 +354,9 @@ test('jump, movement, map and storage work after dismissing the focused weapon p
   await expect.poll(() => heroHeight(page), { intervals: [50] }).toBeLessThan(floor - 40)
   await page.keyboard.up('Space')
   await expect(page.locator('#weapon-picker')).toBeHidden()
-  await page.keyboard.down('ArrowRight')
+  await holdKey(page, 'ArrowRight')
   await expect(canvas).toHaveAttribute('data-room', '966', { timeout: 6000 })
-  await page.keyboard.up('ArrowRight')
+  await releaseKey(page, 'ArrowRight')
   await switcher.focus()
   await page.keyboard.press('Tab')
   await expect(page.locator('#room-map')).toBeVisible()
@@ -635,9 +635,9 @@ test('full-screen slots survive rotation, confirm replacement and restore the sa
   await expect(pause).toBeVisible()
   const original = await saved()
   expect(JSON.parse(original!)).toMatchObject({ levelX: 5, levelY: 12 })
-  await page.keyboard.down('ArrowRight')
+  await holdKey(page, 'ArrowRight')
   await expect(page.locator('canvas')).toHaveAttribute('data-room', '966', { timeout: 6000 })
-  await page.keyboard.up('ArrowRight')
+  await releaseKey(page, 'ArrowRight')
   await pause.tap()
   await page.locator('[data-pause=save]').tap()
   await slots.nth(2).tap()
