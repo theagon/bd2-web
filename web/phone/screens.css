@@ -104,7 +104,15 @@ html.touch[data-phone-view]:not(.phone-wide) #main canvas {
 #phone-paper .choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: clamp(4px, calc(var(--vh) * 0.014), 8px);
   margin: 5px 0 auto;
+}
+#phone-paper .choices button {
+  border: 1px solid #a6632c99;
+  border-radius: 1.5em;
+  background: #ab5a121c;
+  box-shadow: inset 0 1px 2px #662d0952, 0 1px #fff1bd;
+  padding: 2px 0.35em;
 }
 #close-map,
 #phone-storage button,
