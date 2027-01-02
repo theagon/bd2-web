@@ -91,6 +91,8 @@ export function profileKey(key: string, profile = activeProfile()) {
   return profile === DEFAULT_PROFILE ? key : `bd2.p.${encodeURIComponent(profile)}.${key}`
 }
 
+const PROFILE_KEY_SUFFIXES = /^bd2(?:\.settings|\.carryover|\.completed|\.save\.\d+)$/
+
 export function profileStorageKeys(name: string) {
   const prefix = `bd2.p.${encodeURIComponent(name)}.`
   const store = storage()
@@ -98,7 +100,7 @@ export function profileStorageKeys(name: string) {
   const keys: string[] = []
   for (let i = 0; i < store.length; i++) {
     const key = store.key(i)
-    if (key?.startsWith(prefix)) keys.push(key)
+    if (key?.startsWith(prefix) && PROFILE_KEY_SUFFIXES.test(key.slice(prefix.length))) keys.push(key)
   }
   return keys
 }
