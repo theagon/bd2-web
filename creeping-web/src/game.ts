@@ -356,6 +356,7 @@ export class Game {
     const t = this.heroes.thorvald, f = this.heroes.fafnir;
     let base: THREE.Vector3 | null = null;
     if (levelId === 'level01') base = new THREE.Vector3(19.6113, 0.157, -38.2888);
+    else if (levelId === 'level02') base = new THREE.Vector3(4.7, -1.5, -13.7);
     else {
       for (const key of ['gnome_warrior', 'gnome_war', 'gnome_mage', 'gnome_mag']) {
         const r = this.world.respawn(key);

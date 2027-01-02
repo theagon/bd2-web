@@ -244,6 +244,10 @@ export class Scenario {
     const raw = String(name ?? '');
     const low = raw.toLowerCase();
     if (this.posOverride?.has(low)) return this.posOverride.get(low)!;
+    const kx = this.objKey(raw, 'a:origin.x'), ky = this.objKey(raw, 'a:origin.y'), kz = this.objKey(raw, 'a:origin.z');
+    if (this.attrs.has(kx) && this.attrs.has(ky) && this.attrs.has(kz)) {
+      return new THREE.Vector3(Number(this.attrs.get(kx)) || 0, Number(this.attrs.get(ky)) || 0, Number(this.attrs.get(kz)) || 0);
+    }
     const hero = this.heroObj(raw);
     if (hero && hero.pos) return hero.pos;
     if (low === 'sly') return this.game.sly.pos;
@@ -1187,7 +1191,8 @@ export class Scenario {
       const hero = charFrom(who);
       if (hero) {
         const map: Record<string, any> = { axe: 'axe', staff: 'staff', hammer: 'club', club: 'club', sword: 'axe' };
-        hero.weapon = map[w] ?? 'axe';
+        if (w.includes('tomato') || w.includes('carrot') || w.includes('chicken') || w.includes('rifle') || w.includes('gun') || w.includes('fast_stuff') || w === 'kite') hero.weapon = 'fire';
+        else hero.weapon = map[w] ?? 'axe';
         if (who.toLowerCase() === 'fafnir' && (w === 'staff' || w === 'hammer')) hero.weapon = 'staff';
         if (who.toLowerCase() === 'thorvald' && w === 'staff') hero.weapon = 'staff';
         g.updateHeroCards(true);

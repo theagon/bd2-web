@@ -30,7 +30,9 @@ scenario scripts now run inside the browser:
   dialogue and progression come from the original scripts with zero Lua errors.
 - Levels 2-9 run their original level scripts on entry (intro movies, quest groups, shops,
   original objectives such as mines/village/black rock/lost town/shadow wand/castle), instead
-  of the old generic mission marker stand-in.
+  of the old generic mission marker stand-in. Level 2's first quest (Conveyor) has been verified
+  end to end through the original scripts (Scene32 ambush spawn, lever, Scene33, objective
+  transition).
 - The HUD, minimap, music, per-level map textures, save/load, pause menu and level select work.
 
 Still approximate and not a 100% match yet:
