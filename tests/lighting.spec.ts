@@ -1,6 +1,12 @@
 import { expect, test } from './fixtures'
 import { LightGrid, lineBlocked, playerLightColor, rgbColor } from '../web/lightgrid'
-import { addFireLights, coronaHalfSize, planLightEffects, staticRoomLights } from '../web/lightfx'
+import {
+  addFireLights,
+  coronaHalfSize,
+  FIRE_PALETTE,
+  planLightEffects,
+  staticRoomLights,
+} from '../web/lightfx'
 import { Projectiles, type Shooter } from '../web/weapons'
 import type { Episode, Room, World } from '../web/world'
 
@@ -176,6 +182,21 @@ test('light metadata drives static coronas, fires and extra white fire lights', 
     fires: [],
     extraLights: [],
   })
+})
+
+test('fire palette renders live buffer values as bright orange and yellow flames', () => {
+  expect(FIRE_PALETTE[0]).toEqual([0, 0, 0])
+  expect(FIRE_PALETTE[32]).toEqual([96, 24, 0])
+  expect(FIRE_PALETTE[64]).toEqual([192, 88, 0])
+  expect(FIRE_PALETTE[100]).toEqual([255, 160, 36])
+  expect(FIRE_PALETTE[148]).toEqual([255, 255, 84])
+  expect(FIRE_PALETTE[200]).toEqual([255, 255, 136])
+  for (let i = 32; i <= 160; i++) {
+    const [red, green, blue] = FIRE_PALETTE[i]
+    expect(red).toBeGreaterThanOrEqual(96)
+    expect(green).toBeGreaterThan(0)
+    expect(blue).toBeLessThanOrEqual(255)
+  }
 })
 
 test('type 5 coronas pulse from zero to 64 px on staggered phases', () => {
@@ -442,8 +463,10 @@ test('browser renders static coronas, fire effects and white fire lights', async
         .getContext('2d')!
         .getImageData(0, 0, 64, 64).data
       let fireMax = 0
+      let fireBright = 0
       for (let i = 0; i < firePixels.length; i += 4) {
         fireMax = Math.max(fireMax, firePixels[i], firePixels[i + 1], firePixels[i + 2])
+        if (firePixels[i] >= 200 && firePixels[i + 1] >= 80) fireBright++
       }
       return {
         counts: scene.lighting.effectCounts,
@@ -452,6 +475,7 @@ test('browser renders static coronas, fire effects and white fire lights', async
         red: read(400, 272),
         blue: read(300, 272),
         fireMax,
+        fireBright,
         fireLight: scene.lighting.gridView.colorAt(62, 37),
       }
     })
@@ -463,6 +487,7 @@ test('browser renders static coronas, fire effects and white fire lights', async
   })
   const value = await state()
   expect(value.fireMax).toBeGreaterThan(0)
+  expect(value.fireBright).toBeGreaterThan(0)
   expect(value.red.slice(0, 3)).toEqual([255, 0, 0])
   expect(value.blue.slice(0, 3)).toEqual([0, 0, 255])
   expect(value.fireLight[0]).toBeGreaterThan(100)

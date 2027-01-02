@@ -187,7 +187,7 @@ export class Hero {
       const bottom = Math.trunc(p.height + p.y)
       if (
         Math.min(liftRight, right) - Math.max(liftLeft, left) >= 0 &&
-        top < feetY &&
+        top <= feetY &&
         feetY < bottom
       )
         return p

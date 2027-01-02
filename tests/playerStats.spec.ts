@@ -27,16 +27,26 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
     dwarfMs: [0, 0],
     kills: 0,
     dwarfKills: [0, 0],
+    killsByEnemy: {},
     bossKills: 0,
     episodesCompleted: 0,
+    dwarfEpisodesCompleted: [0, 0],
     completedEpisodes: {},
     deaths: 0,
+    deathsByCause: {},
     gameOvers: 0,
     roomsVisited: 0,
     itemsCollected: 0,
+    keysCollected: 0,
+    coinsCollected: 0,
+    potionsUsed: 0,
+    blocksBroken: 0,
     secretGems: 0,
     shopPurchases: 0,
+    purchasedItems: {},
     goldSpent: 0,
+    moneyGambled: 0,
+    moneyWon: 0,
     bestScore: 0,
   })
   expect(readStats(memoryStore({ [STATS_KEY]: '{broken' })).playMs).toBe(0)
@@ -49,16 +59,26 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
         dwarfMs: [1200.9, 'nope'],
         kills: '12',
         dwarfKills: [7, -2],
+        killsByEnemy: { Bat: 2, Orc: 0, Bad: -1 },
         bossKills: 2.8,
         episodesCompleted: 3,
+        dwarfEpisodesCompleted: [2, 1],
         completedEpisodes: { Forest2: 2, Mines: 0, Bad: -1, '': 1 },
         deaths: 4,
+        deathsByCause: { Orc: 3, Hazards: 1, Bad: 0 },
         gameOvers: 1,
         roomsVisited: 5,
         itemsCollected: 6,
+        keysCollected: 2,
+        coinsCollected: 9,
+        potionsUsed: 3,
+        blocksBroken: 4,
         secretGems: 7,
         shopPurchases: 8,
+        purchasedItems: { Ring1: 3, ItemLife: 0, Bad: -1, '': 1 },
         goldSpent: 9,
+        moneyGambled: 110,
+        moneyWon: 250,
         bestScore: 10000,
         extra: 'ignored',
       }),
@@ -69,16 +89,26 @@ test('readStats tolerates missing, corrupt and out-of-range data', () => {
     dwarfMs: [1200, 0],
     kills: 0,
     dwarfKills: [7, 0],
+    killsByEnemy: { Bat: 2 },
     bossKills: 2,
     episodesCompleted: 3,
+    dwarfEpisodesCompleted: [2, 1],
     completedEpisodes: { Forest2: 2 },
     deaths: 4,
+    deathsByCause: { Orc: 3, Hazards: 1 },
     gameOvers: 1,
     roomsVisited: 5,
     itemsCollected: 6,
+    keysCollected: 2,
+    coinsCollected: 9,
+    potionsUsed: 3,
+    blocksBroken: 4,
     secretGems: 7,
     shopPurchases: 8,
+    purchasedItems: { Ring1: 3 },
     goldSpent: 9,
+    moneyGambled: 110,
+    moneyWon: 250,
     bestScore: 10000,
   })
 
@@ -117,18 +147,29 @@ test('PlayerStats tracks time per dwarf, caps ticks and flushes to storage', () 
 test('PlayerStats aggregates kills, episodes, deaths, pickups, purchases and rooms', () => {
   const store = memoryStore()
   const stats = new PlayerStats(store)
-  stats.kill(1)
-  stats.kill(2, true)
+  stats.kill(1, false, 'Bat')
+  stats.kill(2, true, 'Orc')
   stats.completeEpisode('Forest2', 2, 1200)
   stats.completeEpisode('Forest2', 1, 5000)
   stats.completeEpisode('', 1, 300)
-  stats.death(1, 9000, false)
-  stats.death(2, 100, true)
+  stats.death(1, 9000, false, 'Hazards')
+  stats.death(2, 100, true, 'Orc')
   stats.collect(true)
   stats.collect(false)
   stats.collect(false)
-  stats.purchase(150)
-  stats.purchase(75)
+  stats.key()
+  stats.key()
+  stats.coin()
+  stats.coin()
+  stats.coin()
+  stats.potion()
+  stats.block()
+  stats.block()
+  stats.block()
+  stats.gamble(100, 40)
+  stats.gamble(50, 0)
+  stats.purchase('Ring1', 150)
+  stats.purchase('ItemLife', 75)
   stats.visitRoom()
   stats.visitRoom()
   stats.visitRoom()
@@ -136,16 +177,26 @@ test('PlayerStats aggregates kills, episodes, deaths, pickups, purchases and roo
   const data = readStats(store)
   expect(data.kills).toBe(2)
   expect(data.dwarfKills).toEqual([1, 1])
+  expect(data.killsByEnemy).toEqual({ Bat: 1, Orc: 1 })
   expect(data.bossKills).toBe(1)
   expect(data.episodesCompleted).toBe(3)
+  expect(data.dwarfEpisodesCompleted).toEqual([2, 1])
   expect(data.completedEpisodes).toEqual({ Forest2: 2 })
   expect(data.deaths).toBe(2)
+  expect(data.deathsByCause).toEqual({ Hazards: 1, Orc: 1 })
   expect(data.gameOvers).toBe(1)
   expect(data.bestScore).toBe(9000)
   expect(data.secretGems).toBe(1)
   expect(data.itemsCollected).toBe(2)
+  expect(data.keysCollected).toBe(2)
+  expect(data.coinsCollected).toBe(3)
+  expect(data.potionsUsed).toBe(1)
+  expect(data.blocksBroken).toBe(3)
   expect(data.shopPurchases).toBe(2)
+  expect(data.purchasedItems).toEqual({ Ring1: 1, ItemLife: 1 })
   expect(data.goldSpent).toBe(225)
+  expect(data.moneyGambled).toBe(150)
+  expect(data.moneyWon).toBe(40)
   expect(data.roomsVisited).toBe(3)
 })
 

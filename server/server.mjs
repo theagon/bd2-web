@@ -15,7 +15,10 @@ import {
   isPlausibleScore,
   isPlausibleScoreRate,
   maxScoreForEpisode,
+  normalizeStatsSnapshot,
+  parseStatsSync,
   parseSubmission,
+  STATS_CLIENT_PATTERN,
   suspiciousFlags,
 } from './leaderboard.mjs'
 import { RUN_TOKEN_TTL_MS, createRunToken, verifyRunToken } from './runTokens.mjs'
@@ -24,6 +27,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const seedPath = process.env.SCORES_SEED || join(here, 'seed-2008.json')
 const dataDir = process.env.SCORES_DATA_DIR || join(here, '..', '.data')
 const dataFile = process.env.SCORES_FILE || join(dataDir, 'scores.json')
+const statsFile = process.env.SCORES_STATS_FILE || join(dataDir, 'stats.json')
 const host = process.env.HOST || '0.0.0.0'
 const port = Number(process.env.PORT || 8081)
 const tokenSecret = process.env.SCORES_TOKEN_SECRET || randomBytes(32).toString('hex')
@@ -32,6 +36,7 @@ const maxBodyBytes = 4096
 const rateLimitMax = Number(process.env.SCORES_RATE_LIMIT || 20)
 const nameRateLimitMax = Number(process.env.SCORES_NAME_RATE_LIMIT || 5)
 const startRateLimitMax = Number(process.env.SCORES_START_RATE_LIMIT || 60)
+const statsRateLimitMax = Number(process.env.SCORES_STATS_RATE_LIMIT || 60)
 const rateLimitWindowMs = 10 * 60 * 1000
 const duplicateWindowMs = rateLimitWindowMs
 
@@ -138,14 +143,77 @@ async function loadLive() {
   })
 }
 
+async function loadStatsSnapshots() {
+  let raw
+  try {
+    raw = await readFile(statsFile, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return new Map()
+    throw error
+  }
+  const parsed = JSON.parse(raw)
+  const clients = parsed?.clients
+  if (!clients || typeof clients !== 'object' || Array.isArray(clients)) {
+    throw new Error(`Invalid stats data file: ${statsFile}`)
+  }
+  const snapshots = new Map()
+  for (const [client, record] of Object.entries(clients)) {
+    const stats = normalizeStatsSnapshot(record?.stats)
+    if (
+      !STATS_CLIENT_PATTERN.test(client) ||
+      !record ||
+      typeof record !== 'object' ||
+      !isIsoDate(record.updatedAt) ||
+      !stats
+    ) {
+      throw new Error(`Invalid stats entry in ${statsFile}`)
+    }
+    snapshots.set(client, { updatedAt: record.updatedAt, stats })
+  }
+  return snapshots
+}
+
 const live = await loadLive()
+const statsSnapshots = await loadStatsSnapshots()
 let writeQueue = Promise.resolve()
+let statsWriteQueue = Promise.resolve()
 
 async function saveLive() {
   await mkdir(dataDir, { recursive: true })
   const tmp = `${dataFile}.${process.pid}.tmp`
   await writeFile(tmp, JSON.stringify({ submissions: live }, null, 2) + '\n')
   await rename(tmp, dataFile)
+}
+
+async function saveStatsSnapshots() {
+  await mkdir(dataDir, { recursive: true })
+  const clients = Object.fromEntries(
+    [...statsSnapshots].sort(([left], [right]) => left.localeCompare(right)),
+  )
+  const tmp = `${statsFile}.${process.pid}.tmp`
+  await writeFile(tmp, JSON.stringify({ clients }, null, 2) + '\n')
+  await rename(tmp, statsFile)
+}
+
+function addStatsSnapshot(client, stats) {
+  const run = statsWriteQueue.then(async () => {
+    const previous = statsSnapshots.get(client)
+    const record = { updatedAt: new Date().toISOString(), stats }
+    statsSnapshots.set(client, record)
+    try {
+      await saveStatsSnapshots()
+    } catch (error) {
+      if (previous) statsSnapshots.set(client, previous)
+      else statsSnapshots.delete(client)
+      throw error
+    }
+    return record
+  })
+  statsWriteQueue = run.then(
+    () => {},
+    () => {},
+  )
+  return run
 }
 
 function addSubmission(entry) {
@@ -254,6 +322,7 @@ function isAdminAuthorized(req) {
 const rateHits = new Map()
 const nameHits = new Map()
 const startHits = new Map()
+const statsHits = new Map()
 const usedRuns = new Map()
 
 function rateLimit(hits, key, max) {
@@ -480,10 +549,42 @@ const server = createServer(async (req, res) => {
       })
     }
     if (url.pathname === '/api/stats') {
-      if (req.method !== 'GET') {
-        return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET' })
+      if (req.method === 'GET') {
+        const snapshots = [...statsSnapshots.values()].map((record) => record.stats)
+        return send(res, 200, formatGlobalStats(live, snapshots))
       }
-      return send(res, 200, formatGlobalStats(live))
+      if (req.method === 'POST') {
+        let body
+        try {
+          body = await readJson(req)
+        } catch (error) {
+          return send(
+            res,
+            error.status || 400,
+            { error: error.message },
+            error.status === 413 ? { Connection: 'close' } : {},
+          )
+        }
+        const parsed = parseStatsSync(body)
+        if (parsed.error) return send(res, 400, { error: parsed.error })
+        const retryAfter = rateLimit(statsHits, clientIp(req), statsRateLimitMax)
+        if (retryAfter) {
+          return send(
+            res,
+            429,
+            { error: 'Too many stats updates. Please try again later.' },
+            { 'Retry-After': String(retryAfter) },
+          )
+        }
+        try {
+          await addStatsSnapshot(parsed.client, parsed.stats)
+        } catch (error) {
+          console.error('Could not save stats', error)
+          return send(res, 500, { error: 'Could not save stats.' })
+        }
+        return send(res, 200, { ok: true })
+      }
+      return send(res, 405, { error: 'Method not allowed.' }, { Allow: 'GET, POST' })
     }
     if (url.pathname === '/api/scores') {
       if (req.method === 'GET') return send(res, 200, formatBoard(seed, live))

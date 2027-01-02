@@ -11,7 +11,7 @@ export type Aim = Body & {
   hostile: boolean
   player?: boolean
   hittable?: boolean
-  damage: (power: number, hit: string) => void
+  damage: (power: number, hit: string, source?: string) => void
 }
 export type Point = { x: number; y: number }
 type Cooldown = { ready: number }
@@ -100,6 +100,7 @@ class Bullet implements Body {
   move: string
   turn: number
   hit: string
+  source: string
   power: number
   ignore: boolean
   invisible: boolean
@@ -129,6 +130,7 @@ class Bullet implements Body {
     this.move = rule.movement.name
     this.power = rule.strength
     this.hit = rule.hit.name
+    this.source = owner?.type ?? ''
     this.ignore = rule.ignoreObstacles
     this.invisible = rule.invisible
     this.solid = rule.solid
@@ -692,7 +694,8 @@ export class Projectiles {
       const x = Math.trunc(b.x)
       const y = Math.trunc(b.y)
       const hostile = b.hostile ?? b.owner?.hostile ?? false
-      this.add('bt_explode', null, x, y, 0, b.slot, 0, hostile)
+      const explosion = this.add('bt_explode', null, x, y, 0, b.slot, 0, hostile)
+      explosion.source = b.source
       this.effects?.burst(x, y)
       playSound(this.scene, this.world, 'weapon.explosion', { pan: positionalPan(x) })
     } else if (b.hit === 'draingold') {
@@ -749,7 +752,7 @@ export class Projectiles {
         if (!touches(b, t, t.player)) continue
         if (b.last === this.now) continue
         b.last = this.now
-        t.damage(b.power, b.hit)
+        t.damage(b.power, b.hit, b.source)
         if (!b.solid) {
           this.destroy(b)
           break

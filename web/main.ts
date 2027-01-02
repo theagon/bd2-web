@@ -5,6 +5,7 @@ import { touchEnabled, clearTouch, bindTouch, held as touchHeld, touchMode, fini
 import { highlightKeys, loading } from './screen'
 import { GameStats } from './analytics'
 import { PlayerStats } from './playerStats'
+import { StatsSync } from './statsSync'
 import { Cheat, CheatInput } from './cheats'
 import { ResourcePlan } from './plan'
 import { Resources } from './resources'
@@ -311,6 +312,7 @@ class Game extends Phaser.Scene {
   private over = false
   private stats!: GameStats
   private lifetime = new PlayerStats()
+  private statsSync = new StatsSync(() => this.lifetime.snapshot())
   private settings = new Settings()
   private scores = new HighScores()
   private cheatInput = new CheatInput()
@@ -443,6 +445,7 @@ class Game extends Phaser.Scene {
     }
     const plan = new ResourcePlan(world, this.episode)
     this.assets = new Resources(this, plan)
+    this.statsSync.start()
     preloadBase()
     onImageLoad(() => {
       if (!this.started) return
@@ -547,13 +550,14 @@ class Game extends Phaser.Scene {
       world,
       e,
       this.lighting,
-      (dwarf, boss) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss),
+      (dwarf, boss, enemy) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss, enemy),
     )
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
       const hit = hitBlockResult(room, body)
       if (hit?.result === 'broken') {
+        this.lifetime.block()
         for (let i = 0; i < 4; i++) {
           this.combat.effects.explode(
             hit.x + (randomInt() % hit.width),
@@ -714,7 +718,7 @@ class Game extends Phaser.Scene {
       },
       (product) => {
         this.stats.purchased(product)
-        this.lifetime.purchase(product.price)
+        this.lifetime.purchase(product.name, product.price)
       },
       () => this.openMachine(),
       () => this.gameNow,
@@ -748,6 +752,7 @@ class Game extends Phaser.Scene {
       },
       this.sampleAudio(),
       (action) => this.modalHeld(action as Action),
+      (bet, won) => this.lifetime.gamble(bet, won),
     )
     this.machinePreviousTrack = this.music.currentTrack
     this.machinePreviousPlaylist = this.music.playlistKey
@@ -1090,7 +1095,7 @@ class Game extends Phaser.Scene {
       const row = this.add
         .rectangle(292, 134 + i * 30, 240, 28, 0xffffff, 0.001)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true })
+        .setInteractive()
       row.on('pointerup', () => {
         if (this.phone?.coversCanvas()) return
         if (this.dialogSlot === i) this.confirmDialog()
@@ -1455,6 +1460,7 @@ class Game extends Phaser.Scene {
         .then((token) => {
           if (token) return submitGlobalScore({ ...submission, token })
         })
+      void this.statsSync.flush()
     }
     this.scoreState = 'showing'
     this.redrawOverlay()
@@ -1475,6 +1481,7 @@ class Game extends Phaser.Scene {
       this.inv.dwarf === 2 ? 2 : 1,
       this.inv.score,
     )
+    void this.statsSync.flush()
     if (index + 1 < 26) {
       writeCarry({
         from: index,
@@ -3391,13 +3398,18 @@ class Game extends Phaser.Scene {
       if (name.startsWith('Bottle')) {
         if (this.inv.hp >= this.inv.maxHp) continue
         this.inv.hp = Math.min(this.inv.maxHp, this.inv.hp + (name === 'Bottle1' ? 25 : 50))
+        this.lifetime.potion()
         sound = 'Bottle'
       } else if (name === 'KeyMain') {
         this.found++
+        this.lifetime.key()
         sound = 'KeyPickup'
         if (this.found === this.episode.keys)
           this.paintRoom(this.episode.rooms[h.room], this.episode.opened)
-      } else if (name.endsWith('Coin')) sound = 'GoldenCoins'
+      } else if (name.endsWith('Coin')) {
+        this.lifetime.coin()
+        sound = 'GoldenCoins'
+      }
       else if (/^(Diamond|Gem)/.test(name)) sound = name.replace(/^(Diamond|Gem)/, '') + 'Gem'
       if (sound) playSound(this, undefined, sound, { pan: positionalPan(item.x) })
       const bonus = this.inv.has('Ring2') ? Math.trunc(item.score / 5) : 0
@@ -3732,7 +3744,12 @@ class Game extends Phaser.Scene {
     if (this.inv.hp <= 0) {
       this.handleDeath()
       this.stats.death(h.room)
-      this.lifetime.death(this.inv.dwarf === 2 ? 2 : 1, this.inv.score, this.over)
+      this.lifetime.death(
+        this.inv.dwarf === 2 ? 2 : 1,
+        this.inv.score,
+        this.over,
+        this.combat.consumeDeathCause(),
+      )
     }
     this.combat.finish()
     if (old !== state() || weapon !== this.inv.weapon) this.showHud()

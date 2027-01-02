@@ -56,6 +56,7 @@ export class Combat {
   private rooms = new Map<number, RoomState>()
   private current = -1
   private bosses: Enemy[] = []
+  private deathCause = ''
   private monsterGroup?: Phaser.GameObjects.Container
   private bossFrame: Phaser.GameObjects.Image
   private bossBar: Phaser.GameObjects.Image
@@ -88,7 +89,7 @@ export class Combat {
     private world: World,
     private episode: Episode,
     lights?: DynamicLights,
-    private onKill?: (dwarf: number, boss: boolean) => void,
+    private onKill?: (dwarf: number, boss: boolean, enemy: string) => void,
   ) {
     this.popups = new ScorePopups(scene)
     this.shots = new Projectiles(
@@ -446,12 +447,22 @@ export class Combat {
     if (this.strike && slot.ready < this.now) this.fireWeapon(owner, slot)
   }
 
-  private hurt(power: number, hit: string) {
+  private hurt(power: number, hit: string, source = '') {
+    let damaged = false
     if (!(this.immune || this.inv.has('Ring1') || power <= 0)) {
+      const before = this.inv.hp
       this.inv.hp -= power
+      damaged = this.inv.hp < before
       this.immune = 63
     }
     if (hit === 'slow' && this.hero.slow === 0) this.hero.slow = 62
+    if (damaged && this.inv.hp <= 0 && !this.deathCause) this.deathCause = source || 'Unknown'
+  }
+
+  consumeDeathCause() {
+    const cause = this.deathCause || 'Unknown'
+    this.deathCause = ''
+    return cause
   }
 
   private playerAim(): Aim {
@@ -468,7 +479,7 @@ export class Combat {
       get hittable() {
         return inv.hp > 0
       },
-      damage: (power, hit) => this.hurt(power, hit),
+      damage: (power, hit, source) => this.hurt(power, hit, source),
     }
   }
 
@@ -507,7 +518,7 @@ export class Combat {
       ) {
         for (let y = Math.max(0, Math.floor((player.y - 60) / 16)); y < Math.floor(player.y / 16); y++)
           total += hazards[y * 50 + x] ?? 0
-        if (total > 0) this.hurt(total / 10, '')
+        if (total > 0) this.hurt(total / 10, '', 'Hazards')
       }
     }
   }
@@ -550,7 +561,7 @@ export class Combat {
     for (let i = this.units.length - 1; i >= 0; i--) {
       const u = this.units[i]
       if (u.data.hp > 0) continue
-      if (u.hostile) this.onKill?.(this.inv.dwarf, !!u.data.boss)
+      if (u.hostile) this.onKill?.(this.inv.dwarf, !!u.data.boss, u.type)
       const original = this.originals.get(u.data)
       if (original) {
         const reward = Math.trunc(original.max / 2)
