@@ -56,6 +56,18 @@ test('first visit shows the original title screen before the main menu', async (
   expect(errors).toEqual([])
 })
 
+test('clicking the title screen starts the main menu', async ({ page }: { page: Page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(url)
+  const canvas = page.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-screen', 'title')
+  await canvas.click({ position: { x: 400, y: 300 } })
+  await expect(canvas).toHaveAttribute('data-screen', 'menu')
+  await expect(canvas).toHaveAttribute('data-menu', 'new')
+  expect(errors).toEqual([])
+})
+
 test('the main menu Exit entry returns to the title screen', async ({ page }: { page: Page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
