@@ -102,7 +102,7 @@ In the shop, tap an item to see its price, then **Buy** or **Cancel**. Tap the d
 | --- | --- |
 | ![Volume sliders, graphics detail and game settings](docs/screenshots/mobile-options.jpg) | ![Bet amounts and Spin under the reels](docs/screenshots/mobile-slots.jpg) |
 
-Under **Options → View**, **Full screen** follows your dwarf and **Classic** keeps the whole room visible with the controls beside it. If you hold the phone upright in Full screen, the game pauses and asks you to turn it. Tap **Play upright** to keep going in Classic until you turn the phone sideways.
+Under **Options → View**, **Full screen** follows your dwarf and **Classic** keeps the whole room visible with the controls beside it. If you hold the phone upright in Full screen, the game pauses and [asks you to turn it](docs/screenshots/mobile-turn.jpg). Tap **Play upright** to keep going in Classic until you turn the phone sideways.
 
 If you earn a high score, enter a leaderboard name and tap **Save score** or the keyboard’s **Done** key. Tap the name field to reopen the keyboard. A blank name saves as **Player**.
 
