@@ -42,6 +42,6 @@ To run the phone checks tagged `@webkit`, leave the built game running and run `
 1. Start a branch from the latest GitHub main. Keep the change focused on one behaviour.
 2. Reproduce the issue. Write down the episode, room, dwarf and input sequence. Include the browser and viewport for display issues.
 3. Add a regression test in [tests](../tests/). For example, [lift.spec.ts](../tests/lift.spec.ts) checks that the player reaches the room above and remains there.
-4. Explain any difference from the original Deluxe release and the result of your checks. Include before and after screenshots for visible changes.
+4. Explain any difference from Deluxe 1.40 and the result of your checks. Include before and after screenshots for visible changes.
 
 Keep original data, the game pack, local configuration and test output outside the commit. The project aims to preserve the original gameplay. Discuss changes to difficulty or new mechanics separately.
