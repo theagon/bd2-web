@@ -319,7 +319,8 @@ class Game extends Phaser.Scene {
   private over = false
   private stats!: GameStats
   private lifetime = new PlayerStats()
-  private settings = new Settings()
+  private profile = activeProfile()
+  private settings = new Settings(this.profile)
   private scores = new HighScores()
   private cheatInput = new CheatInput()
   private cheated = false
@@ -462,7 +463,7 @@ class Game extends Phaser.Scene {
       if (this.screen !== 'none') this.redrawOverlay()
       else this.showHud()
     })
-    const pending = readCarry()
+    const pending = readCarry(this.profile)
     const carry = pending && pending.to === index && pending.hero === heroNumber ? pending : null
     const initial = plan.initial(character)
     if (carry) {
@@ -497,7 +498,7 @@ class Game extends Phaser.Scene {
     }
     this.itemsTotal = countCollectibleItems(e.rooms)
     this.secretsTotal = countHiddenGems(e.rooms)
-    this.progress = new Progress()
+    this.progress = new Progress(this.profile)
     resetMessages(e.rooms)
     this.openMessage = null
     delete this.game.canvas.dataset.message
@@ -506,11 +507,11 @@ class Game extends Phaser.Scene {
     this.inv = new Inventory(heroNumber, world.goods)
     this.game.canvas.dataset.hero = this.inv.name
     const slot = takePendingLoad()
-    const pendingSave = slot === null ? null : readSave(slot)
+    const pendingSave = slot === null ? null : readSave(slot, this.profile)
     const save = pendingSave?.episode === index && pendingSave.hero === heroNumber ? pendingSave : null
     this.beginScoreRun(save?.score ?? 0)
     if (carry && !save) {
-      const applied = takeCarry(index, heroNumber)
+      const applied = takeCarry(index, heroNumber, this.profile)
       if (applied) this.applyCarry(applied)
     }
     this.stats = new GameStats(e.name, this.inv, params.has('hero') ? 'start' : 'default')
@@ -620,6 +621,7 @@ class Game extends Phaser.Scene {
       shop: () => this.shop,
       machine: () => this.machine,
       plan: this.assets.plan,
+      profile: () => this.profile,
       arrows: this.arrows,
       settings: this.settings.data,
       changeSettings: (changes) => {
@@ -851,7 +853,7 @@ class Game extends Phaser.Scene {
 
   private saveSlot(slot: number) {
     if (this.dialogMode !== 'save') return
-    if ((!this.over || this.completed) && !writeSave(slot, this.createSave())) {
+    if ((!this.over || this.completed) && !writeSave(slot, this.createSave(), this.profile)) {
       this.drawDialog('Save failed. Check browser storage.')
       return
     }
@@ -860,7 +862,7 @@ class Game extends Phaser.Scene {
   }
 
   private loadSlot(slot: number) {
-    const save = readSave(slot)
+    const save = readSave(slot, this.profile)
     if (!save) return false
     if (save.episode === index && save.hero === this.inv.dwarf) {
       this.applySave(save)
@@ -1090,7 +1092,7 @@ class Game extends Phaser.Scene {
     ctx.fillText(title, 70, 100)
     ctx.font = '20px "Zepplin"'
     for (let i = 0; i < SAVE_SLOTS; i++) {
-      const label = `${i + 1}. ${slotLabel(i + 1, world.episodes) || '.....'}`
+      const label = `${i + 1}. ${slotLabel(i + 1, world.episodes, this.profile) || '.....'}`
       ctx.fillText(label, 70, 150 + i * 30)
     }
     if (error) {
@@ -1497,15 +1499,18 @@ class Game extends Phaser.Scene {
       this.inv.score,
     )
     if (index + 1 < 26) {
-      writeCarry({
-        from: index,
-        to: index + 1,
-        hero: this.inv.dwarf === 2 ? 2 : 1,
-        belt: this.beltData(),
-        owned: [...this.inv.owned],
-      })
+      writeCarry(
+        {
+          from: index,
+          to: index + 1,
+          hero: this.inv.dwarf === 2 ? 2 : 1,
+          belt: this.beltData(),
+          owned: [...this.inv.owned],
+        },
+        this.profile,
+      )
     } else {
-      clearCarry()
+      clearCarry(this.profile)
     }
     this.completionStats = {
       episodePath: this.episode.name,
@@ -2040,7 +2045,18 @@ class Game extends Phaser.Scene {
         this.redrawOverlay()
         return
       }
-      deleteProfile(choice)
+      const activeDeleted = activeProfile().toLowerCase() === choice.toLowerCase()
+      if (deleteProfile(choice)) {
+        const stillExists = profileNames().some(
+          (name) => name.toLowerCase() === this.profile.toLowerCase(),
+        )
+        if (activeDeleted || !stillExists) {
+          this.profile = activeProfile()
+          this.settings.reload(this.profile)
+          this.progress = new Progress(this.profile)
+          this.applySettings()
+        }
+      }
       this.profileSelection = Math.min(this.profileSelection, this.profileRows().length - 1)
       this.redrawOverlay()
       return
@@ -2691,7 +2707,7 @@ class Game extends Phaser.Scene {
       const world: World = this.cache.json.get('world')
       this.overlayText(ctx, title, 400, 230, 32, { align: 'center', shadow: 1 })
       for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
-        const label = `${slot}. ${slotLabel(slot, world.episodes) || '.....'}`
+        const label = `${slot}. ${slotLabel(slot, world.episodes, this.profile) || '.....'}`
         this.overlayText(ctx, label, 250, 300 + (slot - 1) * 35, 20, { shadow: 1 })
       }
       if (this.menuError) {

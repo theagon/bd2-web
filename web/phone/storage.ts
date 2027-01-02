@@ -4,7 +4,7 @@ import { episodeTitle } from '../titles'
 import { bindDialog, byId, type PhoneHost } from './host'
 
 export function renderSlot(button: HTMLButtonElement, slot: number, host: PhoneHost, saving = false) {
-  const save = readSave(slot)
+  const save = readSave(slot, host.profile())
   const label = document.createElement('span')
   const name = save ? episodeTitle(host.plan.world.episodes[save.episode]) : 'Empty'
   label.textContent = slot + '.  ' + name
@@ -84,7 +84,7 @@ export function bindStorage(host: PhoneHost, signal: AbortSignal) {
 
   function askOverwrite(slot: number, save: () => void) {
     if (sheet.hidden) return false
-    const previous = readSave(slot)
+    const previous = readSave(slot, host.profile())
     if (!previous) return false
     byId('overwrite-slot').textContent = slot + '. ' + episodeTitle(episodes[previous.episode]) + ' · Score ' + previous.score
     replace = save

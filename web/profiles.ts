@@ -75,6 +75,7 @@ export function addProfile(name: string) {
 
 export function deleteProfile(name: string) {
   const names = readList()
+  const active = activeProfile()
   const remaining = names.filter((entry) => entry.toLowerCase() !== name.toLowerCase())
   if (remaining.length === 0 || remaining.length === names.length) return false
   for (const key of profileStorageKeys(name)) {
@@ -83,7 +84,7 @@ export function deleteProfile(name: string) {
     } catch {}
   }
   const ok = writeList(remaining)
-  if (ok && activeProfile().toLowerCase() === name.toLowerCase()) setActiveProfile(remaining[0])
+  if (ok && active.toLowerCase() === name.toLowerCase()) setActiveProfile(remaining[0])
   return ok
 }
 

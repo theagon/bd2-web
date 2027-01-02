@@ -1,4 +1,4 @@
-import { profileKey } from './profiles'
+import { activeProfile, profileKey } from './profiles'
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'next' | 'prev' | 'map'
 export type DetailLevel = 0 | 1 | 2
@@ -226,9 +226,9 @@ export function normalizeSettings(value: unknown): SettingsData {
   }
 }
 
-export function readSettings(): SettingsData {
+export function readSettings(profile?: string): SettingsData {
   try {
-    const raw = store()?.getItem(profileKey(SETTINGS_KEY))
+    const raw = store()?.getItem(profileKey(SETTINGS_KEY, profile))
     if (!raw) return normalizeSettings(DEFAULT_SETTINGS)
     return normalizeSettings(JSON.parse(raw))
   } catch {
@@ -238,14 +238,21 @@ export function readSettings(): SettingsData {
 
 export class Settings {
   data: SettingsData
+  private profile: string
 
-  constructor() {
-    this.data = readSettings()
+  constructor(profile = activeProfile()) {
+    this.profile = profile
+    this.data = readSettings(profile)
+  }
+
+  reload(profile = activeProfile()) {
+    this.profile = profile
+    Object.assign(this.data, readSettings(profile))
   }
 
   save() {
     try {
-      store()?.setItem(profileKey(SETTINGS_KEY), JSON.stringify(this.data))
+      store()?.setItem(profileKey(SETTINGS_KEY, this.profile), JSON.stringify(this.data))
       return true
     } catch {
       return false

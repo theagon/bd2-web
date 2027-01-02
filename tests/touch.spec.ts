@@ -187,7 +187,7 @@ test('canceling Load Game in Classic returns to the title menu', async ({ page }
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await expect(canvas).toHaveAttribute('data-menu', 'new')
   const box = (await canvas.boundingBox())!
-  await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 335 / 600)
+  await page.touchscreen.tap(box.x + box.width * 413 / 800, box.y + box.height * 311 / 600)
   await expect(canvas).toHaveAttribute('data-menu-load', 'true')
   await page.locator('#jump').tap()
   await expect(canvas).not.toHaveAttribute('data-menu-load')

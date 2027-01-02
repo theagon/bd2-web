@@ -113,8 +113,8 @@ function validSave(value: unknown): value is Partial<SaveData> {
   return true
 }
 
-export function readSave(slot: number): SaveData | null {
-  const raw = read<unknown>(profileKey(`${SAVE_PREFIX}${slot}`), null)
+export function readSave(slot: number, profile?: string): SaveData | null {
+  const raw = read<unknown>(profileKey(`${SAVE_PREFIX}${slot}`, profile), null)
   if (!validSave(raw)) return null
   const save = raw as Partial<SaveData>
   return {
@@ -145,18 +145,18 @@ export function readSave(slot: number): SaveData | null {
   }
 }
 
-export function writeSave(slot: number, data: SaveData) {
-  return write(profileKey(`${SAVE_PREFIX}${slot}`), data)
+export function writeSave(slot: number, data: SaveData, profile?: string) {
+  return write(profileKey(`${SAVE_PREFIX}${slot}`, profile), data)
 }
 
-export function slotLabel(slot: number, episodes: { name: string; title?: string }[]) {
-  const save = readSave(slot)
+export function slotLabel(slot: number, episodes: { name: string; title?: string }[], profile?: string) {
+  const save = readSave(slot, profile)
   const episode = save ? episodes[save.episode] : undefined
   return episode ? episodeTitle(episode) : ''
 }
 
-export function readCarry(): CarryData | null {
-  const raw = read<unknown>(profileKey(CARRY_KEY), null)
+export function readCarry(profile?: string): CarryData | null {
+  const raw = read<unknown>(profileKey(CARRY_KEY, profile), null)
   if (!raw || typeof raw !== 'object') return null
   const carry = raw as Partial<CarryData>
   if (!Number.isInteger(carry.from) || carry.from! < 0 || carry.from! >= 25) return null
@@ -172,20 +172,20 @@ export function readCarry(): CarryData | null {
   }
 }
 
-export function writeCarry(data: CarryData) {
-  write(profileKey(CARRY_KEY), data)
+export function writeCarry(data: CarryData, profile?: string) {
+  write(profileKey(CARRY_KEY, profile), data)
 }
 
-export function clearCarry() {
+export function clearCarry(profile?: string) {
   try {
-    storage()?.removeItem(profileKey(CARRY_KEY))
+    storage()?.removeItem(profileKey(CARRY_KEY, profile))
   } catch {}
 }
 
-export function takeCarry(episode: number, hero: 1 | 2): CarryData | null {
-  const carry = readCarry()
+export function takeCarry(episode: number, hero: 1 | 2, profile?: string): CarryData | null {
+  const carry = readCarry(profile)
   if (!carry || carry.to !== episode || carry.hero !== hero) return null
-  clearCarry()
+  clearCarry(profile)
   return carry
 }
 
@@ -197,10 +197,12 @@ export function itemId(room: number, item: { x: number; y: number }) {
 
 export class Progress {
   private completed: Set<string>
+  private profile?: string
 
-  constructor() {
+  constructor(profile?: string) {
+    this.profile = profile
     this.completed = new Set(
-      strings(read<unknown>(profileKey(PROGRESS_KEY), [])).map((path) => path.toLowerCase()),
+      strings(read<unknown>(profileKey(PROGRESS_KEY, profile), [])).map((path) => path.toLowerCase()),
     )
   }
 
@@ -214,7 +216,7 @@ export class Progress {
 
   complete(path: string) {
     this.completed.add(path.toLowerCase())
-    write(profileKey(PROGRESS_KEY), [...this.completed])
+    write(profileKey(PROGRESS_KEY, this.profile), [...this.completed])
   }
 }
 

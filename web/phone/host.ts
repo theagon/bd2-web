@@ -25,6 +25,7 @@ export interface PhoneHost {
   shop(): Shop | undefined
   machine(): Machine | undefined
   plan: ResourcePlan
+  profile(): string
   settings: Readonly<SettingsData>
   changeSettings(changes: Partial<Omit<SettingsData, 'keys'>>): void
   closeOptions(): void

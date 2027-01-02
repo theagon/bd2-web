@@ -47,3 +47,26 @@ test('Deleting a profile keeps similarly named profiles and Noname storage intac
     else delete (globalThis as { localStorage?: Storage }).localStorage
   }
 })
+
+
+test('Deleting the active profile switches to the fallback player', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const store = memoryStorage()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store })
+  try {
+    store.setItem('bd2.profiles', JSON.stringify(['Noname', 'Alex.Jr']))
+    store.setItem('bd2.profile', 'Alex.Jr')
+    store.setItem('bd2.settings', JSON.stringify({ musicVolume: 15 }))
+    store.setItem(profileKey('bd2.settings', 'Alex.Jr'), JSON.stringify({ musicVolume: 17 }))
+
+    expect(deleteProfile('Alex.Jr')).toBe(true)
+
+    expect(activeProfile()).toBe('Noname')
+    expect(store.getItem('bd2.profile')).toBe('Noname')
+    expect(store.getItem('bd2.settings')).toBe(JSON.stringify({ musicVolume: 15 }))
+    expect(store.getItem(profileKey('bd2.settings', 'Alex.Jr'))).toBeNull()
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete (globalThis as { localStorage?: Storage }).localStorage
+  }
+})
