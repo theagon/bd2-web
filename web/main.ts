@@ -79,6 +79,8 @@ const SCREEN_REPEAT_INTERVAL = 160
 const INPUT_GATE_TICKS = 10
 const EPISODE_CONFIRM_TICKS = 6
 const PAD_FIRE = 'PadFire'
+const MENU_CREDIT =
+  'Copyrights (c) 2002-2004, GameOver-Games, Ltd. www.gameover-games.com'
 type InputSource = 'keyboard' | 'gamepad' | 'touch' | 'pointer'
 
 function validBeltSlots(world: World, belt: BeltSlotData[]) {
@@ -2433,17 +2435,17 @@ class Game extends Phaser.Scene {
   }
 
   private drawMenuFooter(ctx: CanvasRenderingContext2D) {
-    const credit = document.querySelector<HTMLAnchorElement>('#copyright')
-    if (!credit) return
-    ctx.fillStyle = '#000000'
-    ctx.fillRect(144, 582, 512, 18)
-    ctx.fillStyle = '#ffffff'
-    ctx.font = `bold 12px "${UI_FONT}", Arial, sans-serif`
+    ctx.save()
+    ctx.font = `bold 13px "${UI_FONT}", Arial, sans-serif`
     ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(credit.textContent ?? '', 400, 591)
-    ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#000000'
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeText(MENU_CREDIT, 400, 595)
+    ctx.fillText(MENU_CREDIT, 400, 595)
+    ctx.restore()
   }
 
   private redrawOverlay() {
