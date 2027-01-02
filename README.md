@@ -42,6 +42,16 @@ docker compose up -d --build --wait game
 
 Open [localhost:8082](http://127.0.0.1:8082/). To stop, run `docker compose down` or use **stop.bat**. To change the port, copy [.env.example](.env.example) to `.env` and set `BD2_PORT`.
 
+### Brave Dwarves 1 and Back for Treasures on the same site
+
+When the `bd1-web` project sits next to this repository, the combined site serves Brave Dwarves 1 at `/bd1/` and Back for Treasures at `/treasures/`. A **Switch game** dropdown in the guide beside **Your stats** switches between all three games:
+
+```sh
+docker compose -f compose.yaml -f compose.bd1.yaml up -d --build --wait game
+```
+
+Open [localhost:8082/bd1/](http://127.0.0.1:8082/bd1/) or [localhost:8082/treasures/](http://127.0.0.1:8082/treasures/). The base `compose.yaml` is unchanged and still works for a standalone Brave Dwarves 2 install. For development, run `npm run dev:site` and `npm run dev:treasures` in `bd1-web` and set `BD1_URL=http://127.0.0.1:5174` and `TREASURES_URL=http://127.0.0.1:5175` when starting this project's Vite server; `/bd1/` and `/treasures/` are then proxied automatically.
+
 ## How to play
 
 | Action | Key |

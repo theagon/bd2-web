@@ -15,6 +15,16 @@ docker compose ps
 
 Open [the game](http://127.0.0.1:8082/). If the build reports a missing archive or checksum mismatch, check [the asset guide](ASSETS.md). To stop only the game, use `docker compose stop game`.
 
+## All Brave Dwarves games
+
+With `bd1-web` checked out beside this repository, add the `compose.bd1.yaml` override:
+
+```sh
+docker compose -f compose.yaml -f compose.bd1.yaml up -d --build --wait game
+```
+
+Nginx proxies `/bd1/` and `/treasures/` to the `bd1` service, and the guide beside the game offers a **Switch game** dropdown for Brave Dwarves 2, Brave Dwarves 1 and Back for Treasures. If the site uses an external reverse proxy, forward the whole host as before; no extra path rules are needed.
+
 ## Test on a phone over Wi-Fi
 
 Create a local `compose.override.yaml` and replace the example address with the computer's LAN IPv4 address. This adds a second binding alongside localhost.
