@@ -6,22 +6,42 @@ Dwarves games.
 
 ## Status
 
-The whole campaign (levels 1-9) plus the town hub (level 0) is now converted and playable:
+The whole campaign (levels 1-9) plus the town hub (level 0) is converted, and the original
+scenario scripts now run inside the browser:
 
 - All 10 levels are converted with the original 3D geometry, textures, props, items, chests,
   levers, save gates, regions, barriers, patrol paths and collision triangles.
 - 29 original skinned characters are converted (heroes, tritons, spiders, pigmies, knights,
   shadows, spectres, ifrits, the Triton King and others) with BAF/GLB animations.
-- Every level has original music (`level1`..`level9`, `action`, `action_boss`, `main_theme`),
-  its own minimap from the original map texture and original Russian quest texts.
-- Level 1 is scripted in detail (tutorial, Sly, axe/staff, spiders, swamp chest, Spider Queen).
-- Levels 2-9 use the original mission targets from `common/missions.xml` and their Russian short
-  and full descriptions as a sequential objective chain, with the HUD marker and minimap guiding
-  the player. Finishing a level unlocks the next one via "Следующий уровень".
-- The main menu and pause menu let the player jump directly to any level 0-9.
-- Still approximate for a 100% match: Lua puzzle mechanics (crates, platform switches, kites,
-  stealth buttons, web burning, mirror puzzles, Vahur boss fight), cutscene movies, shop,
-  options/help/credits screens and the three minigames (levels 87, 95, 99).
+- Original Lua scenario and object scripts (common libraries + all levels, 363 scripts, 138
+  script groups) plus their XML event tables are exported to `public/game/scripts.json` and
+  executed by an in-browser Lua VM (`fengari`) with per-script environments and an engine API
+  shim (`src/scenario.ts`): events (`gm_run`/`gm_stop`/`gm_enable`/`gm_disable`, oneshot,
+  perframe, timers), object callbacks, regions/barriers, respawns, item creation/pickup,
+  objectives with original Russian quest text, character/weapon graph changes, lever/chest
+  common scripts, and movie callback chains.
+- Level 1 is driven end to end by its original Lua scripts: intro chain, tutorial (SlyCoin,
+  Sly's axe, tunnel lever, spider pack + coins, Fafnir in the swamp, chest, Sly's staff,
+  Fafnir's spider fight, tutorial completion), `L1_R3_quest`, `L1_R2_quest`, and onwards into
+  the rest of level 1. Objectives, dialogue and progression come from the original scripts.
+- Levels 2-9 run their original level scripts on entry (intro movies, quest groups, shops,
+  original objectives such as mines/village/black rock/lost town/shadow wand/castle), instead
+  of the old generic mission marker stand-in.
+- The HUD, minimap, music, per-level map textures, save/load, pause menu and level select work.
+
+Still approximate and not a 100% match yet:
+
+- Movie cutscenes are shown as text scenes from the original Russian movie text instead of
+  decoding and playing the original `.movie` camera/animation data; a few movie side effects
+  (Fafnir's two tutorial spiders, Scene10 tritons, Spider Queen) are spawned explicitly.
+- The shop opens/closes and advances the original quest callbacks, but has no item browsing or
+  purchase UI yet.
+- Some engine API calls are no-ops or simplifications: moving platforms/lifts/conveyors and
+  keyframed prop animations, physics forces/rays, graph arcs, UI dialog XML widgets, detailed
+  combat tuning, and full Lua save/restore state.
+- Levels 2-9 are started by the original scripts but their puzzle chains, boss fights and win
+  conditions have not yet been verified end to end; hero spawn points for some levels are
+  provisional. Minigames (levels 87, 95, 99) are not ported.
 
 ## Run
 
@@ -60,6 +80,7 @@ for l in level00 level01 level02 level03 level04 level05 level06 level07 level08
 node tools/convert-skins.mjs .local-dist/export public/game gnome_warrior,gnome_mage,spider,spider_boss,triton_warrior,triton_shaman,sly,knight,shadow,father,triton_king,fire_ifrit_mage,pigmy_warrior,pigmy_shooter,pigmy_commander,cobble_drop,ice_specter,slug,shaggy_beast,ghost
 node tools/convert-ui.mjs .local-dist/export public/game
 node tools/convert-text.mjs .local-dist/export public/game
+node tools/convert-scripts.mjs .local-dist/export public/game
 ```
 
 `npm run export` unpacks all six archives into `.local-dist/export/`; the converters write

@@ -79,6 +79,22 @@ for (const m of missions) {
   out.levelMissions[lvl].push(target);
 }
 
+out.phrasesBySection = {};
+for (const file of ['phrase.xml', 'phrase2.xml', 'phrase_add.xml']) {
+  const xmlAll = decoder.decode(fs.readFileSync(path.join(textDir, file)));
+  for (const sec of xmlAll.matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)) {
+    const secName = sec[1];
+    if (secName === 'text') continue;
+    if (!out.phrasesBySection[secName]) out.phrasesBySection[secName] = {};
+    for (const ch of sec[2].matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)) {
+      const chName = ch[1];
+      if (ch[1].includes('<phrase') === false && !/<phrase\s/.test(ch[2])) continue;
+      if (!out.phrasesBySection[secName][chName]) out.phrasesBySection[secName][chName] = {};
+      for (const p of ch[2].matchAll(/<phrase id="([^"]*)">([^<]*)<\/phrase>/g)) out.phrasesBySection[secName][chName][p[1]] = unescapeXml(p[2].trim());
+    }
+  }
+}
+
 for (const file of ['phrase.xml', 'phrase2.xml', 'phrase_add.xml']) {
   const xml = decoder.decode(fs.readFileSync(path.join(textDir, file)));
   if (file === 'phrase.xml') {

@@ -1,3 +1,4 @@
+import './shims';
 import { Game } from './game';
 import { Ui } from './ui';
 

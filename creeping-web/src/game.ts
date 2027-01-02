@@ -10,6 +10,7 @@ import {
 } from './entities';
 import type { PropData } from './types';
 import { clamp, dist2, fetchGzJson } from './util';
+import { Scenario } from './scenario';
 
 const SAVE_KEY = 'creeping_shadows_save_v1';
 
@@ -113,7 +114,7 @@ export class Game {
   private pointer = { down: false, moved: 0, x: 0, y: 0, button: 0 };
   private initialPickupsCount = 0;
   private openedBarriers = new Set<string>();
-  private texts: TextData = { interface: {}, quests: { short: {}, full: {} }, phrases: {}, slyBlocks: [] };
+  texts: TextData = { interface: {}, quests: { short: {}, full: {} }, phrases: {}, slyBlocks: [] };
   private spiderCoins = 0;
   private staffStageT = 0;
   private swampSpawned = false;
@@ -126,6 +127,10 @@ export class Game {
   missionIndex = 0;
   missionTotal = 0;
   missionAutoT = 0;
+  scenario = new Scenario(this);
+  luaFollow = true;
+  musicActionName = 'action';
+  musicBossName = 'action_boss';
 
   constructor(ui: Ui) {
     this.ui = ui;
@@ -234,11 +239,13 @@ export class Game {
       if (script === 'tip') continue;
       const nodeName = this.world.nodeName(pname);
       const npos = nodeName ? this.world.nodePos(nodeName) : null;
-      if (!npos || npos.y < -1000 || Math.abs(npos.y) > 500) continue;
-      if (this.world.objectPos(pname)?.y === undefined) continue;
+      if (!npos) continue;
+      const hidden = npos.y < -1000;
+      if (!hidden && Math.abs(npos.y) > 500) continue;
       const pos = new THREE.Vector3(npos.x, npos.y + 0.45, npos.z);
       const pickup = createPickup(script, pname, pos);
       if (script === 'coin_gold') pickup.value = Math.random() < 0.18 ? 2 : 1;
+      if (hidden) pickup.root.visible = false;
       this.pickups.push(pickup);
       this.world.scene.add(pickup.root);
     }
@@ -307,7 +314,7 @@ export class Game {
     return this.texts.questsByLevel?.[this.levelId]?.full?.[id] ?? '';
   }
 
-  private resolveMissionTarget(def: { object?: string; xyz?: number[]; add?: number[] }): THREE.Vector3 | null {
+  resolveMissionTarget(def: { object?: string; xyz?: number[]; add?: number[] }): THREE.Vector3 | null {
     let pos: THREE.Vector3 | null = null;
     if (def.object) {
       const nodeName = this.world.nodeName(def.object);
@@ -389,7 +396,10 @@ export class Game {
   async loadLevel(levelId: string, opts: { keepInventory?: boolean; fullHeal?: boolean } = {}) {
     this.paused = true;
     this.ui.setPrompt(null);
+    this.ui.closeDialog();
     this.clearLevelObjects();
+    await this.scenario.load(levelId);
+    this.luaFollow = true;
     this.levelId = levelId;
     this.levelNum = parseInt(levelId.replace('level', ''), 10) || 0;
     this.world = new World();
@@ -421,22 +431,25 @@ export class Game {
     if (levelId === 'level01') this.spawnExplicitItems();
     this.buildMissions(levelId);
     this.stageEnteredAt = performance.now();
-    this.genericMode = this.levelNum !== 1;
+    this.genericMode = !this.scenario.active && this.levelNum !== 1;
     this.initialPickupsCount = this.pickups.length;
     if (levelId === 'level01') {
       this.moveSly(13.8, -34.6);
       this.sly.yaw = 2.2;
       scene.add(this.sly.root);
       this.sly.root.visible = true;
-      for (const [name, r] of Object.entries(this.world.data.respawns)) if (r.enable) this.enableRespawn(name, false);
+      for (const [name, r] of Object.entries(this.world.data.respawns)) if (r.enable && r.points.length && !name.toLowerCase().includes('gnome')) this.enableRespawn(name, false);
     } else {
       this.sly.pos.set(0, -9999, 0);
       this.sly.root.position.copy(this.sly.pos);
       this.sly.root.visible = false;
       for (const [name, r] of Object.entries(this.world.data.respawns)) {
-        if (r.points.length && !name.toLowerCase().includes('gnome')) this.enableRespawn(name, true);
+        if (!r.points.length || name.toLowerCase().includes('gnome')) continue;
+        if (this.scenario.active && !r.enable) continue;
+        this.enableRespawn(name, !this.scenario.active);
       }
     }
+    for (const p of this.pickups) this.scenario.registerPickup(p);
     this.placeHeroes(levelId);
     this.ui.setBoss('', null);
     this.ui.setLevel(this.levelNum);
@@ -444,10 +457,15 @@ export class Game {
     this.ui.setLevel(this.levelNum);
     this.updateHeroCards(true);
     this.updateStats();
-    if (levelId === 'level01') this.onStageEnter(0, true);
+    if (!this.scenario.active && levelId === 'level01') this.onStageEnter(0, true);
     this.updateObjective();
     this.musicT = 1;
     this.paused = false;
+    if (this.scenario.active) {
+      for (const p of this.pickups) this.scenario.registerPickup(p);
+      this.scenario.startLevel();
+      this.scenario.syncObjective();
+    }
   }
 
   async startAtLevel(levelId: string) {
@@ -488,7 +506,7 @@ export class Game {
     this.ui.fade(false);
   }
 
-  private levelComplete() {
+  levelComplete() {
     if (this.ended) return;
     this.ended = true;
     this.audio.playMusic('main_theme');
@@ -535,6 +553,10 @@ export class Game {
     const near = (h: Fighter) => h.alive && Math.hypot(h.pos.x - m.pos!.x, h.pos.z - m.pos!.z) < 5.5 && Math.abs(h.pos.y - m.pos!.y) < 6.5;
     if (near(a) || near(c)) this.advanceMission();
   }
+
+  questFallback(id: string): string { return this.texts.quests.short[id] ?? id; }
+  questFallbackDesc(id: string): string { return this.texts.quests.full[id] ?? ''; }
+  playMusicSafe(name: string) { this.audio.playMusic(name); }
 
   activeHero(): Fighter { return this.heroes[this.active]; }
   companion(): Fighter { return this.heroes[this.active === 'thorvald' ? 'fafnir' : 'thorvald']; }
@@ -753,6 +775,7 @@ export class Game {
         this.world.scene.add(e.root);
         setAnim(e, 'idle', animNames(e).idle, true, 1);
         e.player.update(0);
+        if (this.scenario.active) this.scenario.registerEnemy(e);
       }).catch((err) => {
         console.warn('spawn failed', kind, err);
         this.pendingSpawns.set(key, Math.max(0, (this.pendingSpawns.get(key) ?? 1) - 1));
@@ -888,6 +911,12 @@ export class Game {
   }
 
   updateObjective() {
+    if (this.scenario.active) {
+      if (this.boss && this.boss.alive) this.ui.setBoss('Королева пауков', this.boss.hp / this.boss.maxHp);
+      else this.ui.setBoss('', null);
+      this.updateStats();
+      return;
+    }
     if (this.genericMode) {
       if (this.levelNum === 0) {
         this.ui.setObjective('Город гномов', 'Ползучие тени ещё не добрались сюда. Выберите другой уровень в меню паузы, чтобы продолжить путь.');
@@ -923,9 +952,9 @@ export class Game {
       this.keys.add(e.code);
       this.audio.unlock();
       if (!this.inGame) return;
-      if (e.code === 'Escape' || e.code === 'KeyP') { if (this.ui.dialogOpen()) return; this.togglePause(); return; }
+      if (e.code === 'Escape' || e.code === 'KeyP') { if (this.scenario.isCinematic()) { this.scenario.skipMovie(); return; } if (this.ui.dialogOpen()) return; this.togglePause(); return; }
       if (this.paused || this.ended) return;
-      if (e.code === 'KeyE') { if (this.ui.dialogOpen()) this.ui.advanceDialog(); else this.interact(); return; }
+      if (e.code === 'KeyE') { if (this.scenario.shopOpen) this.scenario.closeShop(); else if (this.scenario.isCinematic()) this.scenario.advanceDialog(); else if (this.ui.dialogOpen()) this.ui.advanceDialog(); else this.interact(); return; }
       if (e.code === 'Tab') { this.switchHero(); return; }
       if (e.code === 'KeyM') { this.ui.toggleMap(); return; }
       if (e.code === 'KeyJ') { if (!this.ui.dialogOpen()) this.startAttack(this.activeHero(), true); return; }
@@ -980,6 +1009,7 @@ export class Game {
     const o = this.heroes[other];
     if (!o.alive) { this.ui.toast(`${this.heroName(o)} пал!`); return; }
     if (this.ui.dialogOpen()) return;
+    if (this.scenario.active && this.scenario.fireTab()) { this.updateHeroCards(true); return; }
     this.active = other;
     this.audio.sfx('swish_right', 0.4, 1.2);
     this.updateHeroCards(true);
@@ -1181,6 +1211,13 @@ export class Game {
       return;
     }
     this.kills++;
+    if (this.scenario.active) {
+      const handled = this.scenario.onEnemyDeath(f);
+      if (f === this.boss) { this.ui.setBoss('', null); }
+      this.audio.sfx(f.kind === 'spider' ? 'spider_death' : 'triton_death', 0.5, 0.9 + Math.random() * 0.2);
+      if (!handled && !f.isBoss) this.dropLoot(f.pos, 1 + (Math.random() < 0.3 ? 1 : 0), Math.random() < 0.22 ? 1 : 0);
+      return;
+    }
     if (f.isBoss) {
       this.ui.setBoss('', null);
       this.audio.sfx('spider_death', 0.9, 0.7);
@@ -1225,7 +1262,7 @@ export class Game {
     this.world.scene.add(p.root);
   }
 
-  private gameOver() {
+  gameOver() {
     this.ended = true;
     this.audio.playMusic('main_theme');
     this.ui.setBoss('', null);
@@ -1236,6 +1273,10 @@ export class Game {
     if (p.taken) return;
     p.taken = true;
     p.root.visible = false;
+    if (this.scenario.active) {
+      const heroName = this.active === 'thorvald' ? 'Thorvald' : 'Fafnir';
+      if (this.scenario.onPickup(p, heroName)) { this.updateStats(); this.scenario.syncObjective(); return; }
+    }
     const s = p.script.toLowerCase();
     if (p.spider) {
       this.spiderCoins++;
@@ -1289,6 +1330,10 @@ export class Game {
     if (!this.inGame || this.paused || this.ended) return;
     const h = this.activeHero();
     if (!h.alive) return;
+    if (this.scenario.active) {
+      const heroName = this.active === 'thorvald' ? 'Thorvald' : 'Fafnir';
+      if (this.scenario.interact(heroName)) { this.updateHeroCards(true); return; }
+    }
     if (dist2(h.pos.x, h.pos.z, this.sly.pos.x, this.sly.pos.z) < 2.9 && Math.abs(h.pos.y - this.sly.pos.y) < 2.5) {
       this.talkSly();
       return;
@@ -1443,7 +1488,11 @@ export class Game {
       }
       let vx = 0, vz = 0;
       const attacking = comp.attackTimer > 0;
-      if (target) {
+      if (this.scenario.active && !this.luaFollow) {
+        target = null;
+        vx = 0; vz = 0;
+        comp.yaw = Math.atan2(active.pos.x - comp.pos.x, active.pos.z - comp.pos.z);
+      } else if (target) {
         const dx = target.pos.x - comp.pos.x, dz = target.pos.z - comp.pos.z;
         const dd = Math.hypot(dx, dz) || 1;
         const wantRange = comp.kind === 'gnome_mage' ? 9 : Math.max(1.6, comp.attackRange - 0.8);
@@ -1664,6 +1713,7 @@ export class Game {
   }
 
   private updatePrompt() {
+    if (this.scenario.active) return;
     const h = this.activeHero();
     if (!h.alive || this.ui.dialogOpen()) { this.ui.setPrompt(null); return; }
     if (dist2(h.pos.x, h.pos.z, this.sly.pos.x, this.sly.pos.z) < 2.9 && Math.abs(h.pos.y - this.sly.pos.y) < 2.5) {
@@ -1736,10 +1786,11 @@ export class Game {
 
   private updateGame(dt: number) {
     this.timePlayed += dt;
+    if (this.scenario.active) this.scenario.update(dt);
     const active = this.activeHero();
     const comp = this.companion();
     const dialogOpen = this.ui.dialogOpen();
-    const frozen = dialogOpen;
+    const frozen = dialogOpen || this.scenario.isCinematic() || !this.scenario.inputEnabled;
 
     if (!frozen) {
       let ix = 0, iz = 0;
@@ -1782,7 +1833,9 @@ export class Game {
       this.updateProjectiles(dt);
       this.updatePickups(dt);
       this.checkHeroFall();
-      if (this.genericMode) this.updateGenericQuest(dt);
+      if (this.scenario.active) {
+        /* quest logic driven by original Lua scripts */
+      } else if (this.genericMode) this.updateGenericQuest(dt);
       else {
         this.updateQuest(dt);
         if (this.stage === 16 && this.boss && !this.boss.alive && !this.ended) this.setStage(17);
