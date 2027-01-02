@@ -12,7 +12,24 @@ export interface UiCallbacks {
   onQuit: () => void;
   onEndTitle: () => void;
   onEndRetry: () => void;
+  onNextLevel: () => void;
+  onSelectLevel: (levelId: string) => void;
 }
+
+interface MapCfg { img: string; w: number; h: number; zx: number; zy: number; kuv: number; }
+
+const MAP_CFGS: Record<number, MapCfg> = {
+  0: { img: '', w: 256, h: 256, zx: 128, zy: 128, kuv: 1 },
+  1: { img: 'map_level1.png', w: 2048, h: 1409, zx: 234, zy: 1054, kuv: 3.4 },
+  2: { img: 'map_level2.png', w: 1470, h: 1550, zx: 338, zy: 954, kuv: 3.9 },
+  3: { img: 'map_level3.png', w: 1878, h: 702, zx: 1374, zy: 374, kuv: 1.87 },
+  4: { img: 'map_level4.png', w: 1050, h: 903, zx: 455, zy: 459, kuv: 0.86 },
+  5: { img: 'map_level5.png', w: 663, h: 1254, zx: 291, zy: 903, kuv: 2.9 },
+  6: { img: 'map_level6.png', w: 1169, h: 835, zx: 1035, zy: 590, kuv: 1.41 },
+  7: { img: 'map_level7.png', w: 902, h: 850, zx: 180, zy: 1050, kuv: 1.21 },
+  8: { img: 'map_level8.png', w: 896, h: 465, zx: 747, zy: 248, kuv: 1.8 },
+  9: { img: 'map_level9.png', w: 1001, h: 920, zx: 450, zy: 523, kuv: 2.95 },
+};
 
 export interface DialogPage {
   portrait: string;
@@ -33,6 +50,9 @@ export interface MinimapState {
 export class Ui {
   private cb!: UiCallbacks;
   private mapImg: HTMLImageElement | null = null;
+  private mapCfg: MapCfg = MAP_CFGS[1];
+  private mapScale = 1;
+  private mapOff: [number, number] = [0, 0];
   private dialogPages: DialogPage[] = [];
   private dialogIndex = 0;
   private dialogDone: (() => void) | null = null;
@@ -55,10 +75,18 @@ export class Ui {
     for (const b of document.querySelectorAll<HTMLButtonElement>('.btn')) {
       b.style.backgroundImage = `url(${assetUrl('game/ui/button.png')})`;
     }
-    const src = 'game/ui/';
-    const m = new Image();
-    m.src = assetUrl(src + 'map_level1.png');
-    m.onload = () => { this.mapImg = m; };
+    for (const id of ['title-level', 'pause-level']) {
+      const sel = $(id) as HTMLSelectElement;
+      for (const lvl of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
+        const opt = document.createElement('option');
+        opt.value = 'level0' + lvl;
+        opt.textContent = lvl === '0' ? 'Город (уровень 0)' : `Уровень ${lvl}`;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', () => this.cb.onSelectLevel(sel.value));
+    }
+    $('btn-end-next').addEventListener('click', () => this.cb.onNextLevel());
+    this.setLevel(1);
     $('btn-new').addEventListener('click', () => this.cb.onNew());
     $('btn-continue').addEventListener('click', () => this.cb.onContinue());
     $('btn-resume').addEventListener('click', () => this.cb.onResume());
@@ -88,6 +116,21 @@ export class Ui {
   }
 
   hideTitle() { $('title').classList.add('hidden'); }
+
+  setLevel(levelNum: number) {
+    this.mapCfg = MAP_CFGS[levelNum] ?? MAP_CFGS[1];
+    const label = levelNum === 0 ? 'Уровень 0 · Город · [M]' : `Уровень ${levelNum} · [M]`;
+    $('map-label').textContent = label;
+    for (const id of ['title-level', 'pause-level']) {
+      const sel = $(id) as HTMLSelectElement;
+      if (sel) sel.value = `level0${levelNum}`;
+    }
+    if (!this.mapCfg.img) { this.mapImg = null; return; }
+    const m = new Image();
+    const cfg = this.mapCfg;
+    m.onload = () => { if (this.mapCfg === cfg) this.mapImg = m; };
+    m.src = assetUrl('game/ui/' + this.mapCfg.img);
+  }
 
   showHud() { $('hud').classList.remove('hidden'); }
 
@@ -176,12 +219,13 @@ export class Ui {
 
   hidePause() { $('pause').classList.add('hidden'); }
 
-  showEnd(victory: boolean, stats: { gold: number; crystals: number; kills: number; time: string }) {
+  showEnd(victory: boolean, stats: { gold: number; crystals: number; kills: number; time: string }, hasNext = false, title?: string, text?: string) {
     $('end').classList.remove('hidden');
-    $('end-title').textContent = victory ? 'Победа!' : 'Поражение';
-    $('end-text').textContent = victory
+    $('btn-end-next').classList.toggle('hidden', !hasNext);
+    $('end-title').textContent = title ?? (victory ? 'Победа!' : 'Поражение');
+    $('end-text').textContent = text ?? (victory
       ? 'Королева пауков повержена, и ползучие тени отступают из долины. Мир возвращается в земли гномов.'
-      : 'Герои пали во тьме. Восстаньте снова и доведите дело до конца.';
+      : 'Герои пали во тьме. Восстаньте снова и доведите дело до конца.');
     $('end-stats').innerHTML = `<span>Золото: ${stats.gold}</span><span>Кристаллы: ${stats.crystals}</span><span>Побеждено: ${stats.kills}</span><span>Время: ${stats.time}</span>`;
     ($('btn-end-retry') as HTMLButtonElement).textContent = victory ? 'Играть снова' : 'Загрузить игру';
   }
@@ -204,14 +248,20 @@ export class Ui {
   mapOpen() { return this.mapBig; }
 
   private toMap(x: number, z: number): [number, number] {
-    const px = 234 + x * 3.4, py = 1054 - z * 3.4;
-    return [px * (460 / 2048), py * (316 / 1409)];
+    const c = this.mapCfg;
+    const px = c.zx + x * c.kuv, py = c.zy - z * c.kuv;
+    return [px * this.mapScale + this.mapOff[0], py * this.mapScale + this.mapOff[1]];
   }
 
   drawMinimap(s: MinimapState) {
     const ctx = this.minimapCtx;
+    const c = this.mapCfg;
+    this.mapScale = Math.min(460 / c.w, 316 / c.h);
+    this.mapOff = [(460 - c.w * this.mapScale) / 2, (316 - c.h * this.mapScale) / 2];
     ctx.clearRect(0, 0, 460, 316);
-    if (this.mapImg) ctx.drawImage(this.mapImg, 0, 0, 460, 316);
+    ctx.fillStyle = '#1a120b';
+    ctx.fillRect(0, 0, 460, 316);
+    if (this.mapImg) ctx.drawImage(this.mapImg, this.mapOff[0], this.mapOff[1], c.w * this.mapScale, c.h * this.mapScale);
     else { ctx.fillStyle = '#241a10'; ctx.fillRect(0, 0, 460, 316); }
     ctx.fillStyle = 'rgba(8, 5, 2, 0.25)';
     ctx.fillRect(0, 0, 460, 316);

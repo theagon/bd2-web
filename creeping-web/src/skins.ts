@@ -22,6 +22,19 @@ const HEIGHTS: Record<string, number> = {
   second_triton: 1.55,
   guard: 1.55,
   miller: 1.55,
+  knight: 1.85,
+  shadow: 1.7,
+  father: 1.75,
+  triton_king: 2.3,
+  fire_ifrit_mage: 1.9,
+  pigmy_warrior: 1.1,
+  pigmy_shooter: 1.1,
+  pigmy_commander: 1.2,
+  cobble_drop: 1.2,
+  ice_specter: 1.7,
+  slug: 0.5,
+  shaggy_beast: 1.9,
+  ghost: 1.7,
 };
 
 interface LoadedSkin {

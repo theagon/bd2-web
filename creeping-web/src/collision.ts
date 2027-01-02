@@ -14,6 +14,8 @@ export class CollisionWorld {
   private barrierTris: { name: string; v: number[]; minx: number; maxx: number; minz: number; maxz: number; miny: number; maxy: number; ny: number }[] = [];
   private disabledBarriers = new Set<string>();
 
+  get trisCount(): number { return this.tris.length / 9; }
+
   constructor(tris: Float32Array, barriers: Record<string, BarrierData>) {
     this.tris = tris;
     const n = tris.length / 9;
@@ -204,6 +206,11 @@ export class CollisionWorld {
   }
 
   move(pos: { x: number; y: number; z: number }, vx: number, vy: number, vz: number, dt: number, radius: number, height: number, grounded: boolean, jump: boolean, jumpSpeed: number, gravity: number) {
+    if (this.tris.length === 0) {
+      pos.x += vx * dt;
+      pos.z += vz * dt;
+      return { vy: 0, grounded: true };
+    }
     const stepUp = grounded ? 0.55 : 0.12;
     const dx = vx * dt, dz = vz * dt;
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));

@@ -23,6 +23,7 @@ interface Useable {
 }
 
 interface SaveData {
+  level?: string;
   stage: number;
   gold: number;
   crystals: number;
@@ -51,9 +52,14 @@ const RU_FALLBACK: Record<string, [string, string]> = {
 interface TextData {
   interface: Record<string, Record<string, string>>;
   quests: { short: Record<string, string>; full: Record<string, string> };
+  questsByLevel?: Record<string, { short: Record<string, string>; full: Record<string, string> }>;
+  levelMissions?: Record<string, MissionDef[]>;
   phrases: Record<string, Record<string, string>>;
   slyBlocks: Record<string, string>[];
 }
+
+interface MissionDef { id: string; object?: string; xyz?: number[]; add?: number[]; }
+interface MissionState { id: string; obj?: string; xyz?: number[]; add?: number[]; pos: THREE.Vector3 | null; }
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -113,6 +119,13 @@ export class Game {
   private swampSpawned = false;
   private bossTried = false;
   private stageEnteredAt = 0;
+  levelId = 'level01';
+  levelNum = 1;
+  genericMode = false;
+  missions: MissionState[] = [];
+  missionIndex = 0;
+  missionTotal = 0;
+  missionAutoT = 0;
 
   constructor(ui: Ui) {
     this.ui = ui;
@@ -282,6 +295,247 @@ export class Game {
     return h.heroKey === 'thorvald' ? 'Торвальд' : h.heroKey === 'fafnir' ? 'Фафнир' : h.name;
   }
 
+  private exploreMusic(): string {
+    return this.levelNum >= 1 && this.levelNum <= 9 ? `level${this.levelNum}` : 'level1';
+  }
+
+  private missionShort(id: string): string {
+    return this.texts.questsByLevel?.[this.levelId]?.short?.[id] ?? this.texts.questsByLevel?.[this.levelId]?.full?.[id] ?? id;
+  }
+
+  private missionFull(id: string): string {
+    return this.texts.questsByLevel?.[this.levelId]?.full?.[id] ?? '';
+  }
+
+  private resolveMissionTarget(def: { object?: string; xyz?: number[]; add?: number[] }): THREE.Vector3 | null {
+    let pos: THREE.Vector3 | null = null;
+    if (def.object) {
+      const nodeName = this.world.nodeName(def.object);
+      const p = this.world.objectPos(def.object);
+      if (p && Math.abs(p.y) < 5000 && !(nodeName && Math.abs(p.x) < 1e-4 && Math.abs(p.y) < 1e-4 && Math.abs(p.z) < 1e-4)) pos = p.clone();
+      else pos = this.world.findObjectLike(def.object);
+    }
+    if (!pos && def.xyz && def.xyz.length >= 3) pos = new THREE.Vector3(def.xyz[0], def.xyz[1], def.xyz[2]);
+    if (pos && def.add) { pos.x += def.add[0] || 0; pos.y += def.add[1] || 0; pos.z += def.add[2] || 0; }
+    return pos;
+  }
+
+  private buildMissions(levelId: string) {
+    const defs = this.texts.levelMissions?.[levelId] ?? [];
+    this.missions = defs.map(d => ({ id: d.id, obj: d.object, xyz: d.xyz, add: d.add, pos: this.resolveMissionTarget(d) }));
+    this.missionIndex = 0;
+    this.missionTotal = this.missions.length;
+    this.missionAutoT = 0;
+    this.stage = 0;
+  }
+
+  private clearLevelObjects() {
+    for (const p of this.projectiles) this.world.scene.remove(p.mesh);
+    this.projectiles.length = 0;
+    for (const e of this.enemies) this.world.scene.remove(e.root);
+    this.enemies.length = 0;
+    for (const p of this.pickups) this.world.scene.remove(p.root);
+    this.pickups.length = 0;
+    this.usables.length = 0;
+    this.saves.length = 0;
+    this.mats.clear();
+    this.world.scene.remove(this.sly.root);
+    if (this.marker) this.world.scene.remove(this.marker);
+    if (this.ring) this.world.scene.remove(this.ring);
+    for (const h of Object.values(this.heroes)) this.world.scene.remove(h.root);
+  }
+
+  private placeHeroes(levelId: string) {
+    const t = this.heroes.thorvald, f = this.heroes.fafnir;
+    let base: THREE.Vector3 | null = null;
+    if (levelId === 'level01') base = new THREE.Vector3(19.6113, 0.157, -38.2888);
+    else {
+      for (const key of ['gnome_warrior', 'gnome_war', 'gnome_mage', 'gnome_mag']) {
+        const r = this.world.respawn(key);
+        if (r && r.points.length) { base = new THREE.Vector3(r.points[0].xyz[0], r.points[0].xyz[1], r.points[0].xyz[2]); break; }
+      }
+      if (!base) {
+        const m = this.missions.find(x => x.pos);
+        if (m && m.pos) base = m.pos.clone();
+      }
+      if (!base) {
+        const first = Object.values(this.world.data.respawns).find(r => r.points.length);
+        if (first) base = new THREE.Vector3(first.points[0].xyz[0], first.points[0].xyz[1], first.points[0].xyz[2]);
+      }
+      if (!base) {
+        const inst = this.world.data.instances.find(i => Math.abs(i.pos[1]) < 500);
+        if (inst) base = new THREE.Vector3(inst.pos[0], inst.pos[1] + 0.5, inst.pos[2]);
+      }
+      if (!base) base = new THREE.Vector3(0, 1, 0);
+    }
+    const hasCol = this.world.collision.trisCount > 0;
+    let ty = base.y;
+    if (hasCol) ty = this.groundAt(base.x, base.z, base.y + 2.5, 0.42);
+    const fx = base.x - 1.3, fz = base.z - 0.9;
+    let fy = base.y;
+    if (hasCol) fy = this.groundAt(fx, fz, base.y + 2.5, 0.42);
+    t.pos.set(base.x, ty, base.z);
+    f.pos.set(fx, fy, fz);
+    for (const h of [t, f]) {
+      h.alive = true; h.root.visible = true; h.vy = 0; h.grounded = true;
+      h.knockX = 0; h.knockZ = 0; h.attackTimer = 0; h.attackCd = 0; h.animLock = 0; h.animState = ''; h.hurtT = 0; h.deadT = 0;
+      h.yaw = this.camYaw + Math.PI;
+      h.root.position.copy(h.pos);
+      h.root.rotation.y = h.yaw;
+    }
+    this.lastSavePos.copy(t.pos);
+  }
+
+  async loadLevel(levelId: string, opts: { keepInventory?: boolean; fullHeal?: boolean } = {}) {
+    this.paused = true;
+    this.ui.setPrompt(null);
+    this.clearLevelObjects();
+    this.levelId = levelId;
+    this.levelNum = parseInt(levelId.replace('level', ''), 10) || 0;
+    this.world = new World();
+    await this.world.load(levelId);
+    const scene = this.world.scene;
+    scene.add(this.marker, this.ring);
+    for (const h of Object.values(this.heroes)) scene.add(h.root);
+    this.spawnedRespawns.clear();
+    this.pendingSpawns.clear();
+    this.openedBarriers.clear();
+    this.boss = null;
+    this.bossTried = false;
+    this.swampSpawned = false;
+    this.spiderCoins = 0;
+    this.staffStageT = 0;
+    this.combatT = 0;
+    this.hudCache.clear();
+    this.ended = false;
+    const t = this.heroes.thorvald, f = this.heroes.fafnir;
+    if (!opts.keepInventory) {
+      t.weapon = 'none'; f.weapon = 'none';
+      this.gold = 0; this.crystals = 0; this.potions = 0; this.kills = 0; this.timePlayed = 0;
+      if (this.levelNum >= 2) { t.weapon = 'axe'; f.weapon = 'staff'; }
+    }
+    if (opts.fullHeal || !opts.keepInventory) { t.hp = t.maxHp; f.hp = f.maxHp; }
+    t.alive = true; f.alive = true; t.root.visible = true; f.root.visible = true;
+    this.buildUsables();
+    this.spawnItems();
+    if (levelId === 'level01') this.spawnExplicitItems();
+    this.buildMissions(levelId);
+    this.stageEnteredAt = performance.now();
+    this.genericMode = this.levelNum !== 1;
+    this.initialPickupsCount = this.pickups.length;
+    if (levelId === 'level01') {
+      this.moveSly(13.8, -34.6);
+      this.sly.yaw = 2.2;
+      scene.add(this.sly.root);
+      this.sly.root.visible = true;
+      for (const [name, r] of Object.entries(this.world.data.respawns)) if (r.enable) this.enableRespawn(name, false);
+    } else {
+      this.sly.pos.set(0, -9999, 0);
+      this.sly.root.position.copy(this.sly.pos);
+      this.sly.root.visible = false;
+      for (const [name, r] of Object.entries(this.world.data.respawns)) {
+        if (r.points.length && !name.toLowerCase().includes('gnome')) this.enableRespawn(name, true);
+      }
+    }
+    this.placeHeroes(levelId);
+    this.ui.setBoss('', null);
+    this.ui.setLevel(this.levelNum);
+    this.resetCamera();
+    this.ui.setLevel(this.levelNum);
+    this.updateHeroCards(true);
+    this.updateStats();
+    if (levelId === 'level01') this.onStageEnter(0, true);
+    this.updateObjective();
+    this.musicT = 1;
+    this.paused = false;
+  }
+
+  async startAtLevel(levelId: string) {
+    this.audio.unlock();
+    this.ui.hideTitle();
+    this.ui.hideEnd();
+    this.ui.hidePause();
+    this.ui.showHud();
+    this.inGame = true;
+    this.paused = false;
+    this.ended = false;
+    this.keys.clear();
+    this.active = 'thorvald';
+    this.ui.setLoading(0.2, 'Загрузка уровня...');
+    await this.loadLevel(levelId, { keepInventory: false, fullHeal: true });
+    this.inGame = true; this.paused = false; this.ended = false;
+    this.resetCamera();
+    this.updateHeroCards(true);
+    this.updateObjective();
+    this.updateStats();
+    this.audio.playMusic(this.exploreMusic());
+    this.ui.toast(levelId === 'level01' ? 'Крепкие Орешки: Ползучие Тени' : (this.levelNum === 0 ? 'Город гномов' : `Уровень ${this.levelNum}`));
+  }
+
+  async nextLevel() {
+    if (this.levelNum >= 9) return;
+    const next = `level0${this.levelNum + 1}`;
+    this.ui.hideEnd();
+    this.ui.fade(true);
+    await new Promise(r => setTimeout(r, 380));
+    await this.loadLevel(next, { keepInventory: true, fullHeal: true });
+    this.inGame = true; this.paused = false; this.ended = false;
+    this.resetCamera();
+    this.updateHeroCards(true);
+    this.updateObjective();
+    this.audio.playMusic(this.exploreMusic());
+    this.ui.toast(`Уровень ${this.levelNum}`);
+    this.ui.fade(false);
+  }
+
+  private levelComplete() {
+    if (this.ended) return;
+    this.ended = true;
+    this.audio.playMusic('main_theme');
+    this.ui.setBoss('', null);
+    const stats = { gold: this.gold, crystals: this.crystals, kills: this.kills, time: this.formatTime(this.timePlayed) };
+    if (this.levelNum >= 9) {
+      this.deleteSave();
+      const txt = this.missionFull('victory') || 'Вахур побеждён, и Мир Теней снова свободен!';
+      this.ui.showEnd(true, stats, false, 'Победа!', txt);
+    } else {
+      this.saveGame(true);
+      this.ui.showEnd(true, stats, true, `Уровень ${this.levelNum} завершен!`, 'Путь к спасению Вахура продолжается. Впереди новые земли, загадки и враги.');
+    }
+  }
+
+  private advanceMission() {
+    this.missionIndex++;
+    this.stage = this.missionIndex;
+    this.stageEnteredAt = performance.now();
+    this.missionAutoT = 0;
+    if (this.missionIndex >= this.missions.length) { this.levelComplete(); return; }
+    const m = this.missions[this.missionIndex];
+    this.audio.sfx('crystal2', 0.45, 1.1);
+    this.updateObjective();
+    this.ui.toast('Задание: ' + this.missionShort(m.id));
+    this.saveGame(true);
+  }
+
+  private updateGenericQuest(dt: number) {
+    if (this.levelNum === 0) return;
+    if (performance.now() - this.stageEnteredAt < 2200) return;
+    const m = this.missions[this.missionIndex];
+    if (!m) { this.levelComplete(); return; }
+    if (!m.pos) {
+      const def = this.texts.levelMissions?.[this.levelId]?.[this.missionIndex];
+      if (def) m.pos = this.resolveMissionTarget(def);
+    }
+    if (!m.pos) {
+      this.missionAutoT += dt;
+      if (this.missionAutoT > 1.0) this.advanceMission();
+      return;
+    }
+    const a = this.activeHero(), c = this.companion();
+    const near = (h: Fighter) => h.alive && Math.hypot(h.pos.x - m.pos!.x, h.pos.z - m.pos!.z) < 5.5 && Math.abs(h.pos.y - m.pos!.y) < 6.5;
+    if (near(a) || near(c)) this.advanceMission();
+  }
+
   activeHero(): Fighter { return this.heroes[this.active]; }
   companion(): Fighter { return this.heroes[this.active === 'thorvald' ? 'fafnir' : 'thorvald']; }
 
@@ -336,26 +590,11 @@ export class Game {
   }
 
   startNew() {
-    this.audio.unlock();
-    this.ui.hideTitle();
-    this.ui.hideEnd();
-    this.ui.showHud();
-    this.inGame = true;
-    this.paused = false;
-    this.ended = false;
-    this.keys.clear();
-    this.active = 'thorvald';
-    this.resetState();
-    this.resetCamera();
-    this.onStageEnter(0);
-    this.updateHeroCards(true);
-    this.updateObjective();
-    this.ui.toast('Крепкие Орешки: Ползучие Тени');
-    this.audio.playMusic('level1');
+    void this.startAtLevel('level01');
   }
 
-  continueGame() {
-    if (!this.loadSave()) return;
+  async continueGame() {
+    if (!(await this.loadSave())) return;
     this.audio.unlock();
     this.ui.hideTitle();
     this.ui.hideEnd();
@@ -365,13 +604,14 @@ export class Game {
     this.ended = false;
     this.keys.clear();
     this.resetCamera();
-    this.audio.playMusic('level1');
+    this.audio.playMusic(this.exploreMusic());
     this.ui.toast('Игра загружена');
   }
 
   saveGame(silent = false) {
     const t = this.heroes.thorvald, f = this.heroes.fafnir, a = this.activeHero();
     const data: SaveData = {
+      level: this.levelId,
       stage: this.stage, gold: this.gold, crystals: this.crystals, potions: this.potions, kills: this.kills,
       thorvald: { hp: t.hp, alive: t.alive, weapon: t.weapon },
       fafnir: { hp: f.hp, alive: f.alive, weapon: f.weapon },
@@ -381,12 +621,14 @@ export class Game {
     if (!silent) this.ui.toast('Игра сохранена');
   }
 
-  loadSave(): boolean {
+  async loadSave(): Promise<boolean> {
     let raw: string | null = null;
     try { raw = localStorage.getItem(SAVE_KEY); } catch { return false; }
     if (!raw) return false;
     let data: SaveData;
     try { data = JSON.parse(raw) as SaveData; } catch { return false; }
+    const lvl = data.level && /^level\d+$/.test(data.level) ? data.level : 'level01';
+    if (lvl !== this.levelId) await this.loadLevel(lvl, { keepInventory: true });
     this.applySave(data);
     return true;
   }
@@ -405,7 +647,8 @@ export class Game {
     const px = data.pos?.[0] ?? 19.6, py = data.pos?.[1] ?? 0.2, pz = data.pos?.[2] ?? -38.3;
     a.pos.set(px, py, pz); a.grounded = true; a.vy = 0; a.animState = '';
     a.root.position.copy(a.pos);
-    const cg = this.groundAt(px - 1.3, pz - 1.0, py + 2.5, 0.42);
+    let cg = py;
+    if (this.world.collision.trisCount > 0) cg = this.groundAt(px - 1.3, pz - 1.0, py + 2.5, 0.42);
     c.pos.set(px - 1.3, cg, pz - 1.0); c.grounded = true; c.vy = 0; c.animState = ''; c.root.position.copy(c.pos);
     this.lastSavePos.copy(a.pos);
     this.mats.clear();
@@ -426,6 +669,20 @@ export class Game {
     }
     for (const p of this.pickups) { p.taken = false; p.root.visible = true; }
     for (const u of this.usables) u.used = false;
+    this.ended = false;
+    this.ui.hideEnd();
+    this.ui.setBoss('', null);
+    if (this.genericMode) {
+      for (const [name, r] of Object.entries(this.world.data.respawns)) {
+        if (r.points.length && !name.toLowerCase().includes('gnome')) this.enableRespawn(name, false);
+      }
+      this.missionIndex = Math.max(0, Math.min(this.missions.length - 1, data.stage || 0));
+      this.stage = this.missionIndex;
+      this.missionAutoT = 0;
+      this.updateHeroCards(true);
+      this.updateObjective();
+      return;
+    }
     for (const name of Object.keys(this.world.data.respawns)) {
       const r = this.world.data.respawns[name];
       if (r.enable) this.enableRespawn(name, false);
@@ -434,7 +691,6 @@ export class Game {
     for (const [name, threshold] of QUEST_RESPAWNS) {
       if (this.stage >= threshold) this.enableRespawn(name, false);
     }
-    this.ui.setBoss('', null);
     this.world.setBarrier('tutorialbarrier_01', this.stage <= 3);
     this.world.setBarrier('barrierboss', this.stage < 15);
     this.onStageEnter(this.stage, true);
@@ -452,7 +708,7 @@ export class Game {
     this.ended = false;
     this.ui.showHud();
     this.inGame = true;
-    this.startNew();
+    void this.startAtLevel(this.levelId);
   }
 
   quitToTitle() {
@@ -632,6 +888,18 @@ export class Game {
   }
 
   updateObjective() {
+    if (this.genericMode) {
+      if (this.levelNum === 0) {
+        this.ui.setObjective('Город гномов', 'Ползучие тени ещё не добрались сюда. Выберите другой уровень в меню паузы, чтобы продолжить путь.');
+        this.questTarget = null;
+        return;
+      }
+      const m = this.missions[this.missionIndex];
+      if (!m) { this.ui.setObjective('Уровень пройден', ''); this.questTarget = null; return; }
+      this.ui.setObjective(this.missionShort(m.id), this.missionFull(m.id));
+      this.questTarget = m.pos;
+      return;
+    }
     const idx = Math.min(this.stage, STAGE_QUESTS.length - 1);
     const id = STAGE_QUESTS[idx];
     let extra = this.questFull(id);
@@ -697,11 +965,13 @@ export class Game {
       onContinue: () => this.continueGame(),
       onResume: () => this.togglePause(),
       onSave: () => { this.saveGame(); this.paused = false; this.ui.hidePause(); },
-      onLoad: () => { this.ui.hidePause(); this.paused = false; if (this.loadSave()) { this.resetCamera(); this.audio.playMusic('level1'); this.ui.toast('Игра загружена'); } },
+      onLoad: () => { this.ui.hidePause(); this.paused = false; void this.loadSave().then((ok) => { if (ok) { this.resetCamera(); this.audio.playMusic(this.exploreMusic()); this.ui.toast('Игра загружена'); } }); },
       onRestart: () => this.restartLevel(),
       onQuit: () => this.quitToTitle(),
       onEndTitle: () => this.quitToTitle(),
-      onEndRetry: () => { this.ui.hideEnd(); if (this.hasSave()) this.continueGame(); else this.restartLevel(); },
+      onEndRetry: () => { this.ui.hideEnd(); if (this.hasSave()) void this.continueGame(); else this.restartLevel(); },
+      onNextLevel: () => { void this.nextLevel(); },
+      onSelectLevel: (levelId) => { if (this.paused) { this.ui.hidePause(); this.paused = false; } void this.startAtLevel(levelId); },
     });
   }
 
@@ -1511,12 +1781,15 @@ export class Game {
       this.updateEnemies(dt, false);
       this.updateProjectiles(dt);
       this.updatePickups(dt);
-      this.updateQuest(dt);
       this.checkHeroFall();
+      if (this.genericMode) this.updateGenericQuest(dt);
+      else {
+        this.updateQuest(dt);
+        if (this.stage === 16 && this.boss && !this.boss.alive && !this.ended) this.setStage(17);
+      }
 
       if (active.alive && active.hp < active.maxHp * 0.35 && this.potions > 0) this.drinkPotion();
 
-      if (this.stage === 16 && this.boss && !this.boss.alive && !this.ended) this.setStage(17);
     } else {
       for (const f of [active, comp]) if (f.alive) f.player.update(dt);
     }
@@ -1578,7 +1851,7 @@ export class Game {
         else if (this.boss && this.boss.alive) this.audio.playMusic('action_boss');
         else {
           const danger = this.combatT > 0 || this.enemies.some(e => e.alive && (e.state === 'chase' || e.attackTimer > 0) && dist2(e.pos.x, e.pos.z, active.pos.x, active.pos.z) < 26);
-          this.audio.playMusic(danger ? 'action' : 'level1');
+          this.audio.playMusic(danger ? 'action' : this.exploreMusic());
         }
       }
     }

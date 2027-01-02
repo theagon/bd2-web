@@ -6,25 +6,22 @@ Dwarves games.
 
 ## Status
 
-Level 1 is playable from the main menu to the Spider Queen:
+The whole campaign (levels 1-9) plus the town hub (level 0) is now converted and playable:
 
-- The full original **level01** geometry, textures, props, items, chests, levers, save gates,
-  regions, barriers, patrol paths and collision triangles (99,496 triangles) are loaded in 3D.
-- Heroes **Thorvald** (warrior with axe) and **Fafnir** (mage with staff) use the original skinned
-  models, textures and BAF/GLB animations. Tab switches the active hero; the other follows and
-  fights as a companion.
-- All 26 enemy respawn groups (spiders, triton warriors, triton shamans and the Spider Queen)
-  use the original spawn points and patrol paths.
-- The original Russian interface, quest texts, Sly dialogue lines and quest chain are read from
-  `text_ru.json`: the tutorial (coin, axe, tunnel light, spiders, coins, swamp chest, staff,
-  training spiders, return home) followed by the level quests and the Spider Queen boss.
-- Original music (`level1`, `action`, `action_boss`, `main_theme`) and sound effects are streamed
-  in Ogg Vorbis. Pause menu, saving/loading in `localStorage`, minimap from `level1_map.tga`,
-  health potions and chest loot are implemented.
-- The main menu, pause menu and controls use Russian labels from the original `interface.xml`.
-- Still to port for a 100% match: in-engine cutscene movies, the remaining level01 puzzle
-  mechanics (crate pushing, platform levers, Fafnir's stealth button, burning the web, shop),
-  the hub level 00, levels 2-9, options/help/credits screens and profile selection.
+- All 10 levels are converted with the original 3D geometry, textures, props, items, chests,
+  levers, save gates, regions, barriers, patrol paths and collision triangles.
+- 29 original skinned characters are converted (heroes, tritons, spiders, pigmies, knights,
+  shadows, spectres, ifrits, the Triton King and others) with BAF/GLB animations.
+- Every level has original music (`level1`..`level9`, `action`, `action_boss`, `main_theme`),
+  its own minimap from the original map texture and original Russian quest texts.
+- Level 1 is scripted in detail (tutorial, Sly, axe/staff, spiders, swamp chest, Spider Queen).
+- Levels 2-9 use the original mission targets from `common/missions.xml` and their Russian short
+  and full descriptions as a sequential objective chain, with the HUD marker and minimap guiding
+  the player. Finishing a level unlocks the next one via "Следующий уровень".
+- The main menu and pause menu let the player jump directly to any level 0-9.
+- Still approximate for a 100% match: Lua puzzle mechanics (crates, platform switches, kites,
+  stealth buttons, web burning, mirror puzzles, Vahur boss fight), cutscene movies, shop,
+  options/help/credits screens and the three minigames (levels 87, 95, 99).
 
 ## Run
 
@@ -59,8 +56,8 @@ With that folder in place, from `creeping-web/`:
 
 ```sh
 npm run export
-node tools/convert-level.mjs .local-dist/export level01 public/game
-node tools/convert-skins.mjs .local-dist/export public/game gnome_warrior,gnome_mage,spider,spider_boss,triton_warrior,triton_shaman,sly
+for l in level00 level01 level02 level03 level04 level05 level06 level07 level08 level09; do node tools/convert-level.mjs .local-dist/export $l public/game; done
+node tools/convert-skins.mjs .local-dist/export public/game gnome_warrior,gnome_mage,spider,spider_boss,triton_warrior,triton_shaman,sly,knight,shadow,father,triton_king,fire_ifrit_mage,pigmy_warrior,pigmy_shooter,pigmy_commander,cobble_drop,ice_specter,slug,shaggy_beast,ghost
 node tools/convert-ui.mjs .local-dist/export public/game
 node tools/convert-text.mjs .local-dist/export public/game
 ```

@@ -84,7 +84,9 @@
   .panel p { margin: 6px 0; color: #dcc7a2; }
   #pause-controls { margin: 12px 0 4px; font-size: 13px; color: #c7b08a; text-align: left; }
   #pause-controls div { display: flex; justify-content: space-between; margin: 2px 0; }
-  #end-stats { margin: 12px 0; display: flex; justify-content: center; gap: 24px; font-size: 17px; color: #ffe5b0; }
+  #end-stats { margin: 12px 0; display: flex; justify-content: center; gap: 24px; font-size: 17px; color: #ffe5b0; flex-wrap: wrap; }
+  .level-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-size: 13px; color: #d8c39e; }
+  .level-row select { flex: 1; background: #2c1c0e; color: #ffe5b0; border: 1px solid #73552a; border-radius: 5px; padding: 4px 6px; font-family: inherit; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -102,6 +104,7 @@
     </div>
     <div class="title-right">
       <h2>Главное меню</h2>
+      <div class="level-row"><label for="title-level">Уровень</label><select id="title-level"></select></div>
       <button id="btn-new" class="btn">Новая игра</button>
       <button id="btn-continue" class="btn">Загрузить игру</button>
       <div class="controls">
@@ -173,6 +176,7 @@
   <div class="panel">
     <h2>Пауза</h2>
     <p id="pause-info"></p>
+    <div class="level-row"><label for="pause-level">Перейти на уровень</label><select id="pause-level"></select></div>
     <button id="btn-resume" class="btn small">Продолжить</button>
     <button id="btn-save" class="btn small">Сохранить игру</button>
     <button id="btn-load" class="btn small">Загрузить игру</button>
@@ -195,6 +199,7 @@
     <h2 id="end-title"></h2>
     <p id="end-text"></p>
     <div id="end-stats"></div>
+    <button id="btn-end-next" class="btn small">Следующий уровень</button>
     <button id="btn-end-title" class="btn small">В главное меню</button>
     <button id="btn-end-retry" class="btn small">Попробовать снова</button>
   </div>

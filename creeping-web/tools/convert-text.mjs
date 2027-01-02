@@ -26,12 +26,57 @@ for (const sec of iface.matchAll(/<(mainmenu|gamemenu|options|common|shop|profil
   if (Object.keys(phrases).length) out.interface[name] = phrases;
 }
 
-const quests = decoder.decode(fs.readFileSync(path.join(textDir, 'quests_lvl1.xml')));
-for (const kind of ['short_desc', 'full_desc']) {
-  const sec = quests.match(new RegExp(`<${kind}>([\\s\\S]*?)</${kind}>`));
-  if (!sec) continue;
-  const target = kind === 'short_desc' ? out.quests.short : out.quests.full;
-  for (const p of sec[1].matchAll(/<phrase id="([^"]+)">([^<]*)<\/phrase>/g)) target[p[1]] = unescapeXml(p[2].trim());
+out.questsByLevel = {};
+for (let lvl = 1; lvl <= 9; lvl++) {
+  const qf = path.join(textDir, `quests_lvl${lvl}.xml`);
+  if (!fs.existsSync(qf)) continue;
+  const quests = decoder.decode(fs.readFileSync(qf));
+  const lq = { short: {}, full: {} };
+  for (const kind of ['short_desc', 'full_desc']) {
+    const sec = quests.match(new RegExp(`<${kind}>([\\s\\S]*?)</${kind}>`));
+    if (!sec) continue;
+    const target = kind === 'short_desc' ? lq.short : lq.full;
+    for (const p of sec[1].matchAll(/<phrase id="([^"]+)">([^<]*)<\/phrase>/g)) target[p[1]] = unescapeXml(p[2].trim());
+  }
+  out.questsByLevel[`level0${lvl}`] = lq;
+  if (lvl === 1) { out.quests.short = lq.short; out.quests.full = lq.full; }
+}
+
+const missionsXml = decoder.decode(fs.readFileSync(path.join(exportDir, 'scenario/common/missions.xml')));
+const missions = [];
+for (const m of missionsXml.matchAll(/<mission\s+([^>]+)>/g)) {
+  const attrs = {};
+  for (const a of m[1].matchAll(/(\w+)="([^"]*)"/g)) attrs[a[1]] = a[2];
+  if (!attrs.id || attrs.id === 'id') continue;
+  if (!missions.some(x => x.id === attrs.id)) missions.push(attrs);
+}
+const mentions = {};
+const scenDir = path.join(exportDir, 'scenario');
+for (const lvlDir of fs.readdirSync(scenDir)) {
+  if (!/^level\d+$/.test(lvlDir)) continue;
+  const sd = path.join(scenDir, lvlDir, 'scenario');
+  if (!fs.existsSync(sd)) continue;
+  for (const f of fs.readdirSync(sd)) {
+    if (!f.endsWith('.lua')) continue;
+    const src = decoder.decode(fs.readFileSync(path.join(sd, f)));
+    for (const mm of src.matchAll(/objective_(?:show|complete)\s*\(\s*"([^"]+)"/g)) {
+      const id = mm[1];
+      if (!mentions[id]) mentions[id] = {};
+      mentions[id][lvlDir] = (mentions[id][lvlDir] || 0) + 1;
+    }
+  }
+}
+out.levelMissions = {};
+for (const m of missions) {
+  const mv = mentions[m.id];
+  if (!mv) continue;
+  const lvl = Object.entries(mv).sort((a, b) => b[1] - a[1])[0][0];
+  if (!out.levelMissions[lvl]) out.levelMissions[lvl] = [];
+  const target = { id: m.id };
+  if (m.object) target.object = m.object;
+  if (m.xyz) target.xyz = m.xyz.split(/\s+/).map(Number);
+  if (m.add) target.add = m.add.split(/\s+/).map(Number);
+  out.levelMissions[lvl].push(target);
 }
 
 for (const file of ['phrase.xml', 'phrase2.xml', 'phrase_add.xml']) {
@@ -54,4 +99,4 @@ for (const file of ['phrase.xml', 'phrase2.xml', 'phrase_add.xml']) {
 }
 
 fs.writeFileSync(path.join(outDir, 'text_ru.json'), JSON.stringify(out));
-console.log('text_ru.json', (fs.statSync(path.join(outDir, 'text_ru.json')).size / 1024).toFixed(1) + 'KB', 'quests', Object.keys(out.quests.short).length, 'sly blocks', out.slyBlocks.length);
+console.log('text_ru.json', (fs.statSync(path.join(outDir, 'text_ru.json')).size / 1024).toFixed(1) + 'KB', 'levels', Object.keys(out.levelMissions).length, 'missions', Object.values(out.levelMissions).reduce((n, a) => n + a.length, 0));

@@ -3077,5 +3077,1825 @@
       "vahur_reflect",
       "vahur_normal"
     ]
+  },
+  "knight": {
+    "glb": "skins/knight/model.glb",
+    "texture": "skins/knight/knight_color.png",
+    "baf": "skins/knight/anim.gzdata",
+    "animations": {
+      "stand_battle": 1,
+      "shoot": 1,
+      "stunt": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage": 1,
+      "run": 1,
+      "walk": 1,
+      "scattering": 1,
+      "from_laps_to_battle_stand": 1,
+      "assemble": 1,
+      "to_battle_stand": 1,
+      "stand": 1,
+      "hit1": 1,
+      "hit2": 1,
+      "lie": 1,
+      "run1": 1,
+      "magnet_stand": 1,
+      "magnet": 1,
+      "sleeps": 1
+    },
+    "events": [
+      {
+        "set": "hit1",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit1",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "shoot",
+        "name": "cast",
+        "bone": "dummy",
+        "part": 34,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "assemble",
+      "damage",
+      "from_laps_to_battle_stand",
+      "hit1",
+      "hit2",
+      "lie",
+      "magnet",
+      "magnet_stand",
+      "run",
+      "run1",
+      "scattering",
+      "shoot",
+      "sleeps",
+      "stand",
+      "stand_battle",
+      "stunt",
+      "to_battle_stand",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "allClips": [
+      "assemble",
+      "damage",
+      "from_laps_to_battle_stand",
+      "hit1",
+      "hit2",
+      "lie",
+      "magnet",
+      "magnet_stand",
+      "run",
+      "run1",
+      "scattering",
+      "shoot",
+      "sleeps",
+      "stand",
+      "stand_battle",
+      "stunt",
+      "to_battle_stand",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -1.0096800327301025,
+        0.016459999606013298,
+        -0.5356360077857971
+      ],
+      "max": [
+        0.8243579864501953,
+        2.6725001335144043,
+        1.1468639373779297
+      ],
+      "animations": []
+    },
+    "textures": [
+      "knight_color",
+      "knight_reflect",
+      "knight_normal",
+      "metal_env"
+    ]
+  },
+  "shadow": {
+    "glb": "skins/shadow/model.glb",
+    "texture": "skins/shadow/shadow_color.png",
+    "baf": "skins/shadow/anim.gzdata",
+    "animations": {
+      "stand": 1,
+      "walk": 1,
+      "physical": 1,
+      "walk1": 1,
+      "punch": 1,
+      "punch1": 1,
+      "punch2": 1,
+      "stand_bonus": 1,
+      "jump": 1,
+      "stand_bonus1": 1,
+      "frighten": 2,
+      "death": 1,
+      "teleport_up": 1,
+      "teleport_down": 1
+    },
+    "events": [
+      {
+        "set": "punch",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "punch",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 90,
+        "value": "0"
+      },
+      {
+        "set": "punch1",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "punch1",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 90,
+        "value": "0"
+      },
+      {
+        "set": "punch2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "punch2",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 90,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "death",
+      "frighten",
+      "jump",
+      "physical",
+      "punch",
+      "punch1",
+      "punch2",
+      "stand",
+      "stand_bonus",
+      "stand_bonus1",
+      "teleport_down",
+      "teleport_up",
+      "walk",
+      "walk1"
+    ],
+    "allClips": [
+      "death",
+      "frighten",
+      "jump",
+      "physical",
+      "punch",
+      "punch1",
+      "punch2",
+      "stand",
+      "stand_bonus",
+      "stand_bonus1",
+      "teleport_down",
+      "teleport_up",
+      "walk",
+      "walk1"
+    ],
+    "bounds": {
+      "min": [
+        -0.6167250275611877,
+        -0.10794200003147125,
+        -1.33952796459198
+      ],
+      "max": [
+        0.7379429936408997,
+        0.9583600163459778,
+        0.7458969950675964
+      ],
+      "animations": []
+    },
+    "textures": [
+      "shadow_color",
+      "shadow_reflect",
+      "shadow_normal",
+      "metal_env"
+    ]
+  },
+  "father": {
+    "glb": "skins/father/model.glb",
+    "texture": "skins/father/father_color.png",
+    "baf": "skins/father/anim.gzdata",
+    "animations": {
+      "run": 1,
+      "original": 1,
+      "mimics_with_hand_start": 2,
+      "mimics_with_hand": 2,
+      "mimics1": 2,
+      "mimics2": 2,
+      "mimics3": 2,
+      "mimics4": 2,
+      "mimics5": 2,
+      "mimics6": 2,
+      "mimics7": 2,
+      "stand": 1,
+      "walk": 1,
+      "mimics8": 2,
+      "mimics9": 2,
+      "mimics10": 2,
+      "stand1": 1,
+      "bonus1": 1,
+      "bonus2": 1,
+      "bonus": 1
+    },
+    "events": [],
+    "clips": [
+      "original",
+      "bonus",
+      "bonus1",
+      "bonus2",
+      "mimics1",
+      "mimics10",
+      "mimics2",
+      "mimics3",
+      "mimics4",
+      "mimics5",
+      "mimics6",
+      "mimics7",
+      "mimics8",
+      "mimics9",
+      "mimics_with_hand",
+      "mimics_with_hand_start",
+      "run",
+      "stand",
+      "stand1",
+      "walk"
+    ],
+    "allClips": [
+      "original",
+      "bonus",
+      "bonus1",
+      "bonus2",
+      "mimics1",
+      "mimics10",
+      "mimics2",
+      "mimics3",
+      "mimics4",
+      "mimics5",
+      "mimics6",
+      "mimics7",
+      "mimics8",
+      "mimics9",
+      "mimics_with_hand",
+      "mimics_with_hand_start",
+      "run",
+      "stand",
+      "stand1",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -0.4934439957141876,
+        -0.5111809968948364,
+        -0.18413099646568298
+      ],
+      "max": [
+        0.4934439957141876,
+        0.37049901485443115,
+        0.1904129981994629
+      ],
+      "animations": []
+    },
+    "textures": [
+      "father_color",
+      "father_reflect",
+      "father_normal",
+      "metal_env"
+    ]
+  },
+  "triton_king": {
+    "glb": "skins/triton_king/model.glb",
+    "texture": "skins/triton_king/triton_king_color.png",
+    "baf": "skins/triton_king/anim.gzdata",
+    "animations": {
+      "stand": 1,
+      "run": 1,
+      "stand_battle_bonus": 1,
+      "stand_battle": 1,
+      "shoot": 1,
+      "stunt": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage": 1,
+      "walk": 1,
+      "speech1": 1.5,
+      "speech2": 1.5,
+      "speech3": 1.5,
+      "speech4": 1.5,
+      "regeneration": 1,
+      "stand_bonus1": 1,
+      "stand_bonus2": 1,
+      "hit": 1,
+      "death": 2,
+      "speech5": 1.5,
+      "speech6": 1.5,
+      "speech7": 1.5,
+      "speech8": 1.5,
+      "speech9": 1.5,
+      "to_call_a_shadow": 1
+    },
+    "events": [
+      {
+        "set": "hit",
+        "name": "begin_attack",
+        "bone": "weapon",
+        "part": 10,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "end_attack",
+        "bone": "weapon",
+        "part": 90,
+        "value": "0"
+      },
+      {
+        "set": "shoot",
+        "name": "shoot",
+        "bone": "weapon",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "to_call_a_shadow",
+        "name": "call",
+        "bone": "weapon",
+        "part": 90,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "stand",
+      "damage",
+      "death",
+      "hit",
+      "regeneration",
+      "run",
+      "shoot",
+      "speech1",
+      "speech2",
+      "speech3",
+      "speech4",
+      "speech5",
+      "speech6",
+      "speech7",
+      "speech8",
+      "speech9",
+      "stand",
+      "stand_battle",
+      "stand_battle_bonus",
+      "stand_bonus1",
+      "stand_bonus2",
+      "stunt",
+      "to_call_a_shadow",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "allClips": [
+      "stand",
+      "damage",
+      "death",
+      "hit",
+      "regeneration",
+      "run",
+      "shoot",
+      "speech1",
+      "speech2",
+      "speech3",
+      "speech4",
+      "speech5",
+      "speech6",
+      "speech7",
+      "speech8",
+      "speech9",
+      "stand",
+      "stand_battle",
+      "stand_battle_bonus",
+      "stand_bonus1",
+      "stand_bonus2",
+      "stunt",
+      "to_call_a_shadow",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -0.8899469971656799,
+        -0.005675000138580799,
+        -0.9661639928817749
+      ],
+      "max": [
+        0.9123619794845581,
+        2.0733449459075928,
+        0.5604090094566345
+      ],
+      "animations": []
+    },
+    "textures": [
+      "triton_king_color",
+      "triton_king_reflect",
+      "triton_king_normal",
+      "metal_env"
+    ]
+  },
+  "fire_ifrit_mage": {
+    "glb": "skins/fire_ifrit_mage/model.glb",
+    "texture": "skins/fire_ifrit_mage/ifrit_color.png",
+    "baf": "skins/fire_ifrit_mage/anim.gzdata",
+    "animations": {
+      "walk": 0.6,
+      "damage": 1,
+      "stand": 1,
+      "atack1": 1,
+      "atack2": 1,
+      "atack3": 1,
+      "back": 1,
+      "atack4": 1
+    },
+    "events": [
+      {
+        "set": "walk",
+        "name": "leftfoot",
+        "bone": "dummy",
+        "part": 0,
+        "value": "0"
+      },
+      {
+        "set": "walk",
+        "name": "rightfoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "atack2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "atack2",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "atack4",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "atack4",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "atack3",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "stand",
+      "atack1",
+      "atack2",
+      "atack3",
+      "atack4",
+      "back",
+      "damage",
+      "walk"
+    ],
+    "allClips": [
+      "stand",
+      "atack1",
+      "atack2",
+      "atack3",
+      "atack4",
+      "back",
+      "damage",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -7.769593238830566,
+        -16.194656372070312,
+        -2.913541078567505
+      ],
+      "max": [
+        8.99254035949707,
+        6.872383117675781,
+        9.45530891418457
+      ],
+      "animations": []
+    },
+    "textures": [
+      "ifrit_color",
+      "ifrit_color",
+      "ifrit_color",
+      "metal_env"
+    ]
+  },
+  "pigmy_warrior": {
+    "glb": "skins/pigmy_warrior/model.glb",
+    "texture": "skins/pigmy_warrior/pigmy_color.png",
+    "baf": "skins/pigmy_warrior/anim.gzdata",
+    "animations": {
+      "hopping": 0.3,
+      "run_with_pick": 0.3,
+      "run": 0.3,
+      "sword_take_out": 0.5,
+      "stand_battle": 0.5,
+      "stand_battle1": 0.5,
+      "breath": 0.5,
+      "throw_pike": 0.7,
+      "turn_right": 0.3,
+      "turn_left": 0.3,
+      "damage": 0.3,
+      "jump_right_left": 1,
+      "jump": 2,
+      "death": 1,
+      "hit2": 0.7,
+      "hit3": 0.7,
+      "hooting": 1,
+      "dummy": 0.3,
+      "run_with_pike": 0.3,
+      "sleeps": 1
+    },
+    "events": [
+      {
+        "set": "hit2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 37,
+        "value": "0"
+      },
+      {
+        "set": "hit3",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 61,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 33,
+        "value": "0"
+      },
+      {
+        "set": "hit3",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 53,
+        "value": "0"
+      },
+      {
+        "set": "throw_pike",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "sword_take_out",
+        "name": "show_weapon",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "damage",
+      "breath",
+      "death",
+      "dummy",
+      "hit2",
+      "hit3",
+      "hooting",
+      "hopping",
+      "jump",
+      "jump_right_left",
+      "run",
+      "run_with_pick",
+      "sleeps",
+      "stand_battle",
+      "stand_battle1",
+      "sword_take_out",
+      "throw_pike",
+      "turn_left",
+      "turn_right"
+    ],
+    "allClips": [
+      "damage",
+      "breath",
+      "death",
+      "dummy",
+      "hit2",
+      "hit3",
+      "hooting",
+      "hopping",
+      "jump",
+      "jump_right_left",
+      "run",
+      "run_with_pick",
+      "sleeps",
+      "stand_battle",
+      "stand_battle1",
+      "sword_take_out",
+      "throw_pike",
+      "turn_left",
+      "turn_right"
+    ],
+    "bounds": {
+      "min": [
+        -0.44020599126815796,
+        -0.0018530000234022737,
+        -0.31914299726486206
+      ],
+      "max": [
+        0.4408850073814392,
+        1.2442330121994019,
+        0.3386240005493164
+      ],
+      "animations": []
+    },
+    "textures": [
+      "pigmy_color",
+      "pigmy_reflect",
+      "pigmy_normal",
+      "metal_env"
+    ]
+  },
+  "pigmy_shooter": {
+    "glb": "skins/pigmy_shooter/model.glb",
+    "texture": "skins/pigmy_shooter/pigmy_color.png",
+    "baf": "skins/pigmy_shooter/anim.gzdata",
+    "animations": {
+      "dummy": 1,
+      "hopping": 1,
+      "run": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage": 1,
+      "jump_right_left": 1,
+      "jump": 1,
+      "death": 1,
+      "breath": 1,
+      "hooting": 1,
+      "shoot": 1,
+      "sleeps": 1
+    },
+    "events": [
+      {
+        "set": "shoot",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "dummy",
+      "breath",
+      "damage",
+      "death",
+      "hooting",
+      "hopping",
+      "jump",
+      "jump_right_left",
+      "run",
+      "shoot",
+      "sleeps",
+      "turn_left",
+      "turn_right"
+    ],
+    "allClips": [
+      "dummy",
+      "breath",
+      "damage",
+      "death",
+      "hooting",
+      "hopping",
+      "jump",
+      "jump_right_left",
+      "run",
+      "shoot",
+      "sleeps",
+      "turn_left",
+      "turn_right"
+    ],
+    "bounds": {
+      "min": [
+        -0.3884510099887848,
+        -0.0018530000234022737,
+        -0.31914299726486206
+      ],
+      "max": [
+        0.4706740081310272,
+        1.2442330121994019,
+        0.3386240005493164
+      ],
+      "animations": []
+    },
+    "textures": [
+      "pigmy_color",
+      "pigmy_reflect",
+      "pigmy_normal",
+      "metal_env"
+    ]
+  },
+  "pigmy_commander": {
+    "glb": "skins/pigmy_commander/model.glb",
+    "texture": "skins/pigmy_commander/pigmy_color.png",
+    "baf": "skins/pigmy_commander/anim.gzdata",
+    "animations": {
+      "dummy": 1,
+      "run": 1,
+      "hopping": 1,
+      "run_with_pick": 1,
+      "stand_battle_with_shield": 1,
+      "stand_battle": 1,
+      "hit_shield": 1,
+      "breath": 1,
+      "defend_with_shield_begin": 1,
+      "defend_with_shield": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage_with_shield": 1,
+      "damage": 1,
+      "jump": 1,
+      "death": 1,
+      "hit2": 1,
+      "hit3": 1,
+      "sleeps": 1,
+      "opana": 1
+    },
+    "events": [
+      {
+        "set": "hit2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit3",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit3",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "damage",
+      "breath",
+      "damage_with_shield",
+      "death",
+      "defend_with_shield",
+      "defend_with_shield_begin",
+      "dummy",
+      "hit2",
+      "hit3",
+      "hit_shield",
+      "hopping",
+      "jump",
+      "run",
+      "run_with_pick",
+      "sleeps",
+      "stand_battle",
+      "stand_battle_with_shield",
+      "turn_left",
+      "turn_right"
+    ],
+    "allClips": [
+      "damage",
+      "breath",
+      "damage_with_shield",
+      "death",
+      "defend_with_shield",
+      "defend_with_shield_begin",
+      "dummy",
+      "hit2",
+      "hit3",
+      "hit_shield",
+      "hopping",
+      "jump",
+      "run",
+      "run_with_pick",
+      "sleeps",
+      "stand_battle",
+      "stand_battle_with_shield",
+      "turn_left",
+      "turn_right"
+    ],
+    "bounds": {
+      "min": [
+        -0.44020599126815796,
+        -0.0018530000234022737,
+        -0.31914299726486206
+      ],
+      "max": [
+        0.4060649871826172,
+        1.2442330121994019,
+        0.37268000841140747
+      ],
+      "animations": []
+    },
+    "textures": [
+      "pigmy_color",
+      "pigmy_reflect",
+      "pigmy_normal",
+      "metal_env"
+    ]
+  },
+  "cobble_drop": {
+    "glb": "skins/cobble_drop/model.glb",
+    "texture": "skins/cobble_drop/cobble_color.png",
+    "baf": "skins/cobble_drop/anim.gzdata",
+    "animations": {
+      "run": null,
+      "masking": 1,
+      "mask": 2,
+      "walk_backward": 1,
+      "stunt": 1,
+      "hit_alternative": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage": 1,
+      "death": null,
+      "demask": 1,
+      "stand": 1,
+      "hit": null,
+      "hit_double": 1,
+      "hit_2": 1,
+      "throw_stone": 1,
+      "run_mage": 1,
+      "sleeps": 1,
+      "opana": 1
+    },
+    "events": [
+      {
+        "set": "run",
+        "name": "leftfoot",
+        "bone": "dummy",
+        "part": 0,
+        "value": "0"
+      },
+      {
+        "set": "run",
+        "name": "rightfoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "throw_stone",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 66,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit_double",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit_double",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit_alternative",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit_alternative",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit_2",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit_2",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "damage",
+      "death",
+      "demask",
+      "hit",
+      "hit_2",
+      "hit_alternative",
+      "hit_double",
+      "mask",
+      "masking",
+      "opana",
+      "run",
+      "run_mage",
+      "sleeps",
+      "stand",
+      "stunt",
+      "throw_stone",
+      "turn_left",
+      "turn_right",
+      "walk_backward"
+    ],
+    "allClips": [
+      "damage",
+      "death",
+      "demask",
+      "hit",
+      "hit_2",
+      "hit_alternative",
+      "hit_double",
+      "mask",
+      "masking",
+      "opana",
+      "run",
+      "run_mage",
+      "sleeps",
+      "stand",
+      "stunt",
+      "throw_stone",
+      "turn_left",
+      "turn_right",
+      "walk_backward"
+    ],
+    "bounds": {
+      "min": [
+        -7.769593238830566,
+        -16.17963981628418,
+        -2.913541078567505
+      ],
+      "max": [
+        8.99254035949707,
+        10.674185752868652,
+        9.45530891418457
+      ],
+      "animations": []
+    },
+    "textures": [
+      "cobble_color",
+      "cobble_normal",
+      "cobble_reflect",
+      "metal_env"
+    ]
+  },
+  "ice_specter": {
+    "glb": "skins/ice_specter/model.glb",
+    "texture": "skins/ice_specter/ice_specter_color.png",
+    "baf": "skins/ice_specter/anim.gzdata",
+    "animations": {
+      "walk": 1,
+      "stunt": 1,
+      "turn_left": 1,
+      "turn_right": 1,
+      "damage": 1,
+      "death": 1,
+      "stand": 2,
+      "strike": 1,
+      "strike_double": 1,
+      "strike_right": 1,
+      "breath_attack": 1,
+      "sleeps": 1
+    },
+    "events": [
+      {
+        "set": "walk",
+        "name": "leftfoot",
+        "bone": "dummy",
+        "part": 0,
+        "value": "0"
+      },
+      {
+        "set": "walk",
+        "name": "rightfoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "strike",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 30,
+        "value": "0"
+      },
+      {
+        "set": "strike",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 75,
+        "value": "0"
+      },
+      {
+        "set": "strike_right",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "strike_right",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 70,
+        "value": "0"
+      },
+      {
+        "set": "strike_double",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "strike_double",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 41,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 42,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 43,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 44,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 45,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 46,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 47,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 48,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 49,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 51,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 52,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 53,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 54,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 55,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 56,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 57,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 58,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 59,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 60,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 61,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 62,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 63,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 64,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 65,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 66,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 67,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 68,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 69,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 70,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 71,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 72,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 73,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 74,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 75,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 76,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 77,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 78,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 79,
+        "value": "0"
+      },
+      {
+        "set": "breath_attack",
+        "name": "shoot",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "breath_attack",
+      "damage",
+      "death",
+      "sleeps",
+      "stand",
+      "strike",
+      "strike_double",
+      "strike_right",
+      "stunt",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "allClips": [
+      "breath_attack",
+      "damage",
+      "death",
+      "sleeps",
+      "stand",
+      "strike",
+      "strike_double",
+      "strike_right",
+      "stunt",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -7.769593238830566,
+        -16.335498809814453,
+        -2.913541078567505
+      ],
+      "max": [
+        8.99254035949707,
+        10.659167289733887,
+        9.45530891418457
+      ],
+      "animations": []
+    },
+    "textures": [
+      "Ice_specter_color",
+      "cobble_drop_reflect",
+      "cobble_drop_normal",
+      "metal_env"
+    ]
+  },
+  "slug": {
+    "glb": "skins/slug/model.glb",
+    "texture": "skins/slug/slug_color.png",
+    "baf": "skins/slug/anim.gzdata",
+    "animations": {
+      "stand": 300,
+      "death": 250,
+      "hit_spit": 300
+    },
+    "events": [
+      {
+        "set": "hit_spit",
+        "name": "spawn",
+        "bone": "dummy",
+        "part": 75,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "death",
+      "hit_spit",
+      "stand"
+    ],
+    "allClips": [
+      "death",
+      "hit_spit",
+      "stand"
+    ],
+    "bounds": {
+      "min": [
+        -0.38742101192474365,
+        -0.002234000014141202,
+        -0.396138995885849
+      ],
+      "max": [
+        0.38760799169540405,
+        0.36325201392173767,
+        0.39843499660491943
+      ],
+      "animations": []
+    },
+    "textures": [
+      "slug_color",
+      "black",
+      "slug_normal",
+      "black"
+    ]
+  },
+  "shaggy_beast": {
+    "glb": "skins/shaggy_beast/model.glb",
+    "texture": "skins/shaggy_beast/shaggy_color.png",
+    "baf": "skins/shaggy_beast/anim.gzdata",
+    "animations": {
+      "test": 1,
+      "run": 1,
+      "stand_up": 1,
+      "stand_down": 1,
+      "walk": 1,
+      "angry": 1,
+      "stand_legs": 1,
+      "stand": 1,
+      "hit1": 1,
+      "hit_chest": 1,
+      "into_ball": 1,
+      "hit2": 1,
+      "from_ball": 1,
+      "ball": 1,
+      "turn_left": null,
+      "turn_right": null,
+      "rhythmic_run": null,
+      "stunt": 1,
+      "cry": 1,
+      "cry1": 1,
+      "cry2": 1,
+      "cry3": 1,
+      "damage": 1,
+      "damage_left": 1,
+      "damage_right": 1,
+      "sit_down": 1,
+      "sit_down_from_stand": 1,
+      "stand_bonus": 1,
+      "stand_bonus1": 1
+    },
+    "events": [
+      {
+        "set": "hit1",
+        "name": "begin_attack",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit1",
+        "name": "end_attack",
+        "bone": "dummy",
+        "part": 80,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "shoot_left",
+        "bone": "Bip01_L_Foot",
+        "part": 48,
+        "value": "0"
+      },
+      {
+        "set": "hit2",
+        "name": "shoot_right",
+        "bone": "Bip01_R_Foot",
+        "part": 92,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "angry",
+      "ball",
+      "cry",
+      "cry1",
+      "cry2",
+      "cry3",
+      "damage",
+      "damage_left",
+      "damage_right",
+      "from_ball",
+      "hit1",
+      "hit2",
+      "hit_chest",
+      "into_ball",
+      "rhythmic_run",
+      "run",
+      "sit_down",
+      "sit_down_from_stand",
+      "stand",
+      "stand_bonus",
+      "stand_bonus1",
+      "stand_down",
+      "stand_legs",
+      "stand_up",
+      "stunt",
+      "test",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "allClips": [
+      "angry",
+      "ball",
+      "cry",
+      "cry1",
+      "cry2",
+      "cry3",
+      "damage",
+      "damage_left",
+      "damage_right",
+      "from_ball",
+      "hit1",
+      "hit2",
+      "hit_chest",
+      "into_ball",
+      "rhythmic_run",
+      "run",
+      "sit_down",
+      "sit_down_from_stand",
+      "stand",
+      "stand_bonus",
+      "stand_bonus1",
+      "stand_down",
+      "stand_legs",
+      "stand_up",
+      "stunt",
+      "test",
+      "turn_left",
+      "turn_right",
+      "walk"
+    ],
+    "bounds": {
+      "min": [
+        -1.8495290279388428,
+        -0.014305000193417072,
+        -1.490779995918274
+      ],
+      "max": [
+        1.8495290279388428,
+        4.472407817840576,
+        1.3287500143051147
+      ],
+      "animations": []
+    },
+    "textures": [
+      "shaggy_color",
+      "shaggy_reflect",
+      "shaggy_normal",
+      "metal_env"
+    ]
+  },
+  "ghost": {
+    "glb": "skins/ghost/model.glb",
+    "texture": "skins/ghost/ghost_color.png",
+    "baf": "skins/ghost/anim.gzdata",
+    "animations": {
+      "walk_forward_fast": 1,
+      "walk_forward_slow": 1,
+      "walk_forward": 1,
+      "stand": 1,
+      "stand1": 1,
+      "stand2": 1,
+      "walk_back": 1,
+      "damage": 1,
+      "hit": 1,
+      "death": 1,
+      "hit_fear": 1,
+      "topsyturvy": 1,
+      "teleport1": 1,
+      "teleport2": 1
+    },
+    "events": [
+      {
+        "set": "hit",
+        "name": "shoot_left1",
+        "bone": "dummy",
+        "part": 20,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_right1",
+        "bone": "dummy",
+        "part": 25,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_left2",
+        "bone": "dummy",
+        "part": 30,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_right2",
+        "bone": "dummy",
+        "part": 35,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_left3",
+        "bone": "dummy",
+        "part": 40,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_right3",
+        "bone": "dummy",
+        "part": 45,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_left4",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      },
+      {
+        "set": "hit",
+        "name": "shoot_right4",
+        "bone": "dummy",
+        "part": 55,
+        "value": "0"
+      },
+      {
+        "set": "hit_fear",
+        "name": "cast",
+        "bone": "dummy",
+        "part": 73,
+        "value": "0"
+      },
+      {
+        "set": "topsyturvy",
+        "name": "teleport",
+        "bone": "dummy",
+        "part": 50,
+        "value": "0"
+      }
+    ],
+    "clips": [
+      "hit_fear",
+      "damage",
+      "death",
+      "hit",
+      "stand",
+      "stand1",
+      "stand2",
+      "teleport1",
+      "teleport2",
+      "topsyturvy",
+      "walk_back",
+      "walk_forward",
+      "walk_forward_fast",
+      "walk_forward_slow"
+    ],
+    "allClips": [
+      "hit_fear",
+      "damage",
+      "death",
+      "hit",
+      "stand",
+      "stand1",
+      "stand2",
+      "teleport1",
+      "teleport2",
+      "topsyturvy",
+      "walk_back",
+      "walk_forward",
+      "walk_forward_fast",
+      "walk_forward_slow"
+    ],
+    "bounds": {
+      "min": [
+        -0.6492810249328613,
+        -0.549422025680542,
+        -0.5101370215415955
+      ],
+      "max": [
+        0.6849219799041748,
+        1.4446109533309937,
+        0.35474199056625366
+      ],
+      "animations": []
+    },
+    "textures": [
+      "ghost_color",
+      "ghost_reflect",
+      "ghost_normal",
+      "metal_env"
+    ]
   }
 }

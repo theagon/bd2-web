@@ -87,9 +87,9 @@ export class AudioManager {
   playMusic(name: string) {
     if (this.currentMusic === name) return;
     this.currentMusic = name;
-    for (const k of ['main_theme', 'level1', 'action', 'action_boss']) {
-      this.targetVol[k] = k === name ? (k === 'main_theme' ? 0.45 : 0.38) : 0;
-    }
+    for (const k of Object.keys(this.targetVol)) this.targetVol[k] = 0;
+    for (const k of this.musicVol.keys()) this.targetVol[k] = 0;
+    this.targetVol[name] = name === 'main_theme' ? 0.45 : 0.34;
     if (!this.enabled) return;
     const el = this.ensureMusic(name);
     el.play().catch(() => {});

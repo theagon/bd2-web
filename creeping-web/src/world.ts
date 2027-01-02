@@ -120,6 +120,25 @@ export class World {
     return np;
   }
 
+  findObjectLike(hint: string): THREE.Vector3 | null {
+    const low = hint.toLowerCase();
+    const keys = Object.keys(this.data.nodes);
+    for (const k of keys) {
+      if (k.toLowerCase().includes(low)) {
+        const p = this.data.nodes[k].p;
+        if (Math.abs(p[1]) < 500) return new THREE.Vector3(p[0], p[1], p[2]);
+      }
+    }
+    for (const [k, arr] of this.objectMeshes) {
+      if (k.includes(low) && arr.length) {
+        const v = new THREE.Vector3();
+        arr[0].getWorldPosition(v);
+        if (Math.abs(v.y) < 500) return v;
+      }
+    }
+    return null;
+  }
+
   region(lowerName: string): RegionData | undefined {
     const k = this.regionLower.get(lowerName.toLowerCase());
     return k ? this.data.regions[k] : undefined;

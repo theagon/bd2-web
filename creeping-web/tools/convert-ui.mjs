@@ -48,6 +48,14 @@ const images = [
   ['ui/char_images/spider.dds', 'spider'],
   ['ui/char_images/king_triton.dds', 'king_triton'],
   ['maps/level1_map.tga', 'map_level1'],
+  ['maps/level2_map.tga', 'map_level2'],
+  ['maps/level3_map.tga', 'map_level3'],
+  ['maps/map_4level.tga', 'map_level4'],
+  ['maps/map_5level01.tga', 'map_level5'],
+  ['maps/map_6level.tga', 'map_level6'],
+  ['maps/map_7level.tga', 'map_level7'],
+  ['maps/map_8level.tga', 'map_level8'],
+  ['maps/map_9level01.tga', 'map_level9'],
   ['ui/boss_hp.tga', 'boss_hp'],
 ];
 for (const [src, name] of images) {
@@ -62,8 +70,8 @@ function convertAudio(src, name, opts) {
   console.log('audio', name, (fs.statSync(out).size / 1024).toFixed(0) + 'KB');
 }
 
-const music = ['level1', 'action', 'action_boss', 'main_theme'];
-for (const m of music) convertAudio(`music/${m}.wav`, m, ['-ac', '2', '-ar', '44100', '-c:a', 'libvorbis', '-q:a', '2']);
+const music = ['level1', 'level2', 'level3', 'level4', 'level5', 'level6', 'level7', 'level8', 'level9', 'action', 'action_boss', 'main_theme'];
+for (const m of music) convertAudio(`music/${m}.wav`, m, ['-ac', '2', '-ar', '44100', '-c:a', 'libvorbis', '-q:a', m.startsWith('level') ? '1' : '2']);
 
 const sfx = [
   ['sound/items/coin1.wav', 'coin1'], ['sound/items/coin2.wav', 'coin2'], ['sound/items/coin3.wav', 'coin3'],

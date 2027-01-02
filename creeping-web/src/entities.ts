@@ -67,7 +67,35 @@ export interface EnemyStats {
   boss?: boolean;
 }
 
+export const CREATURE_SKIN: Record<string, string> = {
+  razor_blade: 'knight',
+  incorporeal_knight: 'knight',
+  creepy_shadow: 'shadow',
+  triton_crossbow: 'triton_warrior',
+  MirrorFafnir: 'gnome_mage',
+  MirrorThorvald: 'gnome_warrior',
+  KayaFather: 'father',
+  fire_ifrit: 'fire_ifrit_mage',
+};
+
 export const ENEMY_STATS: Record<string, EnemyStats> = {
+  razor_blade: { hp: 3, speed: 3.5, radius: 0.5, height: 1.7, weapon: 'club', aggro: 12, range: 2.2, cd: 1.5, dmg: 2, ranged: false },
+  incorporeal_knight: { hp: 4, speed: 3.0, radius: 0.5, height: 1.8, weapon: 'club', aggro: 13, range: 2.2, cd: 1.5, dmg: 2, ranged: false },
+  pigmy_warrior: { hp: 2, speed: 3.8, radius: 0.4, height: 1.1, weapon: 'club', aggro: 11, range: 1.8, cd: 1.2, dmg: 1, ranged: false },
+  pigmy_shooter: { hp: 2, speed: 3.2, radius: 0.4, height: 1.1, weapon: 'fire', aggro: 14, range: 10, cd: 2.2, dmg: 2, ranged: true },
+  pigmy_commander: { hp: 4, speed: 3.5, radius: 0.45, height: 1.2, weapon: 'club', aggro: 12, range: 2.0, cd: 1.4, dmg: 2, ranged: false },
+  cobble_drop: { hp: 3, speed: 2.6, radius: 0.5, height: 1.2, weapon: 'club', aggro: 11, range: 1.8, cd: 1.4, dmg: 2, ranged: false },
+  creepy_shadow: { hp: 3, speed: 3.5, radius: 0.45, height: 1.7, weapon: 'claw', aggro: 13, range: 1.9, cd: 1.3, dmg: 2, ranged: false },
+  ice_specter: { hp: 4, speed: 3.2, radius: 0.45, height: 1.7, weapon: 'fire', aggro: 15, range: 10, cd: 2.3, dmg: 3, ranged: true },
+  slug: { hp: 2, speed: 2.4, radius: 0.5, height: 0.6, weapon: 'claw', aggro: 10, range: 1.7, cd: 1.3, dmg: 1, ranged: false },
+  fire_ifrit_mage: { hp: 4, speed: 3.4, radius: 0.45, height: 1.9, weapon: 'fire', aggro: 15, range: 10, cd: 2.2, dmg: 3, ranged: true },
+  fire_ifrit: { hp: 4, speed: 3.4, radius: 0.45, height: 1.9, weapon: 'fire', aggro: 15, range: 10, cd: 2.2, dmg: 3, ranged: true },
+  triton_crossbow: { hp: 3, speed: 3.2, radius: 0.45, height: 1.6, weapon: 'fire', aggro: 15, range: 11, cd: 2.4, dmg: 2, ranged: true },
+  MirrorFafnir: { hp: 3, speed: 3.5, radius: 0.42, height: 1.5, weapon: 'staff', aggro: 14, range: 12, cd: 1.6, dmg: 2, ranged: true },
+  MirrorThorvald: { hp: 4, speed: 4.2, radius: 0.42, height: 1.5, weapon: 'axe', aggro: 13, range: 2.2, cd: 0.9, dmg: 2, ranged: false },
+  KayaFather: { hp: 8, speed: 2.8, radius: 0.5, height: 1.75, weapon: 'club', aggro: 14, range: 2.4, cd: 1.5, dmg: 3, ranged: false, boss: true },
+  shaggy_beast: { hp: 6, speed: 4.2, radius: 0.6, height: 1.9, weapon: 'claw', aggro: 14, range: 2.2, cd: 1.3, dmg: 3, ranged: false },
+  triton_king: { hp: 26, speed: 3.4, radius: 1.3, height: 2.3, weapon: 'fire', aggro: 26, range: 12, cd: 1.8, dmg: 4, ranged: true, boss: true },
   spider: { hp: 2, speed: 3.8, radius: 0.55, height: 0.8, weapon: 'claw', aggro: 11, range: 1.9, cd: 1.25, dmg: 2, ranged: false },
   triton_warrior: { hp: 3, speed: 3.2, radius: 0.45, height: 1.6, weapon: 'club', aggro: 13, range: 2.1, cd: 1.45, dmg: 2, ranged: false },
   triton_shaman: { hp: 3, speed: 2.6, radius: 0.45, height: 1.6, weapon: 'fire', aggro: 16, range: 11, cd: 2.6, dmg: 3, ranged: true },
@@ -100,7 +128,7 @@ export async function createHero(skins: SkinLibrary, key: HeroKey, pos: THREE.Ve
 
 export async function createEnemy(skins: SkinLibrary, kind: string, name: string, pos: THREE.Vector3, respawnName: string, yaw: number, patrol: THREE.Vector3[]): Promise<Fighter> {
   const st = ENEMY_STATS[kind] ?? ENEMY_STATS.triton_warrior;
-  const sk = await skins.create(kind);
+  const sk = await skins.create(CREATURE_SKIN[kind] ?? kind);
   const f: Fighter = {
     id: nextId++, kind, name, isHero: false, team: 1,
     pos: pos.clone(), vy: 0, grounded: true, yaw, radius: st.radius, height: st.height,
@@ -148,8 +176,17 @@ export function animNames(f: Fighter): { idle: string; run: string; attack: stri
   if (k === 'spider') return { idle: 'stand', run: 'forward_move', attack: 'close_attack', damage: 'damage', death: 'death', jump: 'stand', battle: 'battle_stand' };
   if (k === 'spider_boss') return { idle: 'stand', run: 'run_forward', attack: 'spit', damage: 'damage', death: 'death', jump: 'stand', battle: 'stand_battle' };
   if (k === 'sly') return { idle: 'sly_dyshet', run: 'sly_dyshet', attack: 'sly_grozit_palcem', damage: 'sly_ne_v_kurse', death: 'sly_ne_v_kurse', jump: 'sly_dyshet', battle: 'sly_smeh' };
-  const first = f.player.has('stand') ? 'stand' : (f.player.has('idle') ? 'idle' : '');
-  return { idle: first, run: first, attack: first, damage: first, death: first, jump: first, battle: first };
+  const pick = (cands: string[]) => { for (const c of cands) if (f.player.has(c)) return c; return ''; };
+  const first = pick(['stand', 'idle1', 'idle', 'stand_battle', 'sly_dyshet']);
+  return {
+    idle: first,
+    run: pick(['run', 'run_forward', 'walk_forward', 'forward_move', 'walk']) || first,
+    attack: pick(['hit_two_hands', 'attack', 'atack1', 'hit1', 'attack1', 'close_attack', 'far_attack', 'spit', 'shoot', 'ranged_hit_1_no_legs', 'bonus1']) || first,
+    damage: pick(['damage', 'damage_with_axe', 'hit1', 'hit']) || first,
+    death: pick(['death', 'lie_death', 'die']) || first,
+    jump: pick(['jump', 'fall']) || first,
+    battle: pick(['stand_battle', 'stand_battle_wiht_gauntlet', 'stand_stressed']) || first,
+  };
 }
 
 export function setAnim(f: Fighter, state: string, anim: string, loop: boolean, speed = 1, restart = false) {
