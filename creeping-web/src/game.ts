@@ -1019,7 +1019,7 @@ export class Game {
   updateHeroCards(force = false) {
     for (const key of ['thorvald', 'fafnir'] as HeroKey[]) {
       const h = this.heroes[key];
-      const weaponName = h.weapon === 'axe' ? 'Топор Торвальда' : h.weapon === 'staff' ? 'Посох Фафнира' : 'Без оружия';
+      const weaponName = h.weapon === 'axe' ? 'Топор' : h.weapon === 'staff' ? 'Посох' : h.weapon === 'club' ? 'Молот' : h.weapon === 'claw' ? 'Лапы' : h.weapon === 'fire' ? 'Огонь' : h.weapon === 'spit' ? 'Плевок' : 'Без оружия';
       const sig = `${Math.round(h.hp)}|${h.alive}|${this.active === key}|${h.weapon}`;
       if (!force && this.hudCache.get(key) === sig) continue;
       this.hudCache.set(key, sig);

@@ -87,6 +87,7 @@ export class Scenario {
   private enemyCounter = 1;
   private itemCounter = 1;
   private deletedObjects = new Set<string>();
+  private pendingRespawnAdd = new Map<string, string>();
   private dlgCounter = 1;
   private dialogSpeaker = 'Thorvald';
   private lastDialogText = '';
@@ -133,6 +134,7 @@ export class Scenario {
     this.respawnCbs.clear();
     this.respawnKilledPos.clear();
     this.deletedObjects.clear();
+    this.pendingRespawnAdd.clear();
     this.timers.length = 0;
     this.objectiveShown = [];
     this.objectiveDone.clear();
@@ -270,6 +272,10 @@ export class Scenario {
       g.world.scene.add(e.root);
       setAnim(e, 'idle', animNames(e).idle, true, 1);
       e.player.update(0);
+      const pr = this.pendingRespawnAdd.get(name.toLowerCase());
+      if (pr) { e.respawnName = pr; this.pendingRespawnAdd.delete(name.toLowerCase()); }
+      const lvAgg = this.localVars.get(this.objKey(e.respawnName || name, 'lv:agressive'));
+      if (lvAgg === true || lvAgg === 1 || lvAgg === 'true' || lvAgg === '1') e.aggro = 999;
       const ag = this.attrs.get(this.objKey(name, 'a:agressive'));
       const on = ag === true || ag === 1 || ag === 'true' || ag === '1';
       if (!on) { e.aggro = 0; e.state = 'idle'; }
@@ -283,6 +289,8 @@ export class Scenario {
     e.luaName = key;
     this.enemiesByObj.set(key, e);
     this.objByEnemy.set(e, key);
+    const lv = this.localVars.get(this.objKey(e.respawnName || '', 'lv:agressive'));
+    if (lv === true || lv === 1 || lv === 'true' || lv === '1') e.aggro = 999;
   }
 
   registerPickup(p: any) {
@@ -716,27 +724,33 @@ export class Scenario {
     const texts = this.game.texts;
     const secs = texts.phrasesBySection ?? {};
     const norm = movieName.toLowerCase();
-    let lines: string[] = [];
+    const pages: { portrait: string; name: string; text: string }[] = [];
+    const speakerInfo = (who: string): { name: string; portrait: string } => {
+      const low = who.toLowerCase();
+      if (low.includes('fafnir')) return { name: 'Фафнир', portrait: 'game/ui/fafnir.png' };
+      if (low.includes('thorvald')) return { name: 'Торвальд', portrait: 'game/ui/thorvald.png' };
+      if (low.includes('sly')) return { name: 'Слай', portrait: 'game/ui/sly.png' };
+      if (low.includes('author')) return { name: 'Летопись', portrait: 'game/ui/scroll.png' };
+      return { name: who, portrait: 'game/ui/scroll.png' };
+    };
     for (const [k, v] of Object.entries<any>(secs)) {
       if (k.toLowerCase() === norm) {
-        for (const ch of Object.values<any>(v)) {
+        for (const [who, ch] of Object.entries<any>(v)) {
+          const info = speakerInfo(who);
           for (const t of Object.values<string>(ch)) {
             const clean = String(t).replace(/<[^>]+>/g, '').trim();
-            if (clean) lines.push(clean);
+            if (clean) pages.push({ portrait: info.portrait, name: info.name, text: clean });
           }
         }
         break;
       }
     }
-    const title = this.game.ui.cinematicTitle?.(movieName);
-    void title;
-    const text = lines.length ? lines.join(' ') : '';
-    if (text) {
-      this.game.ui.showDialog([{ portrait: 'game/ui/fafnir.png', name: this.movieCaption(movieName), text }]);
+    if (pages.length) {
+      this.game.ui.showDialog(pages, () => { this.movieSkipByAdvance(); });
+      if (this.movie) this.movie.autoAt = performance.now() + Math.max(9000, pages.length * 2600);
     } else {
       this.game.ui.setPrompt(null);
     }
-    this.game.ui.setCinematic?.(true);
   }
 
   private movieCaption(name: string): string {
@@ -1353,6 +1367,18 @@ export class Scenario {
     h('object_get_local_var', (a) => {
       const k = this.objKey(str(a[0]), 'lv:' + str(a[1]));
       if (this.localVars.has(k)) return this.localVars.get(k) as any;
+      const prop = g.world.prop(str(a[0]));
+      if (prop) {
+        const key = str(a[1]).toLowerCase();
+        if (key === 'anim' && prop.anim) return String(prop.anim);
+        if ((key === 'items_count' || key === 'item_count') && Array.isArray(prop.items)) return prop.items.length;
+        if (key.startsWith('item_') && Array.isArray(prop.items)) {
+          const idx = parseInt(key.slice(5), 10);
+          const it = prop.items.find((x: any) => Number(x.n) === idx) ?? prop.items[idx];
+          if (it) return String(it.item);
+        }
+        if ((key === 'namespace' || key === 'char' || key === 'id') && prop[key]) return String(prop[key]);
+      }
       return a.length > 2 ? a[2] : 0;
     });
     h('object_set_local_var', (a) => {
@@ -1629,8 +1655,8 @@ export class Scenario {
       const e = this.enemiesByObj.get(obj.toLowerCase());
       if (e) {
         e.respawnName = respawn;
-        const r = g.world.respawn(respawn);
-        if (r) e.maxHp = Math.max(1, Math.round(e.maxHp * 1.2));
+      } else {
+        this.pendingRespawnAdd.set(obj.toLowerCase(), respawn);
       }
       return 0;
     });

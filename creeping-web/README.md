@@ -20,10 +20,14 @@ scenario scripts now run inside the browser:
   perframe, timers), object callbacks, regions/barriers, respawns, item creation/pickup,
   objectives with original Russian quest text, character/weapon graph changes, lever/chest
   common scripts, and movie callback chains.
-- Level 1 is driven end to end by its original Lua scripts: intro chain, tutorial (SlyCoin,
-  Sly's axe, tunnel lever, spider pack + coins, Fafnir in the swamp, chest, Sly's staff,
-  Fafnir's spider fight, tutorial completion), `L1_R3_quest`, `L1_R2_quest`, and onwards into
-  the rest of level 1. Objectives, dialogue and progression come from the original scripts.
+- Level 1 is driven end to end by its original Lua scripts and verified in Playwright through
+  every quest chain to the level-clear screen: intro chain, tutorial (SlyCoin, Sly's axe, tunnel
+  lever, spider pack + coins, Fafnir in the swamp, chest, Sly's staff, Fafnir's spider fight,
+  tutorial completion), `L1_R3_quest`, `L1_R2_quest` (tritons, button, levers), `L1_R5_quest`
+  (triton ambush, hammer, tower shamans, feather), `L1_R5_quest_2` (castle alarm, kidnap
+  cutscene, chest/scroll, crate, gate), `L1_R9_quest` (column, matches, lever), `L1_R8_quest`
+  (gate, spider lair) and `L1_R11_quest` (Spider Queen, victory movie, clear screen). Objectives,
+  dialogue and progression come from the original scripts with zero Lua errors.
 - Levels 2-9 run their original level scripts on entry (intro movies, quest groups, shops,
   original objectives such as mines/village/black rock/lost town/shadow wand/castle), instead
   of the old generic mission marker stand-in.
@@ -31,9 +35,9 @@ scenario scripts now run inside the browser:
 
 Still approximate and not a 100% match yet:
 
-- Movie cutscenes are shown as text scenes from the original Russian movie text instead of
-  decoding and playing the original `.movie` camera/animation data; a few movie side effects
-  (Fafnir's two tutorial spiders, Scene10 tritons, Spider Queen) are spawned explicitly.
+- Movie cutscenes are shown as multi-page Russian dialogue scenes from the original movie text
+  instead of decoding and playing the original `.movie` camera/animation data; a few movie side
+  effects (Fafnir's two tutorial spiders, Scene10 tritons, Spider Queen) are spawned explicitly.
 - The shop opens/closes and advances the original quest callbacks, but has no item browsing or
   purchase UI yet.
 - Some engine API calls are no-ops or simplifications: moving platforms/lifts/conveyors and
