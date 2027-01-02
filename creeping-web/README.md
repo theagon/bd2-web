@@ -36,7 +36,11 @@ bd2-web/
   creeping-web-original/    main.dat scenario.dat texture.dat geometry.dat sound.dat speech.dat bin/ dbg/
 ```
 
-The same files sit inside the original `BDCS_DVD` disc image (`DATA2.CAB`, extract with unshield).
+The same files are attached to the draft GitHub release **creeping-original-v1** as
+`creeping-web-original.zip` (1.54 GiB, SHA-256
+`444f0f01c2b32fcefe2b01cb41914a833dffaa945de8812c5fe1cd1c1ca9a8bf`) — download it with a
+logged-in GitHub account while the release is a draft, or publish the release first. They also sit
+inside the original `BDCS_DVD` disc image (`DATA2.CAB`, extract with unshield).
 With that folder in place, from `creeping-web/`:
 
 ```sh
