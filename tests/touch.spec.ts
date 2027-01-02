@@ -5,7 +5,7 @@ const url = process.env.GAME_URL || 'http://127.0.0.1:8082/'
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
 
 async function useClassicLayout(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('bd2.touch.layout', 'classic'))
+  await page.addInitScript(() => localStorage.setItem('bd2.touch.view', 'classic'))
 }
 
 test('portrait loading covers the viewport even when a download fails', async ({ page }) => {
@@ -233,6 +233,47 @@ test.describe('desktop touch preview', () => {
     await expect(page.getByRole('button', { name: 'New game' })).toBeVisible()
     expect(await page.locator('#start-list').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0)
   })
+})
+
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  test(`holding OK on Classic Options opens the settings at ${width}x${height}`, async ({ page }) => {
+    await useClassicLayout(page)
+    await page.setViewportSize({ width, height })
+    await page.goto(url + '?episode=1')
+    await page.evaluate(() => {
+      const clicks: string[] = []
+      document.getElementById('phone-options')!.addEventListener('click', (event) => {
+        clicks.push((event.target as Element).id)
+      })
+      Object.assign(window, { optionsClicks: clicks })
+    })
+    await page.locator('#pause').tap()
+    await page.waitForTimeout(400)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(400)
+    const box = (await page.locator('#attack').boundingBox())!
+    const client = await page.context().newCDPSession(page)
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }]
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+    await expect(page.locator('#phone-options')).toBeVisible()
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(300)
+    await expect(page.locator('#game-options')).toBeVisible()
+    await expect(page.locator('#touch-guide')).toBeHidden()
+    expect(await page.evaluate(() => (window as any).optionsClicks)).toEqual([])
+
+    // The next tap works, and the guide describes the Classic pad.
+    await page.locator('#show-controls').tap()
+    await expect(page.locator('#touch-guide')).toContainText('Tap Map.')
+    await expect(page.locator('#touch-guide')).toContainText('arrow pad')
+    await expect(page.locator('#full-guide')).toBeHidden()
+  })
+}
+
+test('a Classic choice saved by the old upright button no longer applies', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('bd2.touch.layout', 'classic'))
+  await page.goto(url + '?episode=1')
+  await expect(page.locator('#controls-overlay')).toBeVisible()
 })
 
 test('phones have no browser fullscreen button beside Pause', async ({ page }) => {

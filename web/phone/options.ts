@@ -1,5 +1,5 @@
 import type { DetailLevel } from '../settings'
-import { byId, type PhoneHost } from './host'
+import { byId, setHidden, type PhoneHost } from './host'
 import { canFullscreen, fullscreenElement, showFullscreenHelp, toggleFullscreen } from '../screen'
 
 export function bindOptions(
@@ -83,6 +83,23 @@ export function bindOptions(
     guide.scrollTop = settings.scrollTop = 0
   }
   toggle.addEventListener('click', () => showGuide(guide.hidden), { signal })
+  function showGuideFor(classicControls: boolean) {
+    setHidden(byId('full-guide'), classicControls)
+    setHidden(byId('classic-guide'), !classicControls)
+  }
+
+  // The Classic pad opens this page on touch down. Ignore the click from that same tap.
+  let pressedBeforeOpening = false
+  window.addEventListener('pointerdown', () => {
+    pressedBeforeOpening = page.hidden
+  }, { capture: true, signal })
+  window.addEventListener('click', (event) => {
+    if (pressedBeforeOpening && event.detail > 0 && page.contains(event.target as Node)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    pressedBeforeOpening = false
+  }, { capture: true, signal })
   byId('options-done').addEventListener('click', host.closeOptions, { signal })
 
   // Leave native arrow, Tab and Space behavior intact, including on sliders.
@@ -119,5 +136,5 @@ export function bindOptions(
     updateChoices()
     showGuide(false)
   }
-  return { show, key }
+  return { show, key, showGuideFor }
 }

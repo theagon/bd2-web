@@ -37,7 +37,8 @@ export function mountPhone(host: PhoneHost) {
   const belt = bindQuickBelt(host, artwork, buttons.weapon, menu, listeners.signal)
   const input = bindInput(host, buttons, listeners.signal, () => host.action('Escape'), belt.cancel)
   const scoreEntry = bindScoreEntry(listeners.signal, clear)
-  let classic = preference('layout') === 'classic'
+  // The old 'layout' value was also saved by playing upright once, so it is not read.
+  let classic = preference('view') === 'classic'
   // Playing upright borrows the Classic view until the phone turns sideways.
   let upright = false
   const root = document.documentElement
@@ -50,7 +51,7 @@ export function mountPhone(host: PhoneHost) {
   function setClassic(value: boolean) {
     classic = value
     upright = false
-    remember('layout', value ? 'classic' : 'full')
+    remember('view', value ? 'classic' : 'full')
     clear()
     refresh()
   }
@@ -87,7 +88,10 @@ export function mountPhone(host: PhoneHost) {
       host.showPanel(!wide)
       if (!wide) camera.reset()
     }
-    if (view === 'options') byId('phone-options').classList.toggle('upright', portrait)
+    if (view === 'options') {
+      byId('phone-options').classList.toggle('upright', portrait)
+      options.showGuideFor(classic || upright)
+    }
     if (isStartView(view)) {
       byId('phone-start').classList.toggle('upright', portrait)
       start.updateSelection()

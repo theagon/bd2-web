@@ -353,7 +353,7 @@
   color: #fff0a8;
   border-color: #f3c76b;
 }
-#touch-guide {
+#touch-guide dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.45em 0.85em;

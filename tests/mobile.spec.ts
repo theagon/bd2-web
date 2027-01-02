@@ -557,7 +557,8 @@ test('touch options persist from the title and preserve keyboard bindings', asyn
     expect(settings.y + settings.height <= actions.y || settings.x >= actions.x + actions.width).toBe(true)
   }
   await page.locator('#show-controls').tap()
-  await expect(page.locator('#touch-guide')).toContainText('Tap Enter')
+  await expect(page.locator('#full-guide')).toContainText('Tap Enter')
+  await expect(page.locator('#classic-guide')).toBeHidden()
   await page.locator('#show-controls').tap()
   await page.locator('#music-volume').tap()
   await page.getByRole('button', { name: 'Medium' }).tap()
