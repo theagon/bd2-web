@@ -9,6 +9,10 @@ services:
     volumes:
       - scores-data:/data
     restart: unless-stopped
+  bd1:
+    build:
+      context: ./bd1-web
+    restart: unless-stopped
   game:
     build:
       context: .
@@ -17,6 +21,8 @@ services:
         BD2_REVISION: ${BD2_REVISION:-}
     depends_on:
       scores:
+        condition: service_healthy
+      bd1:
         condition: service_healthy
     ports:
       - "127.0.0.1:${BD2_PORT:-8082}:8080"
@@ -29,8 +35,12 @@ services:
       args: *asset-args
     environment:
       SCORES_URL: http://scores:8081
+      BD1_URL: http://bd1:8080
+      TREASURES_URL: http://bd1:8080
     depends_on:
       scores:
+        condition: service_healthy
+      bd1:
         condition: service_healthy
     volumes:
       - ./web:/app/web:ro

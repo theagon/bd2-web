@@ -1,0 +1,7 @@
+node_modules/
+web/dist/
+test-results/
+playwright-report/
+
+!web/public/
+!web/public/**/*.ogg

@@ -1,0 +1,6 @@
+services:
+  game:
+    build: .
+    ports:
+      - "127.0.0.1:${BD1_PORT:-8083}:8080"
+    restart: unless-stopped
