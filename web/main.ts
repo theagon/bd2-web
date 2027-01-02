@@ -42,6 +42,8 @@ import { CursorAnimator, TICK_MS } from './cursor'
 import { ClipFrame, TimelinePlayer } from './timeline'
 import { positionalPan } from './pans'
 import { ACTIONS, Action, DEFAULT_KEYS, DetailLevel, KEY_NAMES, Settings, canBind } from './settings'
+import { activeProfile, addProfile, deleteProfile, profileNames, setActiveProfile } from './profiles'
+import { deluxeText } from './deluxe40'
 import { HighScores, MAX_SCORE_NAME } from './scores'
 import { startGlobalScoreRun, submitGlobalScore } from './globalScores'
 import { GamepadInput, PadAction } from './gamepad'
@@ -105,6 +107,7 @@ type Screen =
   | 'episodes'
   | 'scores'
   | 'options'
+  | 'profiles'
   | 'help'
   | 'credits'
   | 'completed'
@@ -169,9 +172,13 @@ const OPTION_ROWS: [string, string][] = [
   ['Control_Fire', '#ffdf00'],
   ['Control_Next', '#ffdf00'],
   ['Control_Map', '#ffdf00'],
+  ['Control_Prev', '#ffdf00'],
+  ['Control_Mouse', '#ff80ff'],
+  ['Option_MonsterHP', '#00ff00'],
   ['Control_back', '#ff0000'],
 ]
-const KEY_ROWS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'fire', 'next', 'map']
+const KEY_ROWS: Action[] = ['left', 'right', 'up', 'down', 'jump', 'fire', 'next', 'map', 'prev']
+const OPTION_STEP = 27
 const DETAIL_NAMES = ['Detail_Low', 'Detail_Medium', 'Detail_High']
 const TOUCH_CODES: Record<Action, string> = {
   left: 'ArrowLeft',
@@ -181,6 +188,7 @@ const TOUCH_CODES: Record<Action, string> = {
   jump: 'Space',
   fire: 'ControlLeft',
   next: 'KeyX',
+  prev: 'WeaponPrev',
   map: 'MapToggle',
 }
 const NUMPAD_CODES: Partial<Record<Action, string>> = {
@@ -345,6 +353,11 @@ class Game extends Phaser.Scene {
   private optionsWaiting = -1
   private optionsOldKey = ''
   private optionsBack: Screen = 'menu'
+  private profileSelection = 0
+  private profileMode: 'select' | 'add' | 'delete' = 'select'
+  private profileName = ''
+  private profileError = ''
+  private pointerFire = false
   private detailOnEnter: DetailLevel = 2
   private scoreState: 'showing' | 'entering' = 'showing'
   private scoreHighlight = -1
@@ -552,6 +565,7 @@ class Game extends Phaser.Scene {
       this.lighting,
       (dwarf, boss, enemy) => this.lifetime.kill(dwarf === 2 ? 2 : 1, boss, enemy),
     )
+    this.combat.showMonsterHP = this.settings.data.showMonsterHP
     this.combat.shots.revealHidden = (x, y, radius) => this.revealHidden(x, y, radius)
     this.combat.shots.blockHit = (body) => {
       const room = e.rooms[this.hero.room]
@@ -584,6 +598,12 @@ class Game extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
       this.pointerDown(pointer.x, pointer.y),
     )
+    this.input.on('pointerup', () => {
+      this.pointerFire = false
+    })
+    this.input.on('pointerupoutside', () => {
+      this.pointerFire = false
+    })
     this.started = true
     this.game.canvas.dataset.episode = e.name
     if (save) this.applySave(save)
@@ -1194,6 +1214,7 @@ class Game extends Phaser.Scene {
     const data = this.settings.data
     this.music?.setVolume(data.musicVolume)
     this.gamepad.setEnabled(data.gamepad)
+    if (this.combat) this.combat.showMonsterHP = data.showMonsterHP
     if (repaint && this.surface && this.episode && this.hero) {
       const room = this.episode.rooms[this.hero.room]
       if (room) this.paintRoom(room, this.found >= this.episode.keys ? this.episode.opened : undefined)
@@ -1565,7 +1586,7 @@ class Game extends Phaser.Scene {
     if (touchHeld(TOUCH_CODES[action])) return true
     const numpad = NUMPAD_CODES[action]
     if (numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) return true
-    return this.gamepad.isDown(action)
+    return action === 'prev' ? false : this.gamepad.isDown(action as PadAction)
   }
 
   private trackScreenRepeat(code: string, source: InputSource = 'keyboard') {
@@ -1579,7 +1600,7 @@ class Game extends Phaser.Scene {
       repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
     } else if (this.screen === 'options' && this.optionsWaiting >= 0) {
       repeat = false
-    } else if (this.screen === 'menu' || this.screen === 'options' || this.screen === 'exit') {
+    } else if (this.screen === 'menu' || this.screen === 'options' || this.screen === 'profiles' || this.screen === 'exit') {
       repeat = direction === 'ArrowUp' || direction === 'ArrowDown'
     } else if (this.screen === 'episodes') {
       repeat = this.episodeHeroStep
@@ -1738,6 +1759,9 @@ class Game extends Phaser.Scene {
       case 'options':
         if (!this.phone?.optionsKey(this.screenCode(code))) this.optionsKey(code, key, source)
         return
+      case 'profiles':
+        this.profilesKey(code, key, source)
+        return
       case 'help':
         this.helpKey(code, source)
         return
@@ -1767,7 +1791,12 @@ class Game extends Phaser.Scene {
 
   private isNextWeaponKey(code: string) {
     const next = this.settings.data.keys.next
-    return (!!next && code === next) || (next === DEFAULT_KEYS.next && code === 'KeyX')
+    return !!next && code === next
+  }
+
+  private isPrevWeaponKey(code: string) {
+    const prev = this.settings.data.keys.prev
+    return !!prev && code === prev
   }
 
   private gameplayKey(code: string) {
@@ -1790,7 +1819,7 @@ class Game extends Phaser.Scene {
       this.openDialog('load')
       return
     }
-    if (code === 'WeaponPrev') {
+    if (code === 'WeaponPrev' || this.isPrevWeaponKey(code)) {
       this.inv.change(-1)
       this.showHud()
       return
@@ -1857,13 +1886,13 @@ class Game extends Phaser.Scene {
     }
     if (!this.inputReady(source)) return
     if (code === 'ArrowUp') {
-      this.menuSelection = (this.menuSelection + 6) % 7
+      this.menuSelection = (this.menuSelection + 7) % 8
       this.resetCursorIdle()
       this.redrawOverlay()
       return
     }
     if (code === 'ArrowDown') {
-      this.menuSelection = (this.menuSelection + 1) % 7
+      this.menuSelection = (this.menuSelection + 1) % 8
       this.resetCursorIdle()
       this.redrawOverlay()
       return
@@ -1904,9 +1933,126 @@ class Game extends Phaser.Scene {
         this.showScreen('credits')
         break
       case 6:
+        this.profileMode = 'select'
+        this.profileSelection = 0
+        this.profileError = ''
+        this.showScreen('profiles')
+        break
+      case 7:
         this.exitToMainMenu()
         break
     }
+  }
+
+  private profileRows() {
+    if (this.profileMode === 'delete') return [...profileNames(), '__back']
+    if (this.profileMode === 'select') return [...profileNames(), '__add', '__delete', '__back']
+    return []
+  }
+
+  private profilenameLabel(name: string) {
+    if (name === '__add') return deluxeText(this.strings(), 'Profile_Add', 'New player')
+    if (name === '__delete') return deluxeText(this.strings(), 'Profile_Delete', 'Delete player')
+    if (name === '__back') return 'Back'
+    return name === activeProfile() ? '* ' + name : name
+  }
+
+  private profilesKey(code: string, key?: string, source: InputSource = 'keyboard') {
+    if (!this.inputReady(source)) return
+    const strings = this.strings()
+    if (this.profileMode === 'add') {
+      if (code === 'Escape') {
+        this.profileMode = 'select'
+        this.profileError = ''
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'Backspace') {
+        this.profileName = this.profileName.slice(0, -1)
+        this.profileError = ''
+        this.redrawOverlay()
+        return
+      }
+      if (code === 'Enter') {
+        if (!addProfile(this.profileName)) {
+          this.profileError = 'Enter a unique player name'
+          this.redrawOverlay()
+          return
+        }
+        const name = this.profileName.trim()
+        setActiveProfile(name)
+        location.reload()
+        return
+      }
+      if (key && key.length === 1 && key >= ' ' && this.profileName.length < 24) {
+        this.profileName += key
+        this.profileError = ''
+        this.redrawOverlay()
+      }
+      return
+    }
+    const rows = this.profileRows()
+    if (code === 'Escape') {
+      if (this.profileMode === 'delete') {
+        this.profileMode = 'select'
+        this.profileSelection = 0
+      } else {
+        this.menuSelection = 6
+        this.showScreen('menu')
+        return
+      }
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowUp') {
+      this.profileSelection = (this.profileSelection + rows.length - 1) % rows.length
+      this.redrawOverlay()
+      return
+    }
+    if (code === 'ArrowDown') {
+      this.profileSelection = (this.profileSelection + 1) % rows.length
+      this.redrawOverlay()
+      return
+    }
+    if (code !== 'Enter') return
+    const choice = rows[this.profileSelection]
+    if (!choice) return
+    if (choice === '__back') {
+      if (this.profileMode === 'delete') {
+        this.profileMode = 'select'
+        this.profileSelection = 0
+        this.redrawOverlay()
+      } else {
+        this.menuSelection = 6
+        this.showScreen('menu')
+      }
+      return
+    }
+    if (choice === '__add') {
+      this.profileMode = 'add'
+      this.profileName = ''
+      this.profileError = ''
+      this.redrawOverlay()
+      return
+    }
+    if (choice === '__delete') {
+      this.profileMode = 'delete'
+      this.profileSelection = 0
+      this.redrawOverlay()
+      return
+    }
+    if (this.profileMode === 'delete') {
+      if (profileNames().length <= 1) {
+        this.profileError = 'Keep at least one player'
+        this.redrawOverlay()
+        return
+      }
+      deleteProfile(choice)
+      this.profileSelection = Math.min(this.profileSelection, this.profileRows().length - 1)
+      this.redrawOverlay()
+      return
+    }
+    if (setActiveProfile(choice)) location.reload()
   }
 
   private episodesKey(code: string, source: InputSource = 'keyboard') {
@@ -2036,7 +2182,7 @@ class Game extends Phaser.Scene {
       this.leaveOptions()
       return
     }
-    const isKeyRow = this.optionsSelection >= 5 && this.optionsSelection <= 12
+    const isKeyRow = this.optionsSelection >= 5 && this.optionsSelection < 5 + KEY_ROWS.length
     if (isKeyRow) {
       if (source === 'keyboard' && code === 'Enter') {
         const action = KEY_ROWS[this.optionsSelection - 5]
@@ -2077,7 +2223,13 @@ class Game extends Phaser.Scene {
       case 4:
         data.gamepad = !data.gamepad
         break
-      case 13:
+      case 14:
+        data.mouse = !data.mouse
+        break
+      case 15:
+        data.showMonsterHP = !data.showMonsterHP
+        break
+      case 16:
         this.leaveOptions()
         return
     }
@@ -2234,6 +2386,10 @@ class Game extends Phaser.Scene {
   private pointerDown(x: number, y: number) {
     // Phaser can also see a pointer aimed at the touch menu over the canvas.
     if (this.dialogMode || this.phone?.coversCanvas()) return
+    if (this.screen === 'none' && !touchEnabled && this.settings.data.mouse) {
+      this.pointerFire = true
+      return
+    }
     if (this.screen === 'menu') {
       if (this.menuLoadMode) {
         if (y >= 292 && y < 472) {
@@ -2244,8 +2400,8 @@ class Game extends Phaser.Scene {
           this.redrawOverlay()
           this.loadSlot(row + 1)
         }
-      } else if (y >= 273 && y < 518 && x >= 215 && x <= 560) {
-        const row = Math.floor((y - 273) / 35)
+      } else if (y >= 263 && y < 520 && x >= 215 && x <= 560) {
+        const row = Math.floor((y - 263) / 32)
         this.menuSelection = row
         this.redrawOverlay()
         this.menuKey('Enter', undefined, 'pointer')
@@ -2269,11 +2425,21 @@ class Game extends Phaser.Scene {
       return
     }
     if (this.screen === 'options') {
-      const row = Math.floor((y - 94) / 30)
+      const row = Math.floor((y - 72) / OPTION_STEP)
       if (row >= 0 && row < OPTION_ROWS.length) {
         this.optionsSelection = row
         this.redrawOverlay()
         if (x >= 620) this.optionsKey('Enter', undefined, 'pointer')
+      }
+      return
+    }
+    if (this.screen === 'profiles' && this.profileMode !== 'add') {
+      const rows = this.profileRows()
+      const row = Math.floor((y - 165) / 40)
+      if (row >= 0 && row < rows.length) {
+        this.profileSelection = row
+        this.redrawOverlay()
+        this.profilesKey('Enter', undefined, 'pointer')
       }
       return
     }
@@ -2312,7 +2478,8 @@ class Game extends Phaser.Scene {
       (!!code && this.controls.isPressed(code)) ||
       (!!numpad && code === DEFAULT_KEYS[action] && this.controls.isPressed(numpad)) ||
       touchHeld(TOUCH_CODES[action]) ||
-      this.gamepad.isDown(action)
+      (action === 'prev' ? false : this.gamepad.isDown(action as PadAction)) ||
+      (input === 'fire' && this.pointerFire)
     )
   }
 
@@ -2449,7 +2616,8 @@ class Game extends Phaser.Scene {
   private redrawOverlay() {
     document.documentElement.dataset.textEntry = String(
       (this.screen === 'scores' && this.scoreState === 'entering') ||
-        (this.screen === 'options' && this.optionsWaiting >= 0),
+        (this.screen === 'options' && this.optionsWaiting >= 0) ||
+        (this.screen === 'profiles' && this.profileMode === 'add'),
     )
     if (this.screen === 'none' || this.screen === 'gameover') return
     const ctx = this.uiTexture.context
@@ -2469,6 +2637,9 @@ class Game extends Phaser.Scene {
         break
       case 'options':
         this.drawOptions(ctx)
+        break
+      case 'profiles':
+        this.drawProfiles(ctx)
         break
       case 'help':
         this.drawHelp(ctx)
@@ -2561,10 +2732,17 @@ class Game extends Phaser.Scene {
       'Menu_Options',
       'Menu_Help',
       'Menu_Credits',
+      'Menu_Profile',
       'Menu_ExitGame',
     ]
+    const greeting = deluxeText(strings, 'Menu_Greeting', 'Hello, %s!')
+    if (greeting.includes('%s'))
+      this.overlayText(ctx, formatText(greeting, activeProfile()), 40, 42, 16, {
+        color: '#ffff00',
+        shadow: 1,
+      })
     entries.forEach((entry, i) => {
-      this.overlayText(ctx, strings[entry] ?? entry, 300, 300 + i * 35, 32, {
+      this.overlayText(ctx, deluxeText(strings, entry, entry), 300, 290 + i * 32, 30, {
         family: 'Zepplin',
         color: '#ffff00',
         shadow: 1,
@@ -2575,7 +2753,7 @@ class Game extends Phaser.Scene {
       'ArrowRight',
       this.activeCursorFrame() ?? 0,
       300 - 80,
-      this.menuSelection * 35 + 258,
+      290 + this.menuSelection * 32 - 36,
       80,
       64,
     )
@@ -2684,6 +2862,54 @@ class Game extends Phaser.Scene {
     }
   }
 
+  private drawProfiles(ctx: CanvasRenderingContext2D) {
+    this.background(ctx, UI.menu)
+    const strings = this.strings()
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)'
+    ctx.fillRect(120, 70, 560, 460)
+    const title =
+      this.profileMode === 'add'
+        ? deluxeText(strings, 'Profile_Add_Text', 'Enter player name')
+        : this.profileMode === 'delete'
+          ? deluxeText(strings, 'Profile_Delete_Text', 'Choose a player to delete')
+          : deluxeText(strings, 'Profile_Select_Text', 'Choose a player')
+    this.overlayText(ctx, title, 400, 120, 28, { align: 'center', color: '#ffff00', shadow: 1 })
+    if (this.profileMode === 'add') {
+      const name = this.profileName || '_'
+      this.overlayText(ctx, name, 400, 270, 32, { align: 'center', color: '#ffffff', shadow: 1 })
+      if (this.profileError)
+        this.overlayText(ctx, this.profileError, 400, 330, 18, {
+          align: 'center',
+          color: '#ffb0b0',
+          shadow: 1,
+        })
+      this.overlayText(ctx, 'Enter to confirm   Esc to cancel', 400, 510, 16, {
+        align: 'center',
+        color: '#d3b994',
+        shadow: 1,
+      })
+      return
+    }
+    const rows = this.profileRows()
+    const arrow = image(UI.arrowRight)
+    rows.forEach((name, i) => {
+      const y = 185 + i * 40
+      const selected = i === this.profileSelection
+      this.overlayText(ctx, this.profilenameLabel(name), 400, y, 26, {
+        align: 'center',
+        color: selected ? '#ffff00' : '#ffffff',
+        shadow: 1,
+      })
+      if (selected && arrow) ctx.drawImage(arrow, 190, y - 20, 24, 24)
+    })
+    if (this.profileError)
+      this.overlayText(ctx, this.profileError, 400, 510, 16, {
+        align: 'center',
+        color: '#ffb0b0',
+        shadow: 1,
+      })
+  }
+
   private drawOptions(ctx: CanvasRenderingContext2D) {
     this.background(ctx, UI.menu)
     const strings = this.strings()
@@ -2691,23 +2917,26 @@ class Game extends Phaser.Scene {
     const valueOf = (index: number): string | null => {
       if (index === 0) return `${data.musicVolume} %`
       if (index === 1) return `${data.soundVolume} %`
-      if (index === 2) return strings[DETAIL_NAMES[data.detail]] ?? ''
-      if (index === 3) return strings[data.parentMode ? 'Child_ON' : 'Child_OFF'] ?? ''
-      if (index === 4) return strings[data.gamepad ? 'GamePadOn' : 'GamePadOff'] ?? ''
-      if (index === 13) return null
+      if (index === 2) return deluxeText(strings, DETAIL_NAMES[data.detail], '')
+      if (index === 3) return deluxeText(strings, data.parentMode ? 'Child_ON' : 'Child_OFF', '')
+      if (index === 4)
+        return deluxeText(strings, data.gamepad ? 'GamePadOn' : 'GamePadOff', '')
+      if (index === 14) return data.mouse ? 'On' : 'Off'
+      if (index === 15) return data.showMonsterHP ? 'On' : 'Off'
+      if (index === 16) return null
       const action = KEY_ROWS[index - 5]
       const code = data.keys[action]
       return code ? (KEY_NAMES[code] ?? '.....') : '.....'
     }
     OPTION_ROWS.forEach(([label, color], i) => {
-      const y = (i + 4) * 30
-      const text = strings[label] ?? label
+      const y = 108 + i * OPTION_STEP
+      const text = deluxeText(strings, label, label)
       const value = valueOf(i)
-      const valueColor = i >= 5 && i <= 12 ? '#ffffff' : color
-      const width = measureText(ctx, text, 22)
-      this.overlayText(ctx, text, 560 - width, y, 22, { color, shadow: 1 })
+      const valueColor = i >= 5 && i <= 13 ? '#ffffff' : color
+      const width = measureText(ctx, text, 21)
+      this.overlayText(ctx, text, 560 - width, y, 21, { color, shadow: 1 })
       if (value !== null)
-        this.overlayText(ctx, value, 640, y, 22, { color: valueColor, shadow: 1 })
+        this.overlayText(ctx, value, 640, y, 21, { color: valueColor, shadow: 1 })
     })
     if (this.optionsSelection === 4) {
       const help1 = 'Stick / D-pad: move   A: jump / OK   X / RT: fire   Y / LB / RB: weapon'
@@ -2716,7 +2945,7 @@ class Game extends Phaser.Scene {
       this.overlayText(ctx, help2, 400, 570, 18, { align: 'center', shadow: 1 })
     } else {
       const key = `${OPTION_ROWS[this.optionsSelection][0]}_TXT`
-      this.overlayText(ctx, strings[key] ?? '', 400, 570, 18, {
+      this.overlayText(ctx, deluxeText(strings, key, ''), 400, 570, 18, {
         align: 'center',
         shadow: 1,
       })
@@ -2727,7 +2956,7 @@ class Game extends Phaser.Scene {
       arrow,
       this.activeCursorFrame() ?? 0,
       560,
-      this.optionsSelection * 30 + 84,
+      this.optionsSelection * OPTION_STEP + 72,
       80,
       64,
     )
@@ -2916,7 +3145,8 @@ class Game extends Phaser.Scene {
         if (!(walls & WorldCell.Exists)) continue
         const key = showKeys && this.roomHasKey(id)
         const portal = showPortals && this.roomHasPortal(id)
-        rooms.push({ column, row, walls, visited, key, portal })
+        const artifact = !!this.episode.rooms[id]?.hiddenItems?.length
+        rooms.push({ column, row, walls, visited, key, portal, artifact })
       }
     }
     return rooms
@@ -2934,19 +3164,18 @@ class Game extends Phaser.Scene {
     const strings = this.strings()
     const map = image(UI.gamemap)
     if (map) ctx.drawImage(map, 0, 0, 800, 500)
+    const totalRooms = Object.keys(this.episode.rooms).length
+    const puzzle = totalRooms === 0 ? 0 : Math.min(100, Math.floor((this.visited.size * 100) / totalRooms))
     const labels = [
-      `${strings.Episode ?? 'Episode'}: ${episodeTitle(this.episode)}`,
+      `${deluxeText(strings, 'MapMap', 'Map')}: ${episodeTitle(this.episode)}`,
       `Position: ${this.hero.room % 80},${Math.floor(this.hero.room / 80)}`,
       formatText(strings.MapKeys ?? 'Keys: %d / %d', this.found, this.episode.keys),
       formatText(strings.MapScore ?? 'Score: %d', this.inv.score),
+      formatText(deluxeText(strings, 'MapInfo', 'Puzzle solved %d%%'), puzzle),
+      `${deluxeText(strings, 'MapArtefact', 'Artifacts')}: ${this.inv.secretGemsCollected} / ${this.secretsTotal}`,
     ]
-    ;[
-      [150, labels[0]],
-      [200, labels[1]],
-      [250, labels[2]],
-      [300, labels[3]],
-    ].forEach(([y, text]) => {
-      this.overlayText(ctx, text as string, 100, y as number, 18, {
+    labels.forEach((text, i) => {
+      this.overlayText(ctx, text, 100, 145 + i * 31, 18, {
         family: 'Zepplin',
         color: '#af7000',
         shadow: 0,
@@ -2986,12 +3215,35 @@ class Game extends Phaser.Scene {
         if ((room.walls & flag) === 0) cell(frame, x, y)
       }
     }
+    const mapX = image(UI.mapX)
     for (const room of rooms) {
       const [x, y] = pos(room.column, room.row)
       for (const [flag, frame] of closedWalls) {
         if ((room.walls & flag) !== 0) cell(frame, x, y)
       }
+      if (room.artifact && mapX) ctx.drawImage(mapX, 0, 0, 18, 18, x, y, 9, 9)
     }
+    const legend = [
+      ['MapLegendCurrent', 9],
+      ['MapLegendTeleports', 12],
+      ['MapLegendKeys', 10],
+      ['MapLegendDoor', 8],
+    ] as const
+    legend.forEach(([key, frame], i) => {
+      const y = 438 + i * 24
+      if (sheets) ctx.drawImage(sheets, frame * 10, 0, 10, 10, 548, y - 9, 10, 10)
+      this.overlayText(ctx, deluxeText(strings, key, key), 566, y, 15, {
+        family: 'Zepplin',
+        color: '#af7000',
+        shadow: 0,
+      })
+    })
+    if (mapX) ctx.drawImage(mapX, 0, 0, 18, 18, 548, 534, 10, 10)
+    this.overlayText(ctx, deluxeText(strings, 'ArtefactInfo', 'Show map to obtain artefact location'), 566, 543, 13, {
+      family: 'Zepplin',
+      color: '#af7000',
+      shadow: 0,
+    })
   }
 
   private drawGameOver() {

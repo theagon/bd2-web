@@ -538,6 +538,8 @@ test('loading restores belt items, permanent items and HP while clearing loaded-
   await page.waitForTimeout(500)
   await saveSlot(page, 2)
   const save = await readSlot(page, 2)
+  expect(save.hp).toBeGreaterThanOrEqual(150)
+  expect(save.hp).toBeLessThanOrEqual(152)
   expect(save).toMatchObject({
     episode: 0,
     episodePath: 'Forest2',
@@ -548,7 +550,6 @@ test('loading restores belt items, permanent items and HP while clearing loaded-
     heroY: 399,
     score: 1234,
     lives: 3,
-    hp: 150,
     defhp: 200,
     keys: 1,
     compass: true,

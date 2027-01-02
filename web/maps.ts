@@ -16,6 +16,7 @@ export interface MapRoom {
   visited: boolean
   key: boolean
   portal: boolean
+  artifact: boolean
 }
 
 export type MapBorder = [number, number, number, number]

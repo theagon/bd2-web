@@ -1,4 +1,6 @@
-export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'next' | 'map'
+import { profileKey } from './profiles'
+
+export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'next' | 'prev' | 'map'
 export type DetailLevel = 0 | 1 | 2
 
 export const ACTIONS: Action[] = [
@@ -9,6 +11,7 @@ export const ACTIONS: Action[] = [
   'jump',
   'fire',
   'next',
+  'prev',
   'map',
 ]
 
@@ -21,7 +24,8 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   down: 'ArrowDown',
   jump: 'Space',
   fire: 'ControlLeft',
-  next: 'KeyZ',
+  next: 'KeyX',
+  prev: 'KeyZ',
   map: 'Tab',
 }
 
@@ -31,6 +35,9 @@ export interface SettingsData {
   detail: DetailLevel
   parentMode: boolean
   gamepad: boolean
+  mouse: boolean
+  mouseMode: 1 | 2
+  showMonsterHP: boolean
   keys: Record<Action, string>
 }
 
@@ -40,6 +47,9 @@ export const DEFAULT_SETTINGS: SettingsData = {
   detail: 2,
   parentMode: false,
   gamepad: false,
+  mouse: true,
+  mouseMode: 1,
+  showMonsterHP: false,
   keys: { ...DEFAULT_KEYS },
 }
 
@@ -209,13 +219,16 @@ export function normalizeSettings(value: unknown): SettingsData {
     detail,
     parentMode: !!source.parentMode,
     gamepad: !!source.gamepad,
+    mouse: source.mouse === undefined ? DEFAULT_SETTINGS.mouse : !!source.mouse,
+    mouseMode: source.mouseMode === 2 ? 2 : 1,
+    showMonsterHP: !!source.showMonsterHP,
     keys: normalizeKeys(source.keys),
   }
 }
 
 export function readSettings(): SettingsData {
   try {
-    const raw = store()?.getItem(SETTINGS_KEY)
+    const raw = store()?.getItem(profileKey(SETTINGS_KEY))
     if (!raw) return normalizeSettings(DEFAULT_SETTINGS)
     return normalizeSettings(JSON.parse(raw))
   } catch {
@@ -232,7 +245,7 @@ export class Settings {
 
   save() {
     try {
-      store()?.setItem(SETTINGS_KEY, JSON.stringify(this.data))
+      store()?.setItem(profileKey(SETTINGS_KEY), JSON.stringify(this.data))
       return true
     } catch {
       return false

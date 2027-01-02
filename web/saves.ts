@@ -1,4 +1,5 @@
 import { episodeTitle } from './titles'
+import { profileKey } from './profiles'
 
 export const SAVE_SLOTS = 5
 export const SAVE_PREFIX = 'bd2.save.'
@@ -113,7 +114,7 @@ function validSave(value: unknown): value is Partial<SaveData> {
 }
 
 export function readSave(slot: number): SaveData | null {
-  const raw = read<unknown>(`${SAVE_PREFIX}${slot}`, null)
+  const raw = read<unknown>(profileKey(`${SAVE_PREFIX}${slot}`), null)
   if (!validSave(raw)) return null
   const save = raw as Partial<SaveData>
   return {
@@ -145,7 +146,7 @@ export function readSave(slot: number): SaveData | null {
 }
 
 export function writeSave(slot: number, data: SaveData) {
-  return write(`${SAVE_PREFIX}${slot}`, data)
+  return write(profileKey(`${SAVE_PREFIX}${slot}`), data)
 }
 
 export function slotLabel(slot: number, episodes: { name: string; title?: string }[]) {
@@ -155,7 +156,7 @@ export function slotLabel(slot: number, episodes: { name: string; title?: string
 }
 
 export function readCarry(): CarryData | null {
-  const raw = read<unknown>(CARRY_KEY, null)
+  const raw = read<unknown>(profileKey(CARRY_KEY), null)
   if (!raw || typeof raw !== 'object') return null
   const carry = raw as Partial<CarryData>
   if (!Number.isInteger(carry.from) || carry.from! < 0 || carry.from! >= 25) return null
@@ -172,12 +173,12 @@ export function readCarry(): CarryData | null {
 }
 
 export function writeCarry(data: CarryData) {
-  write(CARRY_KEY, data)
+  write(profileKey(CARRY_KEY), data)
 }
 
 export function clearCarry() {
   try {
-    storage()?.removeItem(CARRY_KEY)
+    storage()?.removeItem(profileKey(CARRY_KEY))
   } catch {}
 }
 
@@ -199,7 +200,7 @@ export class Progress {
 
   constructor() {
     this.completed = new Set(
-      strings(read<unknown>(PROGRESS_KEY, [])).map((path) => path.toLowerCase()),
+      strings(read<unknown>(profileKey(PROGRESS_KEY), [])).map((path) => path.toLowerCase()),
     )
   }
 
@@ -213,7 +214,7 @@ export class Progress {
 
   complete(path: string) {
     this.completed.add(path.toLowerCase())
-    write(PROGRESS_KEY, [...this.completed])
+    write(profileKey(PROGRESS_KEY), [...this.completed])
   }
 }
 

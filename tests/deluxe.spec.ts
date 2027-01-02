@@ -109,6 +109,9 @@ test('settings normalize bad input and persist defaults', () => {
     detail: 2,
     parentMode: false,
     gamepad: false,
+    mouse: true,
+    mouseMode: 1,
+    showMonsterHP: false,
     keys: {
       left: 'ArrowLeft',
       right: 'ArrowRight',
@@ -116,7 +119,8 @@ test('settings normalize bad input and persist defaults', () => {
       down: 'ArrowDown',
       jump: 'Space',
       fire: 'ControlLeft',
-      next: 'KeyZ',
+      next: 'KeyX',
+      prev: 'KeyZ',
       map: 'Tab',
     },
   })
@@ -136,6 +140,9 @@ test('settings normalize bad input and persist defaults', () => {
     detail: 2,
     parentMode: true,
     gamepad: true,
+    mouse: true,
+    mouseMode: 1,
+    showMonsterHP: false,
     keys: {
       ...DEFAULT_KEYS,
       left: 'ArrowLeft',
@@ -465,7 +472,7 @@ test('options save settings, revert detail on Escape and persist across reloads'
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowRight') // detail 2 -> 0
-  for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter') // Back
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   stored = JSON.parse((await page.evaluate((key) => localStorage.getItem(key), SETTINGS_KEY))!)
@@ -495,7 +502,7 @@ test('rebinding the map key in options controls the in-game map toggle', async (
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await page.keyboard.press('m')
-  await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await waitForInput(page)

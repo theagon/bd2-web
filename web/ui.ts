@@ -1,4 +1,8 @@
 /// <reference types="vite/client" />
+import arrowDown from './ui/arrow-down.png'
+import arrowLeft from './ui/arrow-left.png'
+import arrowRight from './ui/arrow-right.png'
+import arrowUp from './ui/arrow-up.png'
 import cells from './ui/cells.png'
 import credits from './ui/credits.jpg'
 import episodeframe from './ui/episodeframe.png'
@@ -8,6 +12,7 @@ import help8 from './ui/help8.jpg'
 import help9 from './ui/help9.png'
 import howtoplay from './ui/howtoplay.jpg'
 import loadingArt from './ui/loading.jpg'
+import mapX from './ui/map-x.png'
 import menu from './ui/menu1.jpg'
 import portrait1 from './ui/portrait1.jpg'
 import portrait2 from './ui/portrait2.jpg'
@@ -35,6 +40,10 @@ export const UI_FONTS = [
 ] as const
 
 export const UI = {
+  arrowDown,
+  arrowLeft,
+  arrowRight,
+  arrowUp,
   cells,
   credits,
   episodeframe,
@@ -44,6 +53,7 @@ export const UI = {
   help9,
   howtoplay,
   loadingArt,
+  mapX,
   menu,
   portrait1,
   portrait2,

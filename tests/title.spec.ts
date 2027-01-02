@@ -65,7 +65,7 @@ test('the main menu Exit entry returns to the title screen', async ({ page }: { 
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'menu')
   await waitForInput(page)
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(canvas).toHaveAttribute('data-screen', 'title')
   await expect(canvas).not.toHaveAttribute('data-menu')
